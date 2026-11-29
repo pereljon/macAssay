@@ -83,7 +83,8 @@ Built 2026-11-29 on `fix/1.5.5`, on the development Mac (macOS 27.2.1).
 - ShellCheck: `macassay` shows the three historical findings (SC2010, SC2012) and no new one; `dev/test.sh` shows the same count as on `master`.
 - Real `sfltool` dump (179 records, read once through the macAssay sudo rule on 2026-11-28): 1.5.4 printed 109 lines, the build prints 120. The 11 added lines are the ones Change 3 lists; no line is lost. BTX holds exactly the two D1 paths.
 - Login item search on `/Applications` and `~/Applications`: 0.18 s and 0.06 s, against 2.39 s and 0.87 s for 1.5.4; both list the same 17 paths.
-- M1 and M2: not run yet. They need a full run in the user's terminal.
+- M1 (run by the user in iTerm, 2026-11-29; reports compared by the agent): items 1 and 2 pass. The 1.5.5 background items block has 120 lines against 109 for 1.5.4; the 11 added lines are the ones Change 3 lists, and none is lost. MA-PERSISTENCE-023 lists the two D1 paths, and it is the only finding that differs between the reports (72 against 71 rows). Item 3, the `[8/14]` durations, is not yet recorded.
+- M2: not run yet; no M2 report was written.
 
 ## Questions
 
