@@ -1360,11 +1360,13 @@ cat > "$W/btm" <<'EOT'
            Identifier: 2.com.example.viewer
                   URL: file:///Applications/Viewer.app/
 EOT
-btm_items < "$W/btm" > "$W/v2"
+# The sig stub signs nothing as Apple; a legacy item is never left out (1.5.5 Change 3).
+# shellcheck disable=SC2329  # btm_report calls this stub in place of the real sig
+( sig() { echo missing; }; btm_items < "$W/btm" | btm_report "$W/v2btx" > "$W/v2" )
 check "1.5.1 V2 item in two accounts merges dispositions" grep -qxF "legacy daemon | Helper | /Library/PrivilegedHelperTools/com.example.helper | enabled/disabled" "$W/v2"
 check "1.5.1 V2 item with only a URL shows the URL" grep -qxF "app | Viewer | file:///Applications/Viewer.app/ | disabled" "$W/v2"
-check "1.5.1 V2 one line per item" [ "$(wc -l < "$W/v2" | tr -d ' ')" = 2 ]
-check "1.5.1 V2 Apple item left out" not grep -qF tftpd "$W/v2"
+check "1.5.1 V2 one line per item" [ "$(wc -l < "$W/v2" | tr -d ' ')" = 3 ]
+check "1.5.1 V2 legacy Apple item shown" grep -qxF "legacy daemon | tftpd | /usr/libexec/tftpd | enabled" "$W/v2"
 check "1.5.1 V2 developer row left out" not grep -qF "Example Inc." "$W/v2"
 
 # V3: the outbound check tells hidden sockets from no outbound connection.
@@ -1486,6 +1488,137 @@ check "1.5.3 W3 both formats are 0600" [ "$(stat -f %Lp "$X3/w-two.md")$(stat -f
   render_all "$X3/w" > "$X3/w4.stdout" 2>/dev/null )
 check "1.5.3 W4 standard output gets the report" has "$X3/w4.stdout" "## Findings"
 check "1.5.3 W4 standard output writes no file" [ ! -e "$X3/w4.md" ]
+
+# ---------- 1.5.5 ----------
+Y="$T/v155"; mkdir -p "$Y"
+unset -f codesign
+# G: sig runs codesign only on a file or folder, with no input.
+mkfifo "$Y/fifo"
+check "1.5.5 G1 named pipe is not a file" [ "$(sig "$Y/fifo")" = "not a file" ]
+printf 'a\nb\nc\n' > "$Y/g2"; N=0
+while IFS= read -r _; do sig /dev/stdin > /dev/null; N=$((N+1)); done < "$Y/g2"
+check "1.5.5 G2 sig reads none of the loop's input" [ "$N" -eq 3 ]
+printf 'x\n' > "$Y/plain"; mkdir "$Y/plaindir"
+check "1.5.5 G3 unsigned file" [ "$(sig "$Y/plain")" = unsigned ]
+check "1.5.5 G3 plain folder reads signed, as before" [ "$(sig "$Y/plaindir")" = signed ]
+
+# L: the login item search has no depth limit, stops at each app's Contents, and matches dot names.
+B="$Y/apps"
+mkdir -p "$B/.hide/sub/X.app/Contents/Library/LoginItems/L1.app" "$B/a/b/c/d/Deep.app/Contents/Library/LoginItems/L2.app" \
+  "$B/Top.app/Contents/Helpers/In.app/Contents/Library/LoginItems/Y.app" "$B/Top.app/Contents/Library/LoginItems/T.app" \
+  "$B/Hide.app/Real.app/Contents/Library/LoginItems/L5.app" "$B/Dot.app/Contents/Library/LoginItems/.L.app" \
+  "$B/Dot.app/Contents/Library/LaunchAgents" "$B/Empty.app/Contents/MacOS"
+touch "$B/Dot.app/Contents/Library/LaunchAgents/.x.plist"
+app_login_items "$B" > "$Y/l"
+check "1.5.5 L1 app two folders down in a hidden folder" grep -qxF "$B/.hide/sub/X.app/Contents/Library/LoginItems/L1.app" "$Y/l"
+check "1.5.5 L2 app four folders down" grep -qxF "$B/a/b/c/d/Deep.app/Contents/Library/LoginItems/L2.app" "$Y/l"
+check "1.5.5 L3 app inside an app's bundle not searched" not grep -qF "In.app" "$Y/l"
+check "1.5.5 L3 the outer app is listed" grep -qxF "$B/Top.app/Contents/Library/LoginItems/T.app" "$Y/l"
+app_login_items "$Y/none" > "$Y/l4"; RC=$?
+check "1.5.5 L4 missing root returns success" [ "$RC" -eq 0 ]
+check "1.5.5 L4 missing root prints nothing" [ ! -s "$Y/l4" ]
+check "1.5.5 L5 app inside a plain folder named .app" grep -qxF "$B/Hide.app/Real.app/Contents/Library/LoginItems/L5.app" "$Y/l"
+check "1.5.5 L6 dot-named login item" grep -qxF "$B/Dot.app/Contents/Library/LoginItems/.L.app" "$Y/l"
+check "1.5.5 L6 dot-named launch agent plist" grep -qxF "$B/Dot.app/Contents/Library/LaunchAgents/.x.plist" "$Y/l"
+check "1.5.5 L7 no glob pattern printed" not grep -qF '*' "$Y/l"
+check "1.5.5 L7 app with nothing to list prints nothing" not grep -qF "Empty.app" "$Y/l"
+
+# U, A, P: background items. bitem prints one sfltool record: NAME TYPE DISPOSITION IDENTIFIER URL [EXECUTABLE].
+BN=0
+bitem() { BN=$((BN+1)); printf ' #%s:\n                 Name: %s\n                 Type: %s\n          Disposition: %s\n           Identifier: %s\n                  URL: %s\n' "$BN" "$1" "$2" "$3" "$4" "$5"
+  [ -n "${6:-}" ] && printf '      Executable Path: %s\n' "$6"; printf '\n'; }
+EA='[enabled, allowed, notified] (0xb)'
+# shellcheck disable=SC2016  # the literal $(...) is the hostile name under test
+HB='-o $(touch PWNED)'
+{ printf '========================\n Records for UID 501 : 0\n========================\n\n Items:\n\n'
+  bitem HidA 'app (0x2)' "$EA" 2.com.example.hida 'file:///Users/u/.hide/A.app/'
+  bitem SharedA 'agent (0x8)' "$EA" 8.com.example.shared '(null)' /Users/Shared/bin/agent
+  bitem LegLD 'legacy daemon (0x10010)' "$EA" 16.com.example.l1 /Library/LaunchDaemons/l1.plist /Users/u/.h1/run
+  bitem LegLA 'legacy agent (0x10008)' "$EA" 8.com.example.l2 /Library/LaunchAgents/l2.plist /Users/u/.h2/run
+  bitem LegUA 'legacy agent (0x10008)' "$EA" 8.com.example.l3 /Users/u/Library/LaunchAgents/l3.plist /Users/u/.h3/run
+  bitem Normal 'app (0x2)' "$EA" 2.com.example.normal 'file:///Applications/Normal.app/'
+  bitem NoPath 'background tasks (0x2000)' "$EA" 8192.com.example.np '(null)'
+  bitem "$HB" 'app (0x2)' "$EA" 2.com.example.hostile "file:///Users/u/.x/$HB.app/"
+  bitem LegOther 'legacy agent (0x10008)' "$EA" 8.com.example.other /Users/other/Library/LaunchAgents/o.plist /Users/other/.h/run
+  bitem LegNear 'legacy agent (0x10008)' "$EA" 8.com.example.near /Users/u/Library/LaunchAgentsX/n.plist /Users/u/.hn/run
+  bitem AppleCopy 'app (0x2)' "$EA" 2.com.apple.copy 'file:///Users/u/.hide/AppleCopy.app/'
+  bitem RealApple 'app (0x2)' "$EA" 2.com.apple.real 'file:///Applications/Real.app/'
+  bitem Adhoc 'app (0x2)' "$EA" 2.com.apple.adhoc 'file:///Applications/Adhoc.app/'
+  bitem Rel.appex 'quicklook (0x800)' "$EA" 2048.com.apple.rel 'Contents/PlugIns/Rel.appex'
+  bitem NoPathApple 'background app refresh (0x1000)' "$EA" 4096.com.apple.np '(null)'
+  bitem tftpd 'legacy daemon (0x10010)' "$EA" 16.com.apple.tftpd /Library/LaunchDaemons/tftp.plist /usr/libexec/tftpd
+  bitem ZshAgent 'legacy agent (0x10008)' "$EA" 8.com.apple.fake /Users/u/Library/LaunchAgents/com.apple.fake.plist /bin/zsh
+  bitem "$(printf 'Evil\t/System/Applications/X.app')" 'app (0x2)' "$EA" 2.com.apple.evil 'file:///Applications/TabReal.app/'
+  bitem TabExec 'agent (0x8)' "$EA" 8.com.example.tabexec '(null)' "$(printf '/Users/u/.t\tx/run')"
+  bitem DispA 'app (0x2)' '[enabled, disallowed, notified] (0x9)' 2.com.example.dispa 'file:///Applications/DispA.app/'
+  bitem DispB 'app (0x2)' "$EA" 2.com.example.dispb 'file:///Applications/DispB.app/'
+  bitem 'Example Inc.' 'developer (0x20)' '[disabled, allowed, not notified] (0x2)' 'Example Inc.' '(null)'
+  printf '========================\n Records for UID 502 : 1\n========================\n\n Items:\n\n'
+  bitem DispB 'app (0x2)' '[enabled, disallowed, notified] (0x9)' 2.com.example.dispb 'file:///Applications/DispB.app/'
+} > "$Y/btm"
+# shellcheck disable=SC2329  # btm_report calls this stub in place of the real sig
+( sig() { printf '%s\n' "$1" >> "$Y/sig.log"
+    case "$1" in /Applications/Real.app|/Users/u/.hide/AppleCopy.app|/usr/libexec/tftpd|/bin/zsh) echo Apple ;;
+      /Applications/Adhoc.app|/Applications/TabReal.app) echo "ad hoc" ;; *) echo missing ;; esac; }
+  : > "$Y/sig.log"; THOME=/Users/u; btm_items < "$Y/btm" | btm_report "$Y/btx" > "$Y/bo" )
+check "1.5.5 U1 hidden-folder URL written without file:// or trailing /" grep -qxF /Users/u/.hide/A.app "$Y/btx"
+check "1.5.5 U2 executable in /Users/Shared written" grep -qxF /Users/Shared/bin/agent "$Y/btx"
+check "1.5.5 U3 legacy plist in /Library/LaunchDaemons not written" not grep -qF /Users/u/.h1/ "$Y/btx"
+check "1.5.5 U3 legacy plist in /Library/LaunchAgents not written" not grep -qF /Users/u/.h2/ "$Y/btx"
+check "1.5.5 U3 legacy plist in the user's LaunchAgents not written" not grep -qF /Users/u/.h3/ "$Y/btx"
+check "1.5.5 U4 normal path not written" not grep -qF Normal.app "$Y/btx"
+check "1.5.5 U4 item with no path not written" not grep -qxF -- - "$Y/btx"
+check "1.5.5 U5 hostile path written unchanged" grep -qxF "/Users/u/.x/$HB.app" "$Y/btx"
+check "1.5.5 U5 hostile path not run" not [ -e PWNED ]
+check "1.5.5 U6 another account's legacy item written" grep -qxF /Users/other/.h/run "$Y/btx"
+check "1.5.5 U6 near-miss LaunchAgents folder written" grep -qxF /Users/u/.hn/run "$Y/btx"
+check "1.5.5 U7 Apple-signed item in a hidden folder written" grep -qxF /Users/u/.hide/AppleCopy.app "$Y/btx"
+check "1.5.5 U7 Apple-signed item not shown" not grep -qF AppleCopy "$Y/bo"
+check "1.5.5 A1 Apple-signed item left out" not grep -qF RealApple "$Y/bo"
+check "1.5.5 A1 sig got the bare path" grep -qxF /Applications/Real.app "$Y/sig.log"
+check "1.5.5 A2 ad hoc com.apple. item shown" grep -qF "| Adhoc |" "$Y/bo"
+check "1.5.5 A3 relative URL shown" grep -qF "| Rel.appex |" "$Y/bo"
+check "1.5.5 A3 sig not called on a relative URL" not grep -qF Contents/PlugIns "$Y/sig.log"
+check "1.5.5 A4 com.apple. item with no path shown" grep -qF "| NoPathApple |" "$Y/bo"
+check "1.5.5 A5 sig not called for a non-Apple item" not grep -qF /Users/u/.hide/A.app "$Y/sig.log"
+check "1.5.5 A6 legacy com.apple. item shown" grep -qxF "legacy daemon | tftpd | /usr/libexec/tftpd | enabled" "$Y/bo"
+check "1.5.5 A6 legacy com.apple. agent running zsh shown" grep -qF "| ZshAgent |" "$Y/bo"
+check "1.5.5 A6 sig not called for legacy items" not grep -qE '^(/usr/libexec/tftpd|/bin/zsh)$' "$Y/sig.log"
+check "1.5.5 A7 item with no path keeps its fields" grep -qxF "background tasks | NoPath |  | enabled" "$Y/bo"
+check "1.5.5 A8 tab in a Name does not move the path" grep -qxF "app | Evil /System/Applications/X.app | file:///Applications/TabReal.app/ | enabled" "$Y/bo"
+check "1.5.5 A8 sig got only the real path" not grep -qF /System/Applications/X.app "$Y/sig.log"
+check "1.5.5 A8 tab in an Executable Path stays in the path" grep -qxF "/Users/u/.t x/run" "$Y/btx"
+check "1.5.5 P1 second word other than allowed shown" grep -qxF "app | DispA | file:///Applications/DispA.app/ | enabled disallowed" "$Y/bo"
+check "1.5.5 P2 allowed not shown" grep -qxF "app | Normal | file:///Applications/Normal.app/ | enabled" "$Y/bo"
+check "1.5.5 P3 dispositions joined across accounts" grep -qxF "app | DispB | file:///Applications/DispB.app/ | enabled/enabled disallowed" "$Y/bo"
+check "1.5.5 developer row left out" not grep -qF "Example Inc." "$Y/bo"
+# A9: the real sig on a percent-escaped path that does not exist shows the item.
+{ BN=0; bitem Pct 'app (0x2)' "$EA" 2.com.apple.pct 'file:///Applications/My%20App.app/'; } > "$Y/btm9"
+btm_items < "$Y/btm9" | btm_report "$Y/btx9" > "$Y/bo9"
+check "1.5.5 A9 percent-escaped com.apple. item shown" grep -qF "| Pct |" "$Y/bo9"
+# U8: every item is judged, before block caps the lines.
+{ BN=0; I=1; while [ "$I" -le 204 ]; do bitem "N$I" 'app (0x2)' "$EA" "2.com.example.n$I" "file:///Applications/N$I.app/"; I=$((I+1)); done
+  bitem Last 'app (0x2)' "$EA" 2.com.example.last 'file:///Users/u/.late/Last.app/'; } > "$Y/btm8"
+btm_items < "$Y/btm8" | btm_report "$Y/btx8" > "$Y/bo8"
+check "1.5.5 U8 btm_report prints every item" [ "$(wc -l < "$Y/bo8" | tr -d ' ')" = 205 ]
+check "1.5.5 U8 unusual path past the cap written" grep -qxF /Users/u/.late/Last.app "$Y/btx8"
+# U9, U11: the merged MA-PERSISTENCE-023 text.
+printf '/Users/u/.hide/X.app\n' > "$Y/lix"; printf '/Users/u/.hide/X.app\n/Users/u/.o/B.app\n' > "$Y/btx9b"
+unusual_login_items "$Y/lix" "$Y/btx9b" > "$Y/u9"
+check "1.5.5 U9 a path from both sources listed once" [ "$(grep -o '/Users/u/.hide/X.app' "$Y/u9" | wc -l | tr -d ' ')" = 1 ]
+check "1.5.5 U9 finding text" grep -qxF "Login or background item in an unusual path: /Users/u/.hide/X.app,/Users/u/.o/B.app" "$Y/u9"
+unusual_login_items "$Y/lix" "$Y/nobtx" > "$Y/u11" 2> "$Y/u11.err"
+check "1.5.5 U11 missing BTX lists the login item path" grep -qxF "Login or background item in an unusual path: /Users/u/.hide/X.app" "$Y/u11"
+check "1.5.5 U11 missing BTX writes nothing to stderr" [ ! -s "$Y/u11.err" ]
+: > "$Y/lix0"; unusual_login_items "$Y/lix0" "$Y/nobtx" > "$Y/u0"
+check "1.5.5 U9 no paths prints nothing" [ ! -s "$Y/u0" ]
+btm_items < /dev/null | btm_report "$Y/btx12" > "$Y/bo12"
+check "1.5.5 U12 empty dump prints nothing" [ ! -s "$Y/bo12" ]
+empty_file() { [ -f "$1" ] && [ ! -s "$1" ]; }
+check "1.5.5 U12 empty dump leaves BTX empty" empty_file "$Y/btx12"
+check "1.5.5 U10 sfltool skip row names MA-PERSISTENCE-023" grep -q $'^sfltool dumpbtm\t.*MA-PERSISTENCE-023' <<< "$SKIP_IDS"
+check "1.5.5 U13 guidance line names background items" grep -qE $'MA-PERSISTENCE-023\\\\t.*background item' macassay
+check "1.5.5 U13 CHECKS.md row names background items" grep -qE 'MA-PERSISTENCE-023.*background item' docs/CHECKS.md
 
 echo ""
 if [ "$FAILS" -eq 0 ]; then echo "All cases passed."; else echo "$FAILS case(s) failed."; exit 1; fi

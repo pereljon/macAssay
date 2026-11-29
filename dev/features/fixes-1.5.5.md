@@ -1,7 +1,7 @@
 ---
 kind: feature
-lifecycle: designing
-status: drafted 2026-11-28 from the review of decisions B1 and B2 in fixes-1.5.1.md
+lifecycle: building
+status: drafted 2026-11-28 from the review of decisions B1 and B2 in fixes-1.5.1.md; approved by the user (E1) and built on fix/1.5.5 2026-11-29
 ---
 
 # Login items and background items (version 1.5.5)
@@ -37,7 +37,7 @@ Find login items in apps at any folder depth, judge background item paths for hi
 3. Skip a glob that matches nothing, which bash returns as the pattern itself: `[ -e "$p" ] || continue`.
 4. Drop the two `! -path` exclusions. The globs match only direct children, so a file in a nested bundle or a subfolder cannot match.
 
-Measured twice each on the development Mac, with the first form of step 1 (`-name '*.app' -prune`): the current search took 2.39 s and 0.87 s, and the new search took 0.11 s and 0.04 s. Both listed the same 17 paths. The `Contents` form descends one level further into each app; time it again in the build.
+Measured twice each on the development Mac: the 1.5.4 search took 2.39 s and 0.87 s, and the built search took 0.18 s and 0.06 s. Both listed the same 17 paths.
 
 Neither search looks inside an app's `Contents` for another app, as before.
 
@@ -66,12 +66,12 @@ On the development Mac this adds two HIGH paths: an app in `~/.Trash` and a deve
 
 ### Change
 
-1. `btm_items` prints each item as three tab-separated fields: a flag, the path, and the display line `TYPE | NAME | PATH | DISPOSITIONS`. The flag is `apple` for a non-legacy item whose identifier claims `com.apple.`, and `-` otherwise. An empty path prints as `-`. Each value has its tabs replaced by spaces, and the display line comes last, so no text from the Mac can shift the flag or the path (DR2).
+1. `btm_items` prints each item as three tab-separated fields: a flag, the path, and the display line `TYPE | NAME | PATH | DISPOSITIONS`. The flag is `apple` for a non-legacy item whose identifier claims `com.apple.`, `judged` for a legacy item that Change 2 step 3 skips, and `-` otherwise. An empty path prints as `-`. Each value has its tabs replaced by spaces, and the display line comes last, so no text from the Mac can shift the flag or the path (DR2).
 2. A new function, `btm_report`, reads those lines. It leaves out an `apple` item only when its path is absolute and `sig` reports `Apple`. It prints the display line of every other item.
 3. `btm_report` calls `sig` only on an absolute path. A relative path, such as `Contents/PlugIns/X.appex`, would resolve against the folder that macAssay runs in.
 4. A `legacy` item is never left out. Its path is the plist's program, and a shell or `osascript` that runs a third-party script is signed by Apple (DR3).
 
-A flagged item without an absolute path is shown. On the development Mac this adds about ten lines: Xcode and its four plug-ins (signed with an Apple team ID, not as Apple platform code), two background app refresh rows of Apple apps, the web app and its task, and `tftpd`. Rejected: letting an item without a path take the verdict of an item with the same identifier, because it adds matching code to save a few lines.
+A flagged item without an absolute path is shown. On the development Mac this adds 11 lines, measured on the real dump: Xcode, Icon Composer, and four of their plug-ins (signed with an Apple team ID, not as Apple platform code), two background app refresh rows of Apple apps, the web app and its task, and `tftpd`. No line is lost. Rejected: letting an item without a path take the verdict of an item with the same identifier, because it adds matching code to save a few lines.
 
 A missing path, such as a URL with percent escapes, makes `sig` report `missing`, so the item is shown. An error therefore shows an item and never hides one.
 
@@ -104,3 +104,5 @@ Version 1.5.5, a patch release. The sudo rules do not change. Update `CHANGELOG.
 - C4 (2026-11-28, `firm`): leave out an Apple-claimed item only when `sig` reports Apple, and show a second disposition word other than `allowed`.
 - D1 (2026-11-28, `firm`): keep the two new MA-PERSISTENCE-023 paths on the development Mac as HIGH; the user records them as accepted risks if they are expected.
 - 2026-11-28: the independent design review gave findings DR1 to DR8 (`fixes-1.5.5-tests.md`). DR1 to DR7 are applied above as Change 6 and changes to Changes 1 to 3; DR8 is dropped.
+- 2026-11-28: the independent test plan review gave findings TR1 to TR13 (`fixes-1.5.5-tests.md`), all applied; the MA-PERSISTENCE-023 merge moved into `unusual_login_items` so fixtures can reach it.
+- E1 (2026-11-29, `firm`): the user approved the design and test plan.

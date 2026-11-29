@@ -68,10 +68,20 @@ The cases run `btm_items | btm_report BTX` on a fixture dump, with `THOME` set, 
 ### Manual checks
 
 - M1. A full local run in iTerm with the sudo rules installed, against a 1.5.4 run on the same Mac.
-  1. The background items block shows the about ten new lines that Change 3 lists: Xcode and its four plug-ins, two background app refresh rows, the web app and its task, and `tftpd`. No other line is added or lost.
+  1. The background items block shows the 11 new lines that Change 3 lists: Xcode, Icon Composer, and four plug-ins, two background app refresh rows, the web app and its task, and `tftpd`. No other line is added or lost.
   2. MA-PERSISTENCE-023 lists the two paths from D1.
   3. The `[8/N]` duration on stderr is within a few seconds of the 1.5.4 run. Record both, and the time of the new `find` alone.
 - M2. A run without the sudo rules, with `--compare` against the M1 report: the background items block reads `skipped`, and MA-PERSISTENCE-023 reads as not checked, not as resolved.
+
+## Results
+
+Built 2026-11-29 on `fix/1.5.5`, on the development Mac (macOS 27.2.1).
+
+- Fixture suite: 721 cases pass under the default locale and under `LC_ALL=en_US.UTF-8`. Before the code change, the four rewritten V2 cases failed and G1 hung until the watchdog stopped the suite.
+- ShellCheck: `macassay` shows the three historical findings (SC2010, SC2012) and no new one; `dev/test.sh` shows the same count as on `master`.
+- Real `sfltool` dump (179 records, read once through the macAssay sudo rule on 2026-11-28): 1.5.4 printed 109 lines, the build prints 120. The 11 added lines are the ones Change 3 lists; no line is lost. BTX holds exactly the two D1 paths.
+- Login item search on `/Applications` and `~/Applications`: 0.18 s and 0.06 s, against 2.39 s and 0.87 s for 1.5.4; both list the same 17 paths.
+- M1 and M2: not run yet. They need a full run in the user's terminal.
 
 ## Questions
 
