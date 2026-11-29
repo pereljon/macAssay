@@ -1,7 +1,7 @@
 ---
 kind: feature
-lifecycle: building
-status: drafted 2026-11-28 from the review of decisions B1 and B2 in fixes-1.5.1.md; approved by the user (E1) and built on fix/1.5.5 2026-11-29
+lifecycle: shipped
+status: shipped in v1.5.5 (2026-11-29)
 ---
 
 # Login items and background items (version 1.5.5)

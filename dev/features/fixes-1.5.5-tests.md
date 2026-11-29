@@ -87,6 +87,13 @@ Built 2026-11-29 on `fix/1.5.5`, on the development Mac (macOS 27.2.1).
 - M1 item 3: accepted by the user from the agent's measurements (2026-11-29, H3); the user's terminal durations are not recorded. The agent's full `--offline` run of the build on 2026-11-29 (no Full Disk Access) took 5 s for section 8; the changed login item search measured 0.06 s to 0.18 s against 0.87 s to 2.39 s for 1.5.4.
 - M2 (run by the user in iTerm, 2026-11-29, with the sudo rules removed and then installed again): pass. The background items block reads "skipped (macassay sudo rules not installed)"; with `--compare` against the M1 JSON report, MA-PERSISTENCE-023 is listed under "Not checked in this run", and "Resolved" is empty. The agent confirmed afterward that the sudo rules work again.
 
+
+### Release checks
+
+The two measured side-effect checks in `dev/SKELETON.md` (The audit changes nothing on the Mac), run by the user in iTerm on 2026-11-29 on `master` at `9bff066`:
+
+1. Login records: pass. `last | wc -l` read 158 before and after `script -q /dev/null ./macassay --quick --offline --skip-du`, with the sudo rules installed; the report shows 15 privileged checks run, 0 skipped.
+2. Network: pass. `nettop -P -x -L 300 -s 1` logged a full `--offline` run (17 privileged checks). The processes the audit started that had sockets were 13 `nc` and 13 `curl` probes and one `ssh` probe as `nobody` to 127.0.0.1, all to the Mac's own listeners; `sshd-auth` and `screensharingd` answered them. Other processes with traffic were running before the audit or are not started by it: `dataaccessd` (PID 1009, a long-running system daemon, active from about 33 s into the run), two short `node` processes (macassay never runs `node`), and the user's apps. `trustd` showed only its steady background, about 1 KB each way in 5 minutes.
 ## Questions
 
 - C3. Show the developer name on each background item line? The user answered "all approved" to C1 to C4 on 2026-11-28, but the recommendation for C3 was no. Recommended: no; B2 stands either way. (resolved 2026-11-28): lines stay as they are; a team ID mismatch check goes to the 1.6 candidates, per the user.
