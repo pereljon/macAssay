@@ -65,7 +65,7 @@ Fixture cases run in `dev/test.sh`, with no root and no network. Cases that need
 
 ## Questions
 
-- C3. Show the developer name on each background item line? The user answered "all approved" to C1 to C4 on 2026-11-28, but the recommendation for C3 was no. Recommended: no; B2 stands either way.
+- C3. Show the developer name on each background item line? The user answered "all approved" to C1 to C4 on 2026-11-28, but the recommendation for C3 was no. Recommended: no; B2 stands either way. (resolved 2026-11-28): lines stay as they are; a team ID mismatch check goes to the 1.6 candidates, per the user.
 - D1. On the development Mac, Change 2 gives two new HIGH paths: an app in `~/.Trash` that still has a registered item, and a development build in a hidden folder in the home folder. Keep both as HIGH, and let the user record them as accepted risks? Recommended: yes. The finding asks the reader to find out why, and an accepted risk records the answer. (resolved 2026-11-28): yes, per the user.
 
 ## Review findings

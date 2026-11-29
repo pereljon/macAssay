@@ -100,7 +100,7 @@ Version 1.5.5, a patch release. The sudo rules do not change. Update `CHANGELOG.
 
 - C1 (2026-11-28, `firm`): replace the depth-limited login item search with the prune-at-app search. Supersedes B1 in `fixes-1.5.1.md`. The rejected option there, a deeper search, had two problems that this search does not have.
 - C2 (2026-11-28, `firm`): run `unusual_path` over background item paths for MA-PERSISTENCE-023.
-- C3 (2026-11-28): open. Whether to show the developer name on each background item line; see the question in `fixes-1.5.5-tests.md`. B2 in `fixes-1.5.1.md` stands: developer rows stay out, because each holds only a developer name and a list of item IDs, and every item row has its own `Developer Name` field.
+- C3 (2026-11-28, `firm`): background item lines stay as they are, with no developer name or team ID. Rejected: the developer name (68 of 144 item records read `(null)`, and it is unchecked display text) and the team ID on each line (an identifier with no lookup). A check that compares the stored team ID with the current signature goes to the 1.6 candidates in `docs/ISSUES.md`. B2 in `fixes-1.5.1.md` stands: developer rows stay out, because each holds only a developer name and a list of item IDs, and every item row has its own `Developer Name` field.
 - C4 (2026-11-28, `firm`): leave out an Apple-claimed item only when `sig` reports Apple, and show a second disposition word other than `allowed`.
 - D1 (2026-11-28, `firm`): keep the two new MA-PERSISTENCE-023 paths on the development Mac as HIGH; the user records them as accepted risks if they are expected.
 - 2026-11-28: the independent design review gave findings DR1 to DR8 (`fixes-1.5.5-tests.md`). DR1 to DR7 are applied above as Change 6 and changes to Changes 1 to 3; DR8 is dropped.
