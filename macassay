@@ -57,7 +57,7 @@
 # The audit never runs as root. Bash 3.2 compatible (macOS /bin/bash); stock macOS tools only.
 # Remote mode sends the script inside the SSH command; nothing is copied to the remote disk.
 
-VERSION="1.5.4 (2026-11-28)"
+VERSION="1.5.4+dev"
 # Over SSH, Full Disk Access comes from the Remote Login setting for remote users, not from a terminal app.
 FDA_HINT="needs Full Disk Access for the terminal app, or for remote users in the Remote Login settings"
 PATH=/usr/bin:/bin:/usr/sbin:/sbin; export PATH
@@ -664,7 +664,7 @@ SKIP_IDS=$(printf '%s\n' \
   $'pfctl -s rules\t' \
   $'profiles (device)\t' \
   $'Enrollment state\t' \
-  $'sfltool dumpbtm\t' \
+  $'sfltool dumpbtm\tMA-PERSISTENCE-023' \
   $'Outbound connections\t' \
   $'authorized_keys (*)\t' \
   $'LaunchAgents (*)\t' \
@@ -771,7 +771,7 @@ GUIDANCE=$(printf '%s\n' \
   $'MA-PERSISTENCE-020\tFind out which software installed each audio plug-in that Apple did not sign, and remove the ones that you do not use.' \
   $'MA-PERSISTENCE-021\tReview the login items in System Settings, General, Login Items & Extensions, and turn off the ones that you do not want.' \
   $'MA-PERSISTENCE-022\tConfirm that you installed the unsigned app that registers a login item, and remove the app if you did not.' \
-  $'MA-PERSISTENCE-023\tFind out why an app in an unusual folder registers a login item, and remove the app if you do not recognise it.' \
+  $'MA-PERSISTENCE-023\tFind out why a login or background item runs from an unusual folder, and remove its app if you do not recognise it.' \
   $'MA-PLATFORM-001\tTurn System Integrity Protection back on from Recovery with csrutil enable, unless you turned it off for a tool that you trust.' \
   $'MA-PLATFORM-002\tTurn Gatekeeper back on with sudo spctl --global-enable, which enables app signature checks, unless a profile or tool that you trust needs it off.' \
   $'MA-PLATFORM-003\tTurn on the application firewall in System Settings, Network, Firewall.' \
@@ -884,7 +884,9 @@ drop_enoent() { awk '{ l[NR] = $0 } END { x = l[1]; sub(/\r$/, "", x)
   for (i = 1; i <= NR; i++) print l[i] }'; }
 sig()  { # signer summary for a path
   [ -e "$1" ] || { echo "missing"; return; }
-  local o; o=$(codesign -dv "$1" 2>&1)
+  # A named pipe makes codesign hang, and /dev/stdin would read the caller's input.
+  [ -f "$1" ] || [ -d "$1" ] || { echo "not a file"; return; }
+  local o; o=$(codesign -dv "$1" 2>&1 < /dev/null)
   case "$o" in
     *"not signed"*) echo "unsigned" ;;
     *"Signature=adhoc"*) echo "ad hoc" ;;
@@ -1049,26 +1051,51 @@ xprotect_versions() {
   awk '/^    XProtect[^:]*:$/ { n = $1; sub(/:$/, "", n); next }
     n != "" && /^      Version:/ { v[n] = $2; n = "" }
     END { for (k in v) print k, v[k] }' | sort; }
-# btm_items; stdin: sfltool dumpbtm. Prints "TYPE | NAME | PATH | DISPOSITIONS", one line per non-Apple item. dumpbtm
-# lists items once per account with differing dispositions, so items match on type, name and path, and the first word
-# of each distinct disposition is joined. Developer rows name a group and have no path, so they are left out.
+# btm_items; stdin: sfltool dumpbtm. Prints "FLAG<TAB>PATH<TAB>TYPE | NAME | PATH | DISPOSITIONS", one line per item.
+# dumpbtm lists items once per account with differing dispositions, so items match on type, name and path, and the
+# dispositions are joined. FLAG is "apple" for a non-legacy item whose identifier claims com.apple., "judged" for a
+# legacy item whose plist the startup items table lists (not dot-named), and "-" otherwise. PATH has no file:// and no trailing /,
+# and is "-" when empty. Tabs in values become spaces, so text from the Mac cannot shift FLAG or PATH. Developer rows
+# name a group and have no path, so they are left out.
 btm_items() {
-  awk 'function flush() {
-      if (inn && t != "" && t != "developer" && !apple) {
+  BTM_HOME="${THOME:-}" awk 'function flush(  k, p, f, dir, base) {
+      if (inn && t != "" && t != "developer") {
         k = t " | " n " | " (x != "" ? x : u)
-        if (!(k in d)) { o[++c] = k; d[k] = q } else if (index("/" d[k] "/", "/" q "/") == 0) d[k] = d[k] "/" q }
-      inn = 0; t = n = x = u = q = ""; apple = 0 }
-    function val(s) { sub(/^[[:space:]]*[^:]+: /, "", s); return s }
+        if (!(k in d)) {
+          o[++c] = k; d[k] = q
+          p = (x != "" ? x : u); sub(/^file:\/\//, "", p); sub(/\/$/, "", p); if (p == "") p = "-"
+          f = "-"
+          if (t ~ /^legacy/) {
+            dir = u; sub(/^file:\/\//, "", dir); base = dir; sub(/\/[^\/]*$/, "", dir); sub(/.*\//, "", base)
+            if (base !~ /^\./ && (dir == "/Library/LaunchDaemons" || dir == "/Library/LaunchAgents" || dir == ENVIRON["BTM_HOME"] "/Library/LaunchAgents")) f = "judged"
+          } else if (claim) f = "apple"
+          fl[k] = f; pa[k] = p
+        } else if (index("/" d[k] "/", "/" q "/") == 0) d[k] = d[k] "/" q }
+      inn = 0; t = n = x = u = q = ""; claim = 0 }
+    function val(s) { sub(/^[[:space:]]*[^:]+: /, "", s); gsub(/\t/, " ", s); return s }
     /^ #[0-9]+:$/ { flush(); inn = 1; next }
     /^=+$/ { flush(); next }
     !inn { next }
     /^[[:space:]]+Name:/ { n = val($0) }
     /^[[:space:]]+Type:/ { t = val($0); sub(/ \(0x[0-9a-f]+\)$/, "", t) }
-    /^[[:space:]]+Disposition:/ { q = val($0); sub(/^\[ */, "", q); sub(/[ ,\]].*/, "", q) }
-    /^[[:space:]]+Identifier:/ { if (val($0) ~ /^[0-9]+\.com\.apple\./) apple = 1 }
+    /^[[:space:]]+Disposition:/ { q = val($0); sub(/^\[ */, "", q); sub(/\].*/, "", q)
+      nw = split(q, w, /, */); q = w[1]; if (nw > 1 && w[2] != "allowed") q = q " " w[2] }
+    /^[[:space:]]+Identifier:/ { if (val($0) ~ /^[0-9]+\.com\.apple\./) claim = 1 }
     /^[[:space:]]+URL:/ { u = val($0); if (u == "(null)") u = "" }
     /^[[:space:]]+Executable Path:/ { x = val($0) }
-    END { flush(); for (i = 1; i <= c; i++) print o[i] " | " d[o[i]] }'; }
+    END { flush(); for (i = 1; i <= c; i++) print fl[o[i]] "\t" pa[o[i]] "\t" o[i] " | " d[o[i]] }'; }
+# btm_report BTX; stdin: btm_items. Prints the display line of each item, except an item flagged apple whose
+# absolute path sig reports as Apple. Writes each unusual path to the file BTX, except a judged item's path that
+# MA-PERSISTENCE-001 already judges.
+# sig gets only absolute paths: a relative one would resolve against the folder that macassay runs in.
+btm_report() {
+  local f p l
+  : > "$1"
+  while IFS=$'\t' read -r f p l; do
+    if unusual_path "$p" && { [ "$f" != judged ] || ! startup_unusual "$p"; }; then printf '%s\n' "$p" >> "$1"; fi
+    if [ "$f" = apple ]; then case "$p" in /*) [ "$(sig "$p")" = Apple ] && continue ;; esac; fi
+    printf '%s\n' "$l"
+  done; }
 # tcp_listed; stdin: netstat -anv -p tcp. Succeeds when it lists any TCP socket. A Mac always has some, so none means
 # that macOS hid the sockets from this account.
 tcp_listed() { grep -q '^tcp'; }
@@ -1260,14 +1287,27 @@ screen_lock_sev() {
   [ -n "$s" ] || return 0
   if [ "$s" -gt 3600 ]; then printf 'MEDIUM\tset to %s seconds\n' "$s"
   elif [ "$s" -gt 300 ]; then printf 'LOW\tset to %s seconds\n' "$s"; fi; }
+# startup_unusual PATH: the paths that MA-PERSISTENCE-001 judges unusual in the startup items table.
+startup_unusual() { case "$1" in /tmp/*|/private/tmp/*|/Users/Shared/*|*/.[!.]*/*) return 0 ;; esac; return 1; }
 # unusual_path PATH: succeeds for a temporary, shared or hidden folder.
 unusual_path() { case "$1" in /tmp/*|/private/tmp/*|/private/var/folders/*|/Users/Shared/*|*/.[!.]*/*) return 0 ;; esac; return 1; }
-# app_login_items ROOT...: prints login items and launchd plists inside apps, with one folder allowed between a root
-# and the app. The launchd patterns skip files inside nested bundles, which are not launchd plists.
+# app_login_items ROOT...: prints login items and launchd plists inside apps at any depth below the roots. The search
+# stops at each app's Contents, so it never matches files inside nested bundles.
 app_login_items() {
-  find "$@" -maxdepth 6 \( -path '*.app/Contents/Library/LoginItems/*.app' -prune -print \) \
-    -o \( -path '*.app/Contents/Library/LaunchAgents/*.plist' ! -path '*/LaunchAgents/*/*' -print \) \
-    -o \( -path '*.app/Contents/Library/LaunchDaemons/*.plist' ! -path '*/LaunchDaemons/*/*' -print \) 2>/dev/null; }
+  local c a p
+  find "$@" -path '*.app/Contents' -prune -print 2>/dev/null | while IFS= read -r c; do a="${c%/Contents}"
+    for p in "$a"/Contents/Library/LoginItems/*.app "$a"/Contents/Library/LoginItems/.[!.]*.app \
+      "$a"/Contents/Library/LaunchAgents/*.plist "$a"/Contents/Library/LaunchAgents/.[!.]*.plist \
+      "$a"/Contents/Library/LaunchDaemons/*.plist "$a"/Contents/Library/LaunchDaemons/.[!.]*.plist; do
+      [ -e "$p" ] || continue; printf '%s\n' "$p"
+    done; done; }
+# login_item_app PATH: the app that holds a login item or launchd plist found by app_login_items.
+login_item_app() { printf '%s' "${1%/Contents/Library/*}"; }
+# unusual_login_items LIX BTX: prints the MA-PERSISTENCE-023 text for the unusual paths from the login item search
+# (LIX) and the background items (BTX), without duplicates, or nothing. A missing BTX counts as empty.
+unusual_login_items() {
+  local l; l=$(cat "$1" "$2" 2>/dev/null | sed 's#/$##' | sort -u | paste -sd, -)
+  [ -z "$l" ] || printf 'Login or background item in an unusual path: %s\n' "$l"; }
 # pam_modules FILE DEPTH: prints each module given as an absolute path outside /usr/lib/pam. Follows include and
 # substack targets inside ${PAMD:-/etc/pam.d}; the PAM_SEEN list and a depth limit of 16 stop loops.
 pam_modules() {
@@ -1902,7 +1942,7 @@ for d in /Library/LaunchDaemons /Library/LaunchAgents "$THOME/Library/LaunchAgen
     elif [ -r "$f" ]; then s="-"; pl="no program"
     else s="-"; pl="unreadable"; fi
     say "| \`$d\` | $(mdesc "$(basename "$f")") | $pl | $(mdesc "$s") | $m |"
-    case "$prog" in /tmp/*|/private/tmp/*|/Users/Shared/*|*/.[!.]*/*) finding MA-PERSISTENCE-001 HIGH Persistence "Startup item runs from an unusual path: $f -> $prog";; esac
+    if startup_unusual "$prog"; then finding MA-PERSISTENCE-001 HIGH Persistence "Startup item runs from an unusual path: $f -> $prog"; fi
     [ "$s" = missing ] && [ -n "$prog" ] && case "$prog" in /*) finding MA-PERSISTENCE-002 LOW Persistence "Startup item points to a missing program: $f -> $prog";; esac
     if [ -n "$(find "$f" -mtime -14 2>/dev/null)" ]; then case "$s" in unsigned|"ad hoc") case "$prog" in /opt/homebrew/*|/usr/local/*) sv=LOW;; *) sv=MEDIUM;; esac
       finding MA-PERSISTENCE-003 $sv Persistence "Startup item added or changed in the last 14 days runs a program that is $s: $f";; esac; fi
@@ -1940,7 +1980,7 @@ else say "- Shell startup files: no download-and-run or decode patterns"; fi
 find /Users/Shared /private/tmp /private/var/tmp -maxdepth 3 -type f -perm -u+x 2>/dev/null | grep -v '/macassay\.' | head -20 > "$TMP/x"
 if [ -s "$TMP/x" ]; then block "Executables in shared or temporary folders" < "$TMP/x"; finding MA-PERSISTENCE-007 MEDIUM Persistence "Executable files found in /Users/Shared or /tmp (see section 8)."; else say "- Executables in /Users/Shared and /tmp: none"; fi
 if priv "sfltool dumpbtm" /usr/bin/sfltool dumpbtm > "$TMP/btm" 2>/dev/null; then
-  btm_items < "$TMP/btm" | MAXL=200 block "Background items (sfltool, non-Apple; type | name | path | dispositions)"
+  btm_items < "$TMP/btm" | btm_report "$TMP/btx" | MAXL=200 block "Background items (sfltool, non-Apple; type | name | path | dispositions)"
 else say "- Background items (sfltool): skipped ($(skip_reason "sfltool dumpbtm"))"; fi
 DY=$(launchctl getenv DYLD_INSERT_LIBRARIES 2>/dev/null)
 [ -n "$DY" ] && finding MA-PERSISTENCE-008 HIGH Persistence "launchd sets DYLD_INSERT_LIBRARIES=$DY (library injection)."
@@ -1982,14 +2022,14 @@ h3 "Login items inside apps"
 app_login_items /Applications "$THOME/Applications" > "$TMP/li"
 NLI=0; : > "$TMP/liu"; : > "$TMP/lix"
 while IFS= read -r p; do
-  NLI=$((NLI+1)); app="${p%%.app/*}.app"; s=$(sig "$app")
+  NLI=$((NLI+1)); app=$(login_item_app "$p"); s=$(sig "$app")
   say "- $(mdesc "${app##*/}"): $(mdesc "${p##*/}") ($(mdesc "$s"))"
   if unusual_path "$app"; then echo "$app" >> "$TMP/lix"
   else case "$s" in unsigned|"ad hoc") echo "${app##*/}" >> "$TMP/liu" ;; esac; fi
 done < "$TMP/li"
 say "- Login and launch items inside apps: $NLI"
 [ "$NLI" -gt 0 ] && finding MA-PERSISTENCE-021 INFO Persistence "$NLI login or launch items are registered inside apps (see section 8)."
-[ -s "$TMP/lix" ] && finding MA-PERSISTENCE-023 HIGH Persistence "Login item inside an app in an unusual path: $(sort -u "$TMP/lix" | paste -sd, -)"
+U23=$(unusual_login_items "$TMP/lix" "$TMP/btx"); [ -n "$U23" ] && finding MA-PERSISTENCE-023 HIGH Persistence "$U23"
 [ -s "$TMP/liu" ] && finding MA-PERSISTENCE-022 MEDIUM Persistence "Login item inside an app that is not signed: $(sort -u "$TMP/liu" | paste -sd, -)"
 h3 "Other accounts and root"
 collect_accounts | other_accounts "$TUSER" 2>/dev/null > "$TMP/others"

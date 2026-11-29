@@ -103,3 +103,4 @@ Version 1.5.1, a patch release. Update `CHANGELOG.md`, `docs/CHECKS.md` (the log
 - B1 (2026-11-27, `firm`): search one folder level between a root and the app (depth 6), and accept that a hidden folder two levels down escapes the search. Rejected: a deeper search, which adds nested-bundle matches and is still evaded by a deeper path. The user asked to review this again later; `docs/ISSUES.md` (Next steps) holds the item.
 - B2 (2026-11-27, `firm`): leave `developer` rows out of the background items block. Rejected: keeping them, since they name a group and carry no path. The user asked to review this again later; `docs/ISSUES.md` (Next steps) holds the item.
 - B3 (2026-11-27, `firm`): the user approved the test plan.
+- 2026-11-28: C1 in `fixes-1.5.5.md` supersedes B1. B2 stands after its second review (C3 there).

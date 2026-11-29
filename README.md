@@ -87,6 +87,16 @@ A privileged check is a check that needs root, because macOS lets only root read
 
 macAssay never runs as root. Instead, you can install a sudoers file, `/etc/sudoers.d/macassay`. That file lets your account run a fixed list of read-only commands as root without a password. Without it, macAssay skips the privileged checks and lists them under Limitations.
 
+### Why a sudoers file
+
+The sudoers file gives root to a fixed list of read-only commands, each with exact arguments, and to nothing else. macAssay itself, including all the code that reads and parses what it finds on the Mac, runs as your account. A bug in that code therefore cannot act as root, and sudo refuses any privileged call that does not match a rule exactly.
+
+These options were evaluated and rejected:
+
+- Run the whole audit as root (`sudo ./macassay`): every line of the script, including the parsers of untrusted text from the Mac, would run as root. One bug would then act as root.
+- List the script itself in sudoers, pinned by its SHA-256 hash: this has the same problem, because the whole script runs as root. It also needs a new install after every update.
+- Ask for your password once (`sudo -v`) and reuse the cached credential: a cached credential lets any command run as root, not only the audit's, so sudo cannot refuse a wrong one. It also cannot work for a scheduled run or a remote run without a terminal.
+
 Know the trade-off before you install the file:
 
 - While the file exists, your account can run the listed commands as root without a password, at any time, not only during an audit.

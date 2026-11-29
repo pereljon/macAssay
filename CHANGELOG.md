@@ -2,6 +2,22 @@
 
 Released versions of macassay and what changed in each, in the Keep a Changelog format. Current behavior is in `README.md`; open work is in `docs/ISSUES.md`.
 
+## Unreleased
+
+The sudo rules are the same as in 1.5.4; an upgrade needs no new install of them.
+
+### Changed
+
+- The search for login items inside apps finds apps at any folder depth, and hidden login item and plist names. It is also faster.
+- MA-PERSISTENCE-023 also fires for a background item from `sfltool` in a temporary, shared, or hidden folder. Its text reads "Login or background item in an unusual path".
+- The background items block shows an item that claims a `com.apple.` identifier unless Apple signed it, and always shows launchd plist items.
+- The background items block shows a second disposition word when it is not `allowed`, such as `enabled disallowed`.
+- `README.md` explains why macAssay uses sudoers rules for single commands instead of a root run, a pinned script, or a cached password.
+
+### Fixed
+
+- The signature check no longer hangs on a named pipe or reads the audit's input from `/dev/stdin`, a path that a launchd plist can name as its program.
+
 ## [1.5.4] - 2026-11-28
 
 The sudo rules are the same as in 1.5.3; an upgrade needs no new install of them.
