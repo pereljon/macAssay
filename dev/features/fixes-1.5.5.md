@@ -52,7 +52,7 @@ The login item search covers only `/Applications` and `~/Applications`. An app e
 1. For each background item, take its path: the `Executable Path`, or else the `URL` without a leading `file://` and without a trailing `/`.
 2. Judge every item, before the 200-line cap of `block` and before the Apple filter of Change 3. An Apple binary copied into a hidden folder still counts (DR6).
 3. Skip a `legacy` item only when its plist (the `URL`) is in `/Library/LaunchDaemons`, `/Library/LaunchAgents`, or the audited user's `~/Library/LaunchAgents`. The startup items table judges those plists (MA-PERSISTENCE-001). Other accounts' LaunchAgents get only a listing, so their items are judged here (DR5).
-4. When `unusual_path` matches the path, write it to `$TMP/btx`. The login item block merges `$TMP/btx` into the MA-PERSISTENCE-023 list after it fills `$TMP/lix`, and sorts out duplicates (DR6).
+4. `btm_report BTX` writes each path that `unusual_path` matches to the file BTX (`$TMP/btx`). A new function, `unusual_login_items LIX BTX`, merges BTX with the login item list `$TMP/lix`, drops duplicates, and prints the MA-PERSISTENCE-023 text. It reads a missing BTX as empty. The login item block calls it after it fills `$TMP/lix`, so fixtures can test the merge (DR6, TR2).
 5. Change the MA-PERSISTENCE-023 text to "Login or background item in an unusual path: PATHS". Update its guidance line and its row in `docs/CHECKS.md`.
 6. Add MA-PERSISTENCE-023 to the `sfltool dumpbtm` row of `SKIP_IDS`. Otherwise `--compare` reports a background item's finding as resolved in a run without the sudo rules (DR7). The cost: a run without the rules lists MA-PERSISTENCE-023 as not checked, even though the login item search still runs.
 

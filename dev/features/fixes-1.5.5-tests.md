@@ -4,43 +4,50 @@ This file holds the test plan for `fixes-1.5.5.md` and its review findings. Resu
 
 ## Test plan
 
-Fixture cases run in `dev/test.sh`, with no root and no network. Cases that need `sig` replace it with a stub that reads a fixed table of paths, so the result does not depend on the Mac that runs the suite.
+Fixture cases run in `dev/test.sh`, with no root and no network. Cases that need `sig` replace it with a stub, as 1.5.2 W1 replaces `codesign`. The stub returns the value from a fixed table of paths, returns `missing` for any other path, and logs every argument to a file. Cases that check "no call" read that log.
 
 ### Change 1: login item search
 
 - V1 cases from 1.5.1 keep passing: an app directly under the root, in a vendor folder, and in a hidden folder; launch agent and daemon plists; the nested-bundle `Info.plist` and the plist in a `LaunchAgents` subfolder are skipped; a hostile app name is listed unchanged and not run.
 - L1. An app two folders below the root in a hidden folder (`.hide/sub/X.app`) is listed.
 - L2. An app four folders below the root is listed.
-- L3. An app inside another app's bundle (`Top.app/Contents/Helpers/In.app`) is not listed.
+- L3. An app inside another app's bundle (`Top.app/Contents/Helpers/In.app`) that has its own `Contents/Library/LoginItems/Y.app`: that login item is not listed.
 - L4. A root that does not exist prints nothing and returns success.
 - L5. A plain folder named `Hide.app`, with no `Contents`, that holds `Real.app` with a login item: the login item is listed.
 - L6. A dot-named login item (`LoginItems/.L.app`) and a dot-named plist (`LaunchAgents/.x.plist`) are listed.
-- L7. An app with no `LoginItems`, `LaunchAgents`, or `LaunchDaemons` folder prints nothing for that app, and no glob pattern is printed.
+- L7. An app with no `LoginItems`, `LaunchAgents`, or `LaunchDaemons` folder prints nothing for that app, and no output line contains `*`.
+- L8. Known limit, not tested: an app name that holds a newline splits into two lines, so its login item is missed. The current search has the same limit (TR9).
 
 ### Change 2: unusual background item paths
 
-- U1. A non-legacy item with a URL `file:///Users/u/.hide/A.app/` adds `/Users/u/.hide/A.app/` to the MA-PERSISTENCE-023 list.
-- U2. A non-legacy item whose executable path is in `/Users/Shared` is added.
-- U3. A `legacy agent` item whose executable path is in a hidden folder is not added.
-- U4. An item with a normal path, and an item with no path, are not added.
-- U5. A path with a hostile name (`$(touch PWNED)` and a leading `-`) is listed unchanged and not run.
-- U6. A `legacy agent` item whose plist is in another account's `LaunchAgents` and whose executable path is in a hidden folder is added.
-- U7. An Apple-signed item (stub) in a hidden folder is added, though the block leaves it out.
-- U8. With more than 200 items, an unusual path in an item past the cap is still added.
-- U9. The same path as `.../X.app` from the login item search and as `file://.../X.app/` from `sfltool` appears once in the finding text.
+The cases run `btm_items | btm_report BTX` on a fixture dump, with `THOME` set, and read the file BTX. The finding cases run `unusual_login_items LIX BTX`, the function that merges both lists and prints the finding text (TR2).
+
+- U1. A non-legacy item with a URL `file:///Users/u/.hide/A.app/` writes the whole line `/Users/u/.hide/A.app` to BTX.
+- U2. A non-legacy item whose executable path is in `/Users/Shared` is written.
+- U3. A `legacy agent` item whose executable path is in a hidden folder is not written, once for each plist folder the startup items table judges: `/Library/LaunchDaemons`, `/Library/LaunchAgents`, and `$THOME/Library/LaunchAgents`.
+- U4. An item with a normal path, and an item with no path, are not written.
+- U5. A path with a hostile name (`$(touch PWNED)` and a leading `-`) is written unchanged and not run.
+- U6. A `legacy agent` item whose plist is in another account's `LaunchAgents`, and one whose plist is in `$THOME/Library/LaunchAgentsX`, each with an executable path in a hidden folder: both are written.
+- U7. An item with a `com.apple.` identifier that the stub signs `Apple`, in a hidden folder, is written, though `btm_report` does not print it.
+- U8. A dump of 205 items whose last item has an unusual path: BTX holds that path. `btm_report` prints all 205 lines; `block` applies the cap later.
+- U9. `unusual_login_items` with `/Users/u/.hide/X.app` in LIX and the same path in BTX lists it once.
 - U10. The `sfltool dumpbtm` row of `SKIP_IDS` names MA-PERSISTENCE-023.
+- U11. `unusual_login_items` with one path in LIX and no BTX file (a run without the sudo rules) lists that path and writes nothing to stderr.
+- U12. An empty dump prints nothing and leaves BTX empty.
+- U13. The finding text reads "Login or background item in an unusual path:", the guidance line for MA-PERSISTENCE-023 matches it, and the `docs/CHECKS.md` row names both sources (grep).
 
 ### Change 3: Apple items
 
-- A1. A `com.apple.` item whose path the stub signs as `Apple` is left out (the 1.5.1 V2 `tftpd` case).
+- A1. A non-legacy `com.apple.` item with URL `file:///Applications/Real.app/`, which the stub signs `Apple`, is left out. The stub log holds exactly `/Applications/Real.app`.
 - A2. A `com.apple.` item whose path the stub reports as `ad hoc` is shown.
-- A3. A `com.apple.` item with a relative URL is shown, and the stub records no call for it.
+- A3. A `com.apple.` item with a relative URL is shown, and the stub log has no entry for it.
 - A4. A `com.apple.` item with no path is shown.
-- A5. A non-Apple item is shown and the stub records no call for it.
-- A6. A `legacy agent` item with a `com.apple.` identifier and an Apple-signed program (stub) is shown, and the stub records no call for it.
+- A5. A non-Apple item is shown, and the stub log has no entry for it.
+- A6. A `legacy daemon` item with a `com.apple.` identifier and an Apple-signed program (stub) is shown, and the stub log has no entry for it. This replaces the 1.5.1 V2 `tftpd` assertion.
 - A7. An item with no path and no executable path shows its display line, with the dispositions in the dispositions field.
-- A8. An item whose Name holds a tab and `/System/Applications/X.app` keeps its flag and path; the item is shown.
-- V2 cases from 1.5.1 keep passing: the merge across accounts, the URL fallback, one line per item, and the developer row left out.
+- A8. A `com.apple.` item whose Name holds a tab and `/System/Applications/X.app`, and whose real path the stub reports as `ad hoc`: the item is shown, and the stub log holds only the real path. A second item has a tab inside its Executable Path: its flag and path stay in their fields.
+- A9. A `com.apple.` item with a percent-escaped URL (`file:///Applications/My%20App.app/`), run with the real `sig`: the item is shown, because the path does not exist.
+- V2, rewritten for the three-field output: `btm_items | btm_report BTX` with the stub prints three lines (`Helper`, `Viewer`, and `tftpd`), merges the dispositions across accounts, falls back to the URL, and leaves out the developer row.
 
 ### Change 4: dispositions
 
@@ -50,18 +57,21 @@ Fixture cases run in `dev/test.sh`, with no root and no network. Cases that need
 
 ### Change 5: README
 
-- R1. The README names only options recorded in `dev/features/sudo-rules.md` or `docs/ISSUES.md` (K1), and states no behavior that the code lacks. Checked by reading.
+- R1. Checked by reading: the README has the heading `Why a sudoers file`; it states what the rules allow and why the parsing code stays unprivileged; it names each of the three rejected options with its reason. Each option and reason traces to `dev/features/sudo-rules.md` or decision K1 in `docs/ISSUES.md`, and no sentence states behavior that the code lacks.
 
 ### Change 6: `sig`
 
-- G1. `sig` on a named pipe returns `not a file` at once (the test runs under the suite's timeout).
-- G2. `sig /dev/stdin` inside a `while read` loop over three lines: the loop reads all three lines.
-- G3. `sig` on a regular file and on a folder runs `codesign` as before (an unsigned temp file gives `unsigned`).
+- G1. `sig` on a named pipe returns `not a file` at once. Without the fix, it hangs until the suite's watchdog fails it.
+- G2. A `while read` loop over a three-line file, given by redirection, calls `sig /dev/stdin` on each line: the loop reads all three lines. A redirected file makes `/dev/stdin` a regular file, so only the `/dev/null` input of step 2 protects the loop (TR3).
+- G3. `sig` on an unsigned temp file gives `unsigned`, and on a plain temp folder gives `signed`, as before. The `signed` result for an unsigned folder is an existing bug, recorded in `docs/ISSUES.md` (TR11).
 
 ### Manual checks
 
-- M1. A full local run in iTerm with the sudo rules installed: the background items block shows the Safari web app; the Xcode rows, if any, read as expected; MA-PERSISTENCE-023 lists the two paths from D1; the run time of section 8 does not grow.
-- M2. A run without the sudo rules: the background items block reads `skipped`, and MA-PERSISTENCE-023 comes only from the login item search.
+- M1. A full local run in iTerm with the sudo rules installed, against a 1.5.4 run on the same Mac.
+  1. The background items block shows the about ten new lines that Change 3 lists: Xcode and its four plug-ins, two background app refresh rows, the web app and its task, and `tftpd`. No other line is added or lost.
+  2. MA-PERSISTENCE-023 lists the two paths from D1.
+  3. The `[8/N]` duration on stderr is within a few seconds of the 1.5.4 run. Record both, and the time of the new `find` alone.
+- M2. A run without the sudo rules, with `--compare` against the M1 report: the background items block reads `skipped`, and MA-PERSISTENCE-023 reads as not checked, not as resolved.
 
 ## Questions
 
@@ -80,3 +90,19 @@ Design review, 2026-11-28 (independent subagent, Opus, high effort). One line pe
 - DR6. The order of the MA-PERSISTENCE-023 data flow was unspecified; `$TMP/lix` is emptied after the background block runs. Fixed: `$TMP/btx`, every item judged before the cap and the Apple filter, trailing `/` stripped.
 - DR7. The `sfltool` skip row names no finding ID, so `--compare` would call a background item's MA-PERSISTENCE-023 resolved in a run without the rules. Fixed: add the ID.
 - DR8. A Name with newlines might inject record fields, if `sfltool` prints names raw. Dropped: not Critical, and no trigger shown; the reviewer marked it uncertain. Its claim that `apple` is never reset is wrong: `flush` resets it.
+
+Test plan review, 2026-11-28 (independent subagent, Opus, high effort). One line per finding; each is fixed in the plan above unless it says otherwise:
+
+- TR1. A1 and the V2 carry-over expected `tftpd`, a legacy item, to be left out, against Change 3 step 4, and V2 asserted the old one-field output. Fixed: A1 uses a non-legacy item, A6 covers `tftpd`, V2 is rewritten.
+- TR2. U8 and U9 targeted code in the main body, which the fixtures cannot run. Fixed: `btm_report BTX` and a new function `unusual_login_items LIX BTX` (design Change 2 step 4).
+- TR3. G2 fed by a pipe passes with either step of Change 6 alone. Fixed: fed by a redirected file. Verified: `[ -f /dev/stdin ]` is true for a redirected file and false for a pipe.
+- TR4. A8 could pass with a `-` flag whatever the field order. Fixed: a `com.apple.` item, a stubbed real path, and a tab in Executable Path.
+- TR5. The stub had no default and no log. Fixed: unknown paths return `missing`, and every call is logged.
+- TR6. U1 expected a trailing `/`, which Change 2 step 1 removes. Fixed.
+- TR7. U3 named no plist folder. Fixed: one case per judged folder, `THOME` set, and a near-miss folder in U6.
+- TR8. No case for a run without the rules or an empty dump. Fixed: U11 and U12.
+- TR9. No case for a newline in an app name or a percent-escaped URL. Fixed: A9; the newline is recorded as known limit L8, as the current search has it too.
+- TR10. L3 and L7 could pass with nothing to list. Fixed.
+- TR11. G3's folder case had no expected value; `sig` reports a plain unsigned folder as `signed`. Fixed: G3 expects `signed`. Verified: `codesign -dv` on a temp folder prints "bundle format unrecognized". The existing bug goes to `docs/ISSUES.md`.
+- TR12. M1 and M2 could not tell pass from fail. Fixed: a reference list, a 1.5.4 timing baseline, and `--compare` in M2.
+- TR13. R1 checked only for extra claims, and the new finding text had no case. Fixed: R1 lists the required content, and U13 greps the texts.
