@@ -32,7 +32,7 @@ Find login items in apps at any folder depth, judge background item paths for hi
 
 ### Change
 
-1. Find app bundles at any depth, and stop at each bundle's `Contents` folder: `find ROOTS -path '*.app/Contents' -prune -print`. The app is the parent of each printed path. A plain folder named `X.app` has no `Contents`, so the search descends into it and finds the apps inside (DR4).
+1. Find app bundles at any depth, and stop at each bundle's `Contents` folder: `find ROOTS -path '*.app/Contents' -prune -print`. The app is the parent of each printed path. The login item block gets the app from a login item's path with `login_item_app`, which cuts at `/Contents/Library/`, not at the first folder named `.app` (CR1). A plain folder named `X.app` has no `Contents`, so the search descends into it and finds the apps inside (DR4).
 2. For each app, list the matches of six fixed globs: `*.app` and `.[!.]*.app` in `Contents/Library/LoginItems`, and `*.plist` and `.[!.]*.plist` in `Contents/Library/LaunchAgents` and `Contents/Library/LaunchDaemons`. The dot-name globs keep the current search's coverage of hidden names (DR4).
 3. Skip a glob that matches nothing, which bash returns as the pattern itself: `[ -e "$p" ] || continue`.
 4. Drop the two `! -path` exclusions. The globs match only direct children, so a file in a nested bundle or a subfolder cannot match.
@@ -51,7 +51,7 @@ The login item search covers only `/Applications` and `~/Applications`. An app e
 
 1. For each background item, take its path: the `Executable Path`, or else the `URL` without a leading `file://` and without a trailing `/`.
 2. Judge every item, before the 200-line cap of `block` and before the Apple filter of Change 3. An Apple binary copied into a hidden folder still counts (DR6).
-3. Skip a `legacy` item only when its plist (the `URL`) is in `/Library/LaunchDaemons`, `/Library/LaunchAgents`, or the audited user's `~/Library/LaunchAgents`. The startup items table judges those plists (MA-PERSISTENCE-001). Other accounts' LaunchAgents get only a listing, so their items are judged here (DR5).
+3. Skip a `legacy` item only when the startup items table already judges its path. That holds when its plist (the `URL`) is in `/Library/LaunchDaemons`, `/Library/LaunchAgents`, or the audited user's `~/Library/LaunchAgents`, the plist name does not start with a dot, and the path matches the MA-PERSISTENCE-001 pattern. A new function, `startup_unusual`, holds that pattern for both checks. Other accounts' LaunchAgents get only a listing, so their items are judged here (DR5). The table's loop skips dot-named plists, and its pattern leaves out `/private/var/folders`, so those items are judged here too (CR2).
 4. `btm_report BTX` writes each path that `unusual_path` matches to the file BTX (`$TMP/btx`). A new function, `unusual_login_items LIX BTX`, merges BTX with the login item list `$TMP/lix`, drops duplicates, and prints the MA-PERSISTENCE-023 text. It reads a missing BTX as empty. The login item block calls it after it fills `$TMP/lix`, so fixtures can test the merge (DR6, TR2).
 5. Change the MA-PERSISTENCE-023 text to "Login or background item in an unusual path: PATHS". Update its guidance line and its row in `docs/CHECKS.md`.
 6. Add MA-PERSISTENCE-023 to the `sfltool dumpbtm` row of `SKIP_IDS`. Otherwise `--compare` reports a background item's finding as resolved in a run without the sudo rules (DR7). The cost: a run without the rules lists MA-PERSISTENCE-023 as not checked, even though the login item search still runs.
@@ -106,3 +106,4 @@ Version 1.5.5, a patch release. The sudo rules do not change. Update `CHANGELOG.
 - 2026-11-28: the independent design review gave findings DR1 to DR8 (`fixes-1.5.5-tests.md`). DR1 to DR7 are applied above as Change 6 and changes to Changes 1 to 3; DR8 is dropped.
 - 2026-11-28: the independent test plan review gave findings TR1 to TR13 (`fixes-1.5.5-tests.md`), all applied; the MA-PERSISTENCE-023 merge moved into `unusual_login_items` so fixtures can reach it.
 - E1 (2026-11-29, `firm`): the user approved the design and test plan.
+- 2026-11-29: the pre-merge code review gave findings CR1 to CR5 (`fixes-1.5.5-tests.md`). CR1 to CR3 are fixed; CR4 and CR5 are dropped.

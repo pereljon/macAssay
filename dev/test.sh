@@ -1495,9 +1495,12 @@ unset -f codesign
 # G: sig runs codesign only on a file or folder, with no input.
 mkfifo "$Y/fifo"
 check "1.5.5 G1 named pipe is not a file" [ "$(sig "$Y/fifo")" = "not a file" ]
-printf 'a\nb\nc\n' > "$Y/g2"; N=0
-while IFS= read -r _; do sig /dev/stdin > /dev/null; N=$((N+1)); done < "$Y/g2"
-check "1.5.5 G2 sig reads none of the loop's input" [ "$N" -eq 3 ]
+# G2: the codesign stub reads its input, as codesign does for /dev/stdin, so only the /dev/null input protects the loop.
+printf 'a\nb\nc\n' > "$Y/g2"
+# shellcheck disable=SC2329  # sig calls this stub in place of the real codesign
+( codesign() { cat > /dev/null; echo "code object is not signed at all"; }; N=0
+  while IFS= read -r _; do sig /dev/stdin > /dev/null; N=$((N+1)); done < "$Y/g2"; echo "$N" > "$Y/g2.n" )
+check "1.5.5 G2 sig reads none of the loop's input" [ "$(cat "$Y/g2.n")" = 3 ]
 printf 'x\n' > "$Y/plain"; mkdir "$Y/plaindir"
 check "1.5.5 G3 unsigned file" [ "$(sig "$Y/plain")" = unsigned ]
 check "1.5.5 G3 plain folder reads signed, as before" [ "$(sig "$Y/plaindir")" = signed ]
@@ -1522,6 +1525,10 @@ check "1.5.5 L6 dot-named login item" grep -qxF "$B/Dot.app/Contents/Library/Log
 check "1.5.5 L6 dot-named launch agent plist" grep -qxF "$B/Dot.app/Contents/Library/LaunchAgents/.x.plist" "$Y/l"
 check "1.5.5 L7 no glob pattern printed" not grep -qF '*' "$Y/l"
 check "1.5.5 L7 app with nothing to list prints nothing" not grep -qF "Empty.app" "$Y/l"
+# L9: the app of a login item is the folder above Contents/Library, not the first folder named .app (CR1).
+check "1.5.5 L9 app inside a hidden folder under a plain X.app folder" [ "$(login_item_app /A/Vendor.app/.hide/Evil.app/Contents/Library/LoginItems/L.app)" = /A/Vendor.app/.hide/Evil.app ]
+check "1.5.5 L9 that app is an unusual path" unusual_path /A/Vendor.app/.hide/Evil.app
+check "1.5.5 L9 app of a launch agent plist" [ "$(login_item_app /A/V.app/Contents/Library/LaunchAgents/a.plist)" = /A/V.app ]
 
 # U, A, P: background items. bitem prints one sfltool record: NAME TYPE DISPOSITION IDENTIFIER URL [EXECUTABLE].
 BN=0
@@ -1552,6 +1559,8 @@ HB='-o $(touch PWNED)'
   bitem TabExec 'agent (0x8)' "$EA" 8.com.example.tabexec '(null)' "$(printf '/Users/u/.t\tx/run')"
   bitem DispA 'app (0x2)' '[enabled, disallowed, notified] (0x9)' 2.com.example.dispa 'file:///Applications/DispA.app/'
   bitem DispB 'app (0x2)' "$EA" 2.com.example.dispb 'file:///Applications/DispB.app/'
+  bitem LegDot 'legacy daemon (0x10010)' "$EA" 16.com.example.dot /Library/LaunchDaemons/.h.plist /Users/u/.hd/run
+  bitem LegVar 'legacy agent (0x10008)' "$EA" 8.com.example.var /Library/LaunchAgents/v.plist /private/var/folders/aa/x/run
   bitem 'Example Inc.' 'developer (0x20)' '[disabled, allowed, not notified] (0x2)' 'Example Inc.' '(null)'
   printf '========================\n Records for UID 502 : 1\n========================\n\n Items:\n\n'
   bitem DispB 'app (0x2)' '[enabled, disallowed, notified] (0x9)' 2.com.example.dispb 'file:///Applications/DispB.app/'
@@ -1566,6 +1575,10 @@ check "1.5.5 U2 executable in /Users/Shared written" grep -qxF /Users/Shared/bin
 check "1.5.5 U3 legacy plist in /Library/LaunchDaemons not written" not grep -qF /Users/u/.h1/ "$Y/btx"
 check "1.5.5 U3 legacy plist in /Library/LaunchAgents not written" not grep -qF /Users/u/.h2/ "$Y/btx"
 check "1.5.5 U3 legacy plist in the user's LaunchAgents not written" not grep -qF /Users/u/.h3/ "$Y/btx"
+check "1.5.5 U14 legacy item with a dot-named plist written" grep -qxF /Users/u/.hd/run "$Y/btx"
+check "1.5.5 U14 legacy program in /private/var/folders written" grep -qxF /private/var/folders/aa/x/run "$Y/btx"
+check "1.5.5 U14 startup table pattern skips /private/var/folders" not startup_unusual /private/var/folders/aa/x/run
+check "1.5.5 U14 startup table pattern matches a hidden folder" startup_unusual /Users/u/.h1/run
 check "1.5.5 U4 normal path not written" not grep -qF Normal.app "$Y/btx"
 check "1.5.5 U4 item with no path not written" not grep -qxF -- - "$Y/btx"
 check "1.5.5 U5 hostile path written unchanged" grep -qxF "/Users/u/.x/$HB.app" "$Y/btx"
