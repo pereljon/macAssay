@@ -84,7 +84,8 @@ Built 2026-11-29 on `fix/1.5.5`, on the development Mac (macOS 27.2.1).
 - Real `sfltool` dump (179 records, read once through the macAssay sudo rule on 2026-11-28): 1.5.4 printed 109 lines, the build prints 120. The 11 added lines are the ones Change 3 lists; no line is lost. BTX holds exactly the two D1 paths.
 - Login item search on `/Applications` and `~/Applications`: 0.18 s and 0.06 s, against 2.39 s and 0.87 s for 1.5.4; both list the same 17 paths.
 - M1 (run by the user in iTerm, 2026-11-29; reports compared by the agent): items 1 and 2 pass. The 1.5.5 background items block has 120 lines against 109 for 1.5.4; the 11 added lines are the ones Change 3 lists, and none is lost. MA-PERSISTENCE-023 lists the two D1 paths, and it is the only finding that differs between the reports (72 against 71 rows). Item 3, the `[8/14]` durations, is not yet recorded.
-- M2: not run yet; no M2 report was written.
+- M1 item 3: the user's terminal durations are not recorded. The agent's full `--offline` run of the build on 2026-11-29 (no Full Disk Access) took 5 s for section 8; the changed login item search measured 0.06 s to 0.18 s against 0.87 s to 2.39 s for 1.5.4.
+- M2 (run by the user in iTerm, 2026-11-29, with the sudo rules removed and then installed again): pass. The background items block reads "skipped (macassay sudo rules not installed)"; with `--compare` against the M1 JSON report, MA-PERSISTENCE-023 is listed under "Not checked in this run", and "Resolved" is empty. The agent confirmed afterward that the sudo rules work again.
 
 ## Questions
 
