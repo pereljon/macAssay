@@ -6,7 +6,7 @@ status: drafted 2026-11-28 from the review of decisions B1 and B2 in fixes-1.5.1
 
 # Login items and background items (version 1.5.5)
 
-This doc is the plan of record for version 1.5.5: four changes from the second review of decisions B1 and B2 in `fixes-1.5.1.md`, plus a README section. Test cases and review findings live in `fixes-1.5.5-tests.md`. The review item lives in `docs/ISSUES.md` (Next steps).
+This doc is the plan of record for version 1.5.5: four changes from the second review of decisions B1 and B2 in `fixes-1.5.1.md`, a README section, and a fix to `sig` from the design review. Test cases and review findings live in `fixes-1.5.5-tests.md`. The review item lives in `docs/ISSUES.md` (Next steps).
 
 Investigated against macOS 27.2.1 (Darwin 27.2.0, arm64) and `macassay` 1.5.4 at commit `b5fd2dc`, on the development Mac. The `sfltool dumpbtm` facts below come from one run through the macAssay sudo rule on that Mac.
 
@@ -22,6 +22,7 @@ Find login items in apps at any folder depth, judge background item paths for hi
 4. The block shows a second disposition word when it is not `allowed`. Source: C4; review finding R5 in `fixes-1.5.1-tests.md`.
 5. `README.md` explains why macAssay uses per-command sudoers rules instead of the other options evaluated. Source: the user's request of 2026-11-28.
 6. Stock tools under `/bin/bash` 3.2 only. Source: `AGENTS.md` (Design Principles).
+7. A path from the audited Mac never makes `sig` hang or read the audit's input. Source: design review finding DR1 (2026-11-28); `AGENTS.md` (Security Context, untrusted input).
 
 ## Change 1: a login item search with no depth limit
 
@@ -31,13 +32,14 @@ Find login items in apps at any folder depth, judge background item paths for hi
 
 ### Change
 
-1. Find app bundles at any depth, and do not descend into them: `find ROOTS -name '*.app' -prune -print`.
-2. For each app, list the matches of three fixed globs: `Contents/Library/LoginItems/*.app`, `Contents/Library/LaunchAgents/*.plist`, and `Contents/Library/LaunchDaemons/*.plist`.
-3. Drop the two `! -path` exclusions. The globs match only direct children, so a file in a nested bundle or a subfolder cannot match.
+1. Find app bundles at any depth, and stop at each bundle's `Contents` folder: `find ROOTS -path '*.app/Contents' -prune -print`. The app is the parent of each printed path. A plain folder named `X.app` has no `Contents`, so the search descends into it and finds the apps inside (DR4).
+2. For each app, list the matches of six fixed globs: `*.app` and `.[!.]*.app` in `Contents/Library/LoginItems`, and `*.plist` and `.[!.]*.plist` in `Contents/Library/LaunchAgents` and `Contents/Library/LaunchDaemons`. The dot-name globs keep the current search's coverage of hidden names (DR4).
+3. Skip a glob that matches nothing, which bash returns as the pattern itself: `[ -e "$p" ] || continue`.
+4. Drop the two `! -path` exclusions. The globs match only direct children, so a file in a nested bundle or a subfolder cannot match.
 
-Measured twice each on the development Mac: the current search took 2.39 s and 0.87 s, and the new search took 0.11 s and 0.04 s. Both listed the same 17 paths.
+Measured twice each on the development Mac, with the first form of step 1 (`-name '*.app' -prune`): the current search took 2.39 s and 0.87 s, and the new search took 0.11 s and 0.04 s. Both listed the same 17 paths. The `Contents` form descends one level further into each app; time it again in the build.
 
-Neither search looks inside an app bundle for another app, as before.
+Neither search looks inside an app's `Contents` for another app, as before.
 
 ## Change 2: unusual background item paths
 
@@ -47,10 +49,12 @@ The login item search covers only `/Applications` and `~/Applications`. An app e
 
 ### Change
 
-1. For each background item that the block shows, take its path: the `Executable Path`, or else the `URL` without a leading `file://`.
-2. Skip items whose type starts with `legacy`. They come from launchd plists in the three standard folders, which the startup items table already judges (MA-PERSISTENCE-001).
-3. When `unusual_path` matches the path, add it to the MA-PERSISTENCE-023 list.
-4. Change the MA-PERSISTENCE-023 text to "Login or background item in an unusual path: PATHS". Update its guidance line and its row in `docs/CHECKS.md`.
+1. For each background item, take its path: the `Executable Path`, or else the `URL` without a leading `file://` and without a trailing `/`.
+2. Judge every item, before the 200-line cap of `block` and before the Apple filter of Change 3. An Apple binary copied into a hidden folder still counts (DR6).
+3. Skip a `legacy` item only when its plist (the `URL`) is in `/Library/LaunchDaemons`, `/Library/LaunchAgents`, or the audited user's `~/Library/LaunchAgents`. The startup items table judges those plists (MA-PERSISTENCE-001). Other accounts' LaunchAgents get only a listing, so their items are judged here (DR5).
+4. When `unusual_path` matches the path, write it to `$TMP/btx`. The login item block merges `$TMP/btx` into the MA-PERSISTENCE-023 list after it fills `$TMP/lix`, and sorts out duplicates (DR6).
+5. Change the MA-PERSISTENCE-023 text to "Login or background item in an unusual path: PATHS". Update its guidance line and its row in `docs/CHECKS.md`.
+6. Add MA-PERSISTENCE-023 to the `sfltool dumpbtm` row of `SKIP_IDS`. Otherwise `--compare` reports a background item's finding as resolved in a run without the sudo rules (DR7). The cost: a run without the rules lists MA-PERSISTENCE-023 as not checked, even though the login item search still runs.
 
 On the development Mac this adds two HIGH paths: an app in `~/.Trash` and a development build in a hidden folder in the home folder. Question D1 in `fixes-1.5.5-tests.md` covers them.
 
@@ -62,11 +66,12 @@ On the development Mac this adds two HIGH paths: an app in `~/.Trash` and a deve
 
 ### Change
 
-1. `btm_items` prints each item as tab-separated fields: type, name, path, dispositions, and a flag for an identifier that claims `com.apple.`.
-2. A new function, `btm_report`, reads those lines. It leaves out a flagged item only when its path is absolute and `sig` reports `Apple`. It prints every other item as `TYPE | NAME | PATH | DISPOSITIONS`, as today.
+1. `btm_items` prints each item as three tab-separated fields: a flag, the path, and the display line `TYPE | NAME | PATH | DISPOSITIONS`. The flag is `apple` for a non-legacy item whose identifier claims `com.apple.`, and `-` otherwise. An empty path prints as `-`. Each value has its tabs replaced by spaces, and the display line comes last, so no text from the Mac can shift the flag or the path (DR2).
+2. A new function, `btm_report`, reads those lines. It leaves out an `apple` item only when its path is absolute and `sig` reports `Apple`. It prints the display line of every other item.
 3. `btm_report` calls `sig` only on an absolute path. A relative path, such as `Contents/PlugIns/X.appex`, would resolve against the folder that macAssay runs in.
+4. A `legacy` item is never left out. Its path is the plist's program, and a shell or `osascript` that runs a third-party script is signed by Apple (DR3).
 
-A flagged item without an absolute path is shown. On the development Mac this adds about nine lines: Xcode and its four plug-ins (signed with an Apple team ID, not as Apple platform code), two background app refresh rows of Apple apps, and the web app and its task. Rejected: letting an item without a path take the verdict of an item with the same identifier, because it adds matching code to save a few lines.
+A flagged item without an absolute path is shown. On the development Mac this adds about ten lines: Xcode and its four plug-ins (signed with an Apple team ID, not as Apple platform code), two background app refresh rows of Apple apps, the web app and its task, and `tftpd`. Rejected: letting an item without a path take the verdict of an item with the same identifier, because it adds matching code to save a few lines.
 
 A missing path, such as a URL with percent escapes, makes `sig` report `missing`, so the item is shown. An error therefore shows an item and never hides one.
 
@@ -80,9 +85,16 @@ All 179 dispositions on the development Mac read `allowed`, so its block does no
 
 Add `### Why a sudoers file` under Privileged checks in `README.md`. It states what the rules allow, why the parsing code stays unprivileged, and why three options were rejected: a root run, the script pinned by SHA-256, and a password asked once. The sources are decisions A1 and approach B in `dev/features/sudo-rules.md` and decision K1 in `docs/ISSUES.md`.
 
+## Change 6: `sig` reads only files and folders
+
+`sig` (`macassay:885`) runs `codesign -dv` on any path that exists. On a named pipe, `codesign` hangs; measured on the development Mac, it was still waiting after 3 s. On `/dev/stdin`, it reads the caller's input, so a `while read` loop loses lines (DR1). A launchd plist can name such a path as its program, and the startup items table calls `sig` on it today.
+
+1. `sig` calls `codesign` only for a regular file or a folder (`-f` or `-d`), and prints `not a file` for any other path that exists.
+2. `sig` runs `codesign` with its input from `/dev/null`.
+
 ## Release
 
-Version 1.5.5, a patch release. The sudo rules do not change. Update `CHANGELOG.md`, `docs/CHECKS.md` (the background items, login items, and MA-PERSISTENCE-023 rows), `VERSION` in `macassay`, and `docs/ISSUES.md`.
+Version 1.5.5, a patch release. The sudo rules do not change. Update `CHANGELOG.md`, `docs/CHECKS.md` (the background items, login items, and MA-PERSISTENCE-023 rows, and the `sfltool` skip IDs), `VERSION` in `macassay`, and `docs/ISSUES.md`.
 
 ## Decisions
 
@@ -90,3 +102,5 @@ Version 1.5.5, a patch release. The sudo rules do not change. Update `CHANGELOG.
 - C2 (2026-11-28, `firm`): run `unusual_path` over background item paths for MA-PERSISTENCE-023.
 - C3 (2026-11-28): open. Whether to show the developer name on each background item line; see the question in `fixes-1.5.5-tests.md`. B2 in `fixes-1.5.1.md` stands: developer rows stay out, because each holds only a developer name and a list of item IDs, and every item row has its own `Developer Name` field.
 - C4 (2026-11-28, `firm`): leave out an Apple-claimed item only when `sig` reports Apple, and show a second disposition word other than `allowed`.
+- D1 (2026-11-28, `firm`): keep the two new MA-PERSISTENCE-023 paths on the development Mac as HIGH; the user records them as accepted risks if they are expected.
+- 2026-11-28: the independent design review gave findings DR1 to DR8 (`fixes-1.5.5-tests.md`). DR1 to DR7 are applied above as Change 6 and changes to Changes 1 to 3; DR8 is dropped.
