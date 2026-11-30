@@ -57,7 +57,7 @@
 # The audit never runs as root. Bash 3.2 compatible (macOS /bin/bash); stock macOS tools only.
 # Remote mode sends the script inside the SSH command; nothing is copied to the remote disk.
 
-VERSION="1.5.5 (2026-11-29)"
+VERSION="1.5.5+dev (2026-11-30)"
 # Over SSH, Full Disk Access comes from the Remote Login setting for remote users, not from a terminal app.
 FDA_HINT="needs Full Disk Access for the terminal app, or for remote users in the Remote Login settings"
 PATH=/usr/bin:/bin:/usr/sbin:/sbin; export PATH
@@ -122,13 +122,11 @@ gen_rules() {
     echo '/sbin/pfctl -s info'
     echo '/sbin/pfctl -s rules'
     echo '/usr/bin/sfltool dumpbtm'
-    echo '/usr/bin/du -h -d 1 -x /Users'
-    echo '/usr/bin/du -sh -x /Library /Applications /opt /private/var'
     echo '/usr/bin/profiles list -type configuration'
     [ "$arch" = arm64 ] && echo '/usr/bin/bputil -d'
     echo '/bin/cat /etc/sudoers'
     printf '%s\n' "$input" | while read -r kind f; do
-      [ "$kind" = sudoersd ] || continue
+      [ "$kind" = sudoersd ] && [ "$f" != macassay ] || continue
       if valid_sudoersd "$f"; then echo "/bin/cat /etc/sudoers.d/$f"
       else echo "Skipping sudoers.d file with an unsafe name: $f" >&2; fi
     done | sort -u
@@ -393,8 +391,7 @@ collect_accounts() {
       printf 'account %s %s %s\n' "$n" "$u" "$h"
     fi
   done
-  for f in /etc/sudoers.d/*; do [ -e "$f" ] && printf 'sudoersd %s\n' "${f##*/}"; done
-  printf 'sudoersd macassay\n'; }
+  for f in /etc/sudoers.d/*; do [ -e "$f" ] && printf 'sudoersd %s\n' "${f##*/}"; done; }
 
 # ---------- report helpers ----------
 say()  { printf '%s\n' "$*" >> "$BODY"; }
@@ -654,8 +651,6 @@ SKIP_IDS=$(printf '%s\n' \
   $'lsof listeners\t' \
   $'lsof program map\t' \
   $'Effective sshd settings\tMA-SHARING-009 MA-SHARING-014 MA-SHARING-015 MA-SHARING-016 MA-SHARING-017 MA-SHARING-018' \
-  $'du /Users\t' \
-  $'du system folders\t' \
   $'Disk usage\t' \
   $'Time Machine backup age and encryption\tMA-BACKUPS-002 MA-BACKUPS-003 MA-BACKUPS-004' \
   $'macOS and Homebrew update checks\tMA-UPDATES-001 MA-UPDATES-002' \
@@ -886,13 +881,33 @@ sig()  { # signer summary for a path
   [ -e "$1" ] || { echo "missing"; return; }
   # A named pipe makes codesign hang, and /dev/stdin would read the caller's input.
   [ -f "$1" ] || [ -d "$1" ] || { echo "not a file"; return; }
-  local o; o=$(codesign -dv "$1" 2>&1 < /dev/null)
-  case "$o" in
-    *"not signed"*) echo "unsigned" ;;
-    *"Signature=adhoc"*) echo "ad hoc" ;;
-    *"Authority=Software Signing"*|*"Platform identifier"*) echo "Apple" ;;
-    *) echo "$o" | awk -F= '/^TeamIdentifier=/{print "Team " $2; f=1} END{if(!f) print "signed"}' ;;
-  esac; }
+  local o rc; o=$(codesign -dv "$1" 2>&1 < /dev/null); rc=$?
+  # codesign prints the path, so only its exit status, the error text after the path, and whole lines decide.
+  if [ "$rc" -ne 0 ]; then
+    case "$o" in *": code object is not signed at all"|*": bundle format unrecognized, invalid, or unsuitable") echo "unsigned"; return ;; esac
+  elif printf '%s\n' "$o" | LC_ALL=C grep -qx 'Signature=adhoc'; then echo "ad hoc"; return
+  elif printf '%s\n' "$o" | LC_ALL=C grep -qE '^(Platform identifier=|Authority=Software Signing$)'; then echo "Apple"; return; fi
+  printf '%s\n' "$o" | awk -F= '/^TeamIdentifier=/{print "Team " $2; f=1} END{if(!f) print "signed"}'; }
+# du_start HOME DIR...: starts the disk usage scans as background jobs. exec makes each job's ID the ID of du itself.
+du_start() { local h="$1"; shift
+  ( cd "$h" && exec du -sh -x -- .[!.]* * Library/* ) > "$TMP/du.home" 2>/dev/null &
+  DU_PIDS="$!"
+  du -sh -x -- "$@" > "$TMP/du.sys" 2>/dev/null &
+  DU_PIDS="$DU_PIDS $!"; }
+# du_stop: stops the scans that still run. Only IDs that jobs -rp lists: a finished job's ID may belong to another process.
+du_stop() { local p r; r=" $(jobs -rp | tr '\n' ' ') "
+  for p in $DU_PIDS; do case "$r" in *" $p "*) kill "$p"; wait "$p" ;; esac; done 2>/dev/null; DU_PIDS=""; }
+# body_insert LINE FILE: inserts FILE into the body after line LINE. head and tail copy bytes; the body is not normalized yet.
+body_insert() { { head -n "$1" "$BODY"; cat "$2"; tail -n +"$(( $1 + 1 ))" "$BODY"; } > "$BODY.new" && mv -f "$BODY.new" "$BODY"; }
+# du_finish: waits for the scans and inserts their blocks after body line DU_LINE. Does nothing when DU_LINE is empty.
+# A line number, not a marker line, places the blocks: text from the audited Mac could hold a marker.
+du_finish() { local p body="$BODY"
+  [ -n "$DU_LINE" ] || return 0
+  for p in $DU_PIDS; do wait "$p"; done 2>/dev/null; DU_PIDS=""
+  local BODY="$TMP/du.md"; : > "$BODY"
+  sort -rh "$TMP/du.home" 2>/dev/null | head -25 | block "Largest items in $(mdesc "$THOME") (top 25)"
+  sort -rh "$TMP/du.sys" 2>/dev/null | block "Top-level usage (partial: without root; folders the user cannot read are not counted)"
+  BODY="$body"; body_insert "$DU_LINE" "$TMP/du.md"; DU_LINE=""; }
 plistprog(){ plutil -extract Program raw -o - "$1" 2>/dev/null || plutil -extract ProgramArguments.0 raw -o - "$1" 2>/dev/null; }
 # chain_writable PATH...: prints "SEVERITY<TAB>reason" for the worst item on the paths, or a folder above
 # them, that a non-root account can change. Admin-group write is MEDIUM only under /Applications, where
@@ -1475,7 +1490,7 @@ tcc_report() {
 # ---------- options and mode ----------
 OUT=""; QUICK=0; OFFLINE=0; SKIPDU=0; STDOUT=0; MODE=""; SUSER=""
 DEFBASE=""; FORMATS=md; OUTOPTS=""; ACCEPTED=""; COMPARE=""; FAILON=""; BUNDLE=0
-RHOST=""; RUSER=""; RKEY=""; RPORT=""; RKH=""
+RHOST=""; RUSER=""; RKEY=""; RPORT=""; RKH=""; DU_PIDS=""; DU_LINE=""
 need() { [ $# -ge 2 ] || die "Option $1 needs a value (see -h)." 2; }
 setmode() { [ -z "$MODE" ] || [ "$MODE" = "$1" ] || die "--$MODE and --$1 cannot be combined." 2; MODE="$1"; }
 optuser() { case "$1" in *=*) SUSER="${1#*=}" ;; esac
@@ -1517,7 +1532,7 @@ if [ "$BUNDLE" -eq 1 ]; then
 fi
 
 TMP=$(mktemp -d /tmp/macassay.XXXXXX) || exit 1
-trap 'rm -rf "$TMP"' EXIT
+trap 'du_stop; rm -rf "$TMP"' EXIT
 
 if [ "$(id -u)" -eq 0 ] && { [ "$MODE" != install-sudoers ] || [ -n "$RHOST" ]; }; then
   die "macassay runs as root only for --install-sudoers on this Mac. Run the audit as a normal user; privileged checks use the macassay sudo rules (see -h)." 2
@@ -1539,6 +1554,7 @@ TUSER="$(id -un)"
 THOME=$(dscl . -read "/Users/$TUSER" NFSHomeDirectory 2>/dev/null | awk '{print $2}'); [ -n "$THOME" ] || THOME="$HOME"
 BODY="$TMP/body.md"; FIND="$TMP/findings.tsv"; SKIPS="$TMP/skipped.tsv"
 : > "$BODY"; : > "$FIND"; : > "$SKIPS"; : > "$TMP/privran"
+[ "$SKIPDU" -eq 0 ] && du_start "$THOME" /Applications /Library /opt
 LANIF=$(route -n get default 2>/dev/null | awk '/interface:/{print $2}')
 LANIP=$(ipconfig getifaddr "${LANIF:-en0}" 2>/dev/null)
 read_enrollment
@@ -1583,14 +1599,7 @@ if readable /Library/Logs/DiagnosticReports "Kernel panics"; then
   say "- Kernel panics in 30 days: $NP"; [ "$NP" -gt 0 ] && finding MA-HEALTH-005 HIGH Health "$NP kernel panic(s) in the last 30 days."
 else say "- Kernel panics in 30 days: unreadable (DiagnosticReports folder not readable)"; fi
 h3 "Disk usage"
-if [ "$SKIPDU" -eq 0 ]; then
-  echo "Measuring home folder usage..." >&2
-  ( cd "$THOME" && du -sh -x -- .[!.]* * Library/* 2>/dev/null | sort -rh | head -25 ) | block "Largest items in $(mdesc "$THOME") (top 25)"
-  : > "$TMP/du"
-  priv "du /Users" /usr/bin/du -h -d 1 -x /Users >> "$TMP/du" 2>/dev/null
-  priv "du system folders" /usr/bin/du -sh -x /Library /Applications /opt /private/var >> "$TMP/du" 2>/dev/null
-  if [ -s "$TMP/du" ]; then grep -v '^du:' "$TMP/du" | sort -rh | block "Top-level usage"
-  else say "- Top-level usage: skipped ($(skip_reason "du /Users"))"; fi
+if [ "$SKIPDU" -eq 0 ]; then DU_LINE=$(nlines "$BODY")
 else say "Skipped (--skip-du)."; skip "Disk usage" "--skip-du"; fi
 h3 "Power"
 run "Power and sleep" pmset -g
@@ -2281,6 +2290,7 @@ if [ "$QUICK" -eq 0 ]; then
 else say "Log searches skipped (--quick)."; skip "7-day log searches (XProtect, SSH)" "--quick"; fi
 
 sect_end
+du_finish
 # ---------- assemble report ----------
 NPR=$(grep -c . "$TMP/privran"); NPS=$(grep -c '^priv' "$SKIPS"); NOS=$(grep -c '^other' "$SKIPS")
 write_meta

@@ -18,13 +18,10 @@ Cmnd_Alias MACASSAY = \
     /sbin/pfctl -s info, \
     /sbin/pfctl -s rules, \
     /usr/bin/sfltool dumpbtm, \
-    /usr/bin/du -h -d 1 -x /Users, \
-    /usr/bin/du -sh -x /Library /Applications /opt /private/var, \
     /usr/bin/profiles list -type configuration, \
     /usr/bin/bputil -d, \
     /bin/cat /etc/sudoers, \
     /bin/cat /etc/sudoers.d/extra_rules, \
-    /bin/cat /etc/sudoers.d/macassay, \
     /bin/ls -ln /var/at/tabs, \
     /usr/bin/ssh-keygen -l -f /var/root/.ssh/authorized_keys, \
     /bin/ls -ln /var/root/Library/LaunchAgents, \
@@ -43,7 +40,7 @@ alice ALL = (root) NOPASSWD: MACASSAY
 The rule list depends on the Mac:
 
 - `bputil -d` appears only on a Mac with Apple silicon.
-- `/etc/sudoers.d/FILE` stands for each file in `/etc/sudoers.d`. The list always includes `macassay` itself, although the audit skips that file when it reads `/etc/sudoers.d`.
+- `/etc/sudoers.d/FILE` stands for each file in `/etc/sudoers.d` except `macassay` itself, which the audit does not read.
 - `HOME` stands for the home folder of each other account: root (`/var/root`) and each local account with a user ID (UID) of 501 or above, except the account that runs the audit. That account reads its own files without sudo.
 
 Section numbers refer to the report sections in [CHECKS.md](CHECKS.md). The finding IDs that each check can give are listed there.
@@ -55,8 +52,6 @@ Section numbers refer to the report sections in [CHECKS.md](CHECKS.md). The find
 | `/sbin/pfctl -s info` | Packet filter status and counters | `-s` only shows state. The options that load, flush, or turn on rules are not allowed. | 4. Platform security: packet filter |
 | `/sbin/pfctl -s rules` | The loaded packet filter rules | As above. | 4. Platform security: packet filter |
 | `/usr/bin/sfltool dumpbtm` | The background task database: login items, launch agents and daemons, and their developers | `dumpbtm` only prints. The verbs that reset or clear the database are not allowed. | 8. Startup and persistence: background items |
-| `/usr/bin/du -h -d 1 -x /Users` | Disk use of each home folder | `du` only reads sizes. `-x` stays on one file system, so it does not walk other disks or network volumes. | 1. System health: top-level usage |
-| `/usr/bin/du -sh -x /Library /Applications /opt /private/var` | Disk use of four system folders | As above. | 1. System health: top-level usage |
 | `/usr/bin/profiles list -type configuration` | The configuration profiles installed for the whole Mac | `list` only prints. The verbs that remove, renew, or sync profiles are not allowed. The report keeps only names and identifiers. | 5. Device management: device configuration profiles |
 | `/usr/bin/bputil -d` | The secure boot policy of the startup disk | `-d` displays the policy. The options that change it are not allowed. | 4. Platform security: secure boot policy |
 | `/bin/cat /etc/sudoers` | The main sudo policy | `cat` only reads. The file holds policy, not secrets. | 10. Accounts and privileges: `/etc/sudoers` |
