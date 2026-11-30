@@ -1,7 +1,7 @@
 ---
 kind: feature
 lifecycle: building
-status: drafted 2026-11-29; design approved 2026-11-30 (E1); built 2026-11-30; pre-merge review CR1 to CR5 triaged; CR3 waits for the user
+status: drafted 2026-11-29; design approved 2026-11-30 (E1); built 2026-11-30; pre-merge review CR1 to CR5 fixed (CR3 by decision B1)
 ---
 
 # Disk usage in the background, and two fewer sudo rules
@@ -111,9 +111,9 @@ Expected full run on the development Mac: about 1 min 20 s to 1 min 30 s (DR6). 
 3. On a non-zero exit, judge only the end of the output, which comes after the path:
    - `*": code object is not signed at all"` prints `unsigned`.
    - `*": bundle format unrecognized, invalid, or unsuitable"` prints `unsigned`.
-   - Other output falls through to step 5, as today. No trigger for it is known.
+   - Other output prints `unreadable`. On the development Mac, the root-only helper `/Library/PrivilegedHelperTools/com.docker.socket` gives "Permission denied" (pre-merge review CR3; decision B1).
 4. On exit 0, judge whole lines only: a line `Signature=adhoc` prints `ad hoc`; a line that starts with `Platform identifier=`, or a line `Authority=Software Signing`, prints `Apple`.
-5. Otherwise print `Team <ID>` from a line that starts with `TeamIdentifier=`, or `signed`, as today.
+5. Otherwise, after exit 0, print `Team <ID>` from a line that starts with `TeamIdentifier=`, or `signed`, as today.
 
 Verified on the development Mac: `codesign -dv` exits 0 for an Apple app, a Team-signed app, and an ad hoc binary, and exits 1 for an unsigned binary and a folder that is not a bundle. At this verbosity the output has no `Authority=` lines; the `Authority` case stays for safety at no cost.
 
@@ -140,3 +140,4 @@ Proposed, pending the user's approval of this design:
 - 2026-11-29: the independent test plan review gave findings TR1 to TR11 (`disk-usage-tests.md`), all applied to the test plan; none changed the design.
 - E1 (2026-11-30, `firm`): the user approved the design and test plan, without a second design review; the pre-merge code review checks the `sig` rewrite.
 - 2026-11-30: the pre-merge code review gave findings CR1 to CR5 (`disk-usage-tests.md`). CR1, CR2, CR4, and CR5 are fixed; CR3 waits for the user, because it changes step 3 of Change 4.
+- B1 (2026-11-30, `firm`): a failed `codesign` call with other text prints `unreadable` (CR3). Rejected: keeping `signed`, which states a signature that nobody checked. The authorization plugin check still gives MA-PERSISTENCE-014 LOW for any value other than `Apple`, `unsigned`, or `ad hoc`, as it did for `signed`.

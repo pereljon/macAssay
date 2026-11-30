@@ -1788,6 +1788,9 @@ printf 'x' > "$G/g9"
 # shellcheck disable=SC2329  # sig calls this stub in place of the real codesign
 G9=$( codesign() { printf 'Executable=/t/x Platform identifier/b\nTeamIdentifier=ABCDE12345\n'; return 0; }; sig "$G/g9" )
 check "1.5.6 G9 Team ID wins over a path that holds Platform identifier" [ "$G9" = "Team ABCDE12345" ]
+# shellcheck disable=SC2329  # sig calls this stub in place of the real codesign
+G10=$( codesign() { printf '%s: Permission denied\nTeamIdentifier=ABCDE12345\n' "$1"; return 1; }; sig "$G/g9" )
+check "1.5.6 G10 a failed codesign call reads unreadable" [ "$G10" = unreadable ]
 # shellcheck disable=SC2016  # a literal line of the script
 check "1.5.6 G5 MA-PERSISTENCE-022 still collects unsigned apps" grep -qF 'case "$s" in unsigned|"ad hoc") echo "${app##*/}" >> "$TMP/liu"' macassay
 

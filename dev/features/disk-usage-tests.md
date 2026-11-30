@@ -64,6 +64,7 @@ These cases call the real `codesign` on temp files and folders, except G9.
 - G5. The case pattern that collects MA-PERSISTENCE-022 apps still matches `unsigned` (grep of `unsigned|"ad hoc"` in the login item loop).
 - G6. A temp folder named `x Platform identifier` with no bundle, and one named `y Signature=adhoc`, each give `unsigned` (DR2).
 - G7. A copy of `/bin/ls` in a temp folder named `not signed`, re-signed ad hoc (`codesign --remove-signature`, then `codesign -f -s -`), gives `ad hoc`. Today's `sig` gives `unsigned` (DR2, TR1).
+- G10. A `codesign` function stub exits 1 and prints `PATH: Permission denied`: `sig` gives `unreadable` (CR3, decision B1).
 - G9. A `codesign` function stub, as in 1.5.2 W1, exits 0 and prints `Executable=/t/x Platform identifier/b` and `TeamIdentifier=ABCDE12345`. `sig` gives `Team ABCDE12345`. Today's `sig` gives `Apple` (TR1).
 
 Known limit, not tested: a path with a newline followed by `Platform identifier=x` can still give `Apple` (design Change 4).
@@ -112,7 +113,7 @@ Pre-merge code review, 2026-11-30 (independent subagent, Opus, high effort). One
 
 - CR1. The suite's EXIT trap killed every logged stub ID, including stubs that had ended, whose IDs may belong to another process. Critical by the DR1 classification, unlikely. Fixed: `stub_cleanup` kills only IDs whose command still runs the stub.
 - CR2. Six checks of the form `check NAME A && B` ignored B (B3, B5, B10, B8, K2, B7). Fixed: each condition is its own check. The B7 `wait` wrapper now releases only the stub being waited for. Verified: waiting for the first job only now fails B7, and so does no wait.
-- CR3. `sig` still prints `signed` when `codesign` exits non-zero with other text, such as "Permission denied" for the root-only helper `/Library/PrivilegedHelperTools/com.docker.socket` on the development Mac. This predates the change; the design kept the fall-through because no trigger was known, and now one is. Waits for the user (question B1).
+- CR3. `sig` still prints `signed` when `codesign` exits non-zero with other text, such as "Permission denied" for the root-only helper `/Library/PrivilegedHelperTools/com.docker.socket` on the development Mac. This predates the change; the design kept the fall-through because no trigger was known, and now one is. Fixed by decision B1: such output prints `unreadable`; case G10.
 - CR4. B4's "no `du:` line in the body" could not fail, because `du` errors go to stderr. Fixed: B4 also checks that `du_start` writes nothing to stderr. Verified: removing `2>/dev/null` fails it.
 - CR5. A signing identifier with a newline can also add a `Platform identifier=` line. Fixed: the known limit in design Change 4 names it; the old code had the same limit.
 - The reviewer listed three additions without a requirement: `VERSION` with `+dev`, which fixture P16 requires for a changed script (kept); the DR4 grep, which mirrors the code and is covered by P6 (removed); a fixture labelled P5, the ID of a real-run case (renamed B10).

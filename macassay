@@ -884,7 +884,8 @@ sig()  { # signer summary for a path
   local o rc; o=$(codesign -dv "$1" 2>&1 < /dev/null); rc=$?
   # codesign prints the path, so only its exit status, the error text after the path, and whole lines decide.
   if [ "$rc" -ne 0 ]; then
-    case "$o" in *": code object is not signed at all"|*": bundle format unrecognized, invalid, or unsuitable") echo "unsigned"; return ;; esac
+    case "$o" in *": code object is not signed at all"|*": bundle format unrecognized, invalid, or unsuitable") echo "unsigned" ;; *) echo "unreadable" ;; esac
+    return
   elif printf '%s\n' "$o" | LC_ALL=C grep -qx 'Signature=adhoc'; then echo "ad hoc"; return
   elif printf '%s\n' "$o" | LC_ALL=C grep -qE '^(Platform identifier=|Authority=Software Signing$)'; then echo "Apple"; return; fi
   printf '%s\n' "$o" | awk -F= '/^TeamIdentifier=/{print "Team " $2; f=1} END{if(!f) print "signed"}'; }

@@ -15,6 +15,7 @@ The sudo rules change: install them again on each Mac (`sudo ./macassay --instal
 ### Fixed
 
 - The signature check reports a folder that is not a bundle as unsigned, so MA-PERSISTENCE-022 can fire for an unsigned app folder.
+- The signature check reports a file that `codesign` cannot read, such as a root-only helper tool, as unreadable instead of signed.
 - A file or folder name can no longer change the signer that the signature check reports, such as a folder named `x Platform identifier` reading as Apple.
 
 ## [1.5.5] - 2026-11-29
