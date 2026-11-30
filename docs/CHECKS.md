@@ -10,7 +10,7 @@ A check is a test that the script runs. A finding is a judged result of a check,
 |---|---|
 | `--quick` | Skips the 7-day unified-log searches in section 14: XProtect messages (`MA-EVENTS-001`) and SSH failures (`MA-EVENTS-002`). |
 | `--offline` | Skips three checks that contact Apple or Homebrew: `softwareupdate -l` (`MA-UPDATES-001`), Homebrew outdated packages (`MA-UPDATES-002`), and the Gatekeeper assessment of apps (`MA-APPS-002`). |
-| `--skip-du` | Skips the disk usage scans in section 1: the home folder scan and the top-level usage scan. |
+| `--skip-du` | Skips the disk usage scans in section 1: the home folder scan and the top-level usage scan. Without it, both scans run in the background during the audit, and their blocks appear in section 1. |
 | `--format LIST` | Changes the report's formats (`md`, `json`, `ocsf`, `html`, `csv`), not which checks run. See [FORMATS.md](FORMATS.md). |
 | `--compare OLD.json` | Adds a comparison with an earlier JSON report, by finding ID. It runs no check. |
 | `--accepted FILE` | Moves findings that the file accepts out of the findings table and the counts. It runs no check. |
@@ -45,7 +45,7 @@ Other gates and notes:
 | Crash and diagnostic reports | DiagnosticReports folders, last 14 days, counted by program | none | none |
 | Kernel panics | `*.panic` files in `/Library/Logs/DiagnosticReports`, last 30 days | none | `MA-HEALTH-005` HIGH: at least one panic |
 | Largest items in the home folder | `du -sh -x` on the home folder | `--skip-du` skips | none |
-| Top-level usage | `du` on `/Users` and on `/Library`, `/Applications`, `/opt`, `/private/var` | sudo rules; `--skip-du` skips | none |
+| Top-level usage | `du -sh -x` without sudo on `/Applications`, `/Library`, and `/opt`; partial, because folders the user cannot read are not counted | `--skip-du` skips | none |
 | Power and sleep | `pmset -g` | none | none |
 | Battery | `pmset -g batt`, `system_profiler SPPowerDataType`; laptops only | none | `MA-HEALTH-006` LOW: condition is not Normal or maximum capacity is under 80% |
 

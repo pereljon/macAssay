@@ -108,4 +108,24 @@ Test plan review, 2026-11-29 (independent subagent, Opus, high effort). One line
 - TR11. Requirement 5's "by an error" had no case. Fixed: the `exit 1` variant in K3.
 - Cases the reviewer found weak: R4 (mirrors the implementation), P4 (cannot fail where P1 passes), K7 (every B and K case covers it), and G8 (a note): removed. B9 keeps only its byte-identical check.
 
+Pre-merge code review, 2026-11-30 (independent subagent, Opus, high effort). One line per finding:
+
+- CR1. The suite's EXIT trap killed every logged stub ID, including stubs that had ended, whose IDs may belong to another process. Critical by the DR1 classification, unlikely. Fixed: `stub_cleanup` kills only IDs whose command still runs the stub.
+- CR2. Six checks of the form `check NAME A && B` ignored B (B3, B5, B10, B8, K2, B7). Fixed: each condition is its own check. The B7 `wait` wrapper now releases only the stub being waited for. Verified: waiting for the first job only now fails B7, and so does no wait.
+- CR3. `sig` still prints `signed` when `codesign` exits non-zero with other text, such as "Permission denied" for the root-only helper `/Library/PrivilegedHelperTools/com.docker.socket` on the development Mac. This predates the change; the design kept the fall-through because no trigger was known, and now one is. Waits for the user (question B1).
+- CR4. B4's "no `du:` line in the body" could not fail, because `du` errors go to stderr. Fixed: B4 also checks that `du_start` writes nothing to stderr. Verified: removing `2>/dev/null` fails it.
+- CR5. A signing identifier with a newline can also add a `Platform identifier=` line. Fixed: the known limit in design Change 4 names it; the old code had the same limit.
+- The reviewer listed three additions without a requirement: `VERSION` with `+dev`, which fixture P16 requires for a changed script (kept); the DR4 grep, which mirrors the code and is covered by P6 (removed); a fixture labelled P5, the ID of a real-run case (renamed B10).
+
 ## Results
+
+Built 2026-11-30 on `feature/disk-usage` (commit `432970a`), on the development Mac (macOS 27.2.1), in the agent's shell (no terminal, no Full Disk Access).
+
+- Fixture suite (after the pre-merge review fixes): 791 cases pass under the default locale and under `LC_ALL=en_US.UTF-8`; the suite takes about 10 s. Before the change, 728 cases passed. The 1.5.5 G3 folder case now expects `unsigned` (1.5.6 G1).
+- ShellCheck: `macassay` shows the three historical findings and no new one; `dev/test.sh` shows the 29 of `master`.
+- Mutation checks, each on a copy of the repo: removing `exec` fails K1 and K3; killing every job fails K6; dropping the `jobs -rp` filter fails K5 and K6; dropping the wait fails B7; dropping the empty-`DU_LINE` return fails B8 and B9; the old substring match for `Platform identifier` fails G9; an extra `du` rule fails R1, S1, and S2. A first version of K5 and K6 passed with the filter dropped, because a killed process stays visible to `kill -0` until it is reaped; they now log the IDs that `du_stop` would kill.
+- P5: a `--quick --offline` run took 1 min 27 s, with `[1/14]` at 2 s; the sum of sections 2 to 14 was 24 s. The home block and the system block (`/Applications` 38G, `/opt` 7.8G, `/Library` 3.8G, title "partial") sit under `### Disk usage` in section 1, before `### Power`; Limitations lists no `du` entry. Pass.
+- P6: `DU_LINE=5 ./macassay --quick --offline --skip-du` reads "Skipped (--skip-du)." with no "Largest items" block, lists the skip under Limitations, and had no `du` child after `[1/14]`. Pass.
+- M4, first part: `./macassay --host 127.0.0.1 --quick --offline` took 1 min 41 s; both blocks sit in section 1 at the same place. Pass. The Ctrl-C part needs the user's terminal.
+- After the pre-merge review fixes, the planted bugs fail as before, and also: `du` errors on stderr fail B4; waiting for the first job only fails B7. No stub process remains after a run with a planted bug.
+- Not run yet: M1, M2, M3, the M4 Ctrl-C part, M5, and K8 (by hand).

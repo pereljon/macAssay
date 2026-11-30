@@ -101,7 +101,7 @@ Know the trade-off before you install the file:
 
 - While the file exists, your account can run the listed commands as root without a password, at any time, not only during an audit.
 - Any program that runs as your account can do the same, such as a script, an app, or malware.
-- The commands cannot change the Mac. They do let such a program read information that is normally root-only. That includes the full sudoers files, the fingerprints of other accounts' SSH keys, and the names and permissions of other accounts' LaunchAgents, startup files, and crontabs. It also includes the output of the listener, packet filter, background item, disk usage, profile, and boot policy commands.
+- The commands cannot change the Mac. They do let such a program read information that is normally root-only. That includes the full sudoers files, the fingerprints of other accounts' SSH keys, and the names and permissions of other accounts' LaunchAgents, startup files, and crontabs. It also includes the output of the listener, packet filter, background item, profile, and boot policy commands.
 - To limit this, install the file before an audit and remove it afterward.
 
 To install the file:

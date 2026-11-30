@@ -9,7 +9,10 @@ T=$(mktemp -d /tmp/macassay-test.XXXXXX) || exit 1
 # A watchdog stops the suite after 60 seconds, so a hang fails instead of stalling.
 ( sleep 60 >/dev/null 2>&1; echo "FAIL suite timed out after 60 seconds" >&2; kill -TERM $$ ) & WD=$!
 # The 1.5.6 du stubs log their IDs to $T/stubs, so a failed case leaves none running.
-trap '{ kill "$WD"; wait "$WD"; [ -f "$T/stubs" ] && xargs kill < "$T/stubs"; } 2>/dev/null; rm -rf "$T"' EXIT
+# Only IDs that still run the stub are killed: a finished stub's ID may belong to another process.
+stub_cleanup() { local p; [ -f "$T/stubs" ] || return 0
+  while read -r p; do ps -o command= -p "$p" 2>/dev/null | grep -qF "$T/156/bin/du" && kill "$p"; done < "$T/stubs"; }
+trap '{ kill "$WD"; wait "$WD"; stub_cleanup; } 2>/dev/null; rm -rf "$T"' EXIT
 
 FAILS=0
 check() { local name="$1"; shift; if "$@"; then echo "ok   $name"; else echo "FAIL $name"; FAILS=$((FAILS+1)); fi; }
@@ -1657,7 +1660,7 @@ mkb "$Z/sysA/a" 512; mkb "$Z/sysB/b" 256; chmod 000 "$Z/sysB/locked"
 /usr/bin/du -sh -x "$Z/sysB" > /dev/null 2>&1; RC=$?
 check "1.5.6 B4 du exits 1 on an unreadable folder" [ "$RC" -eq 1 ]
 THOME="$H"; cp "$Z/body0" "$BODY"; DU_LINE=2
-du_start "$H" "$Z/sysA" "$Z/sysB"; du_finish 2> "$Z/b.err"
+du_start "$H" "$Z/sysA" "$Z/sysB" 2> "$Z/bs.err"; du_finish 2> "$Z/b.err"
 chmod 755 "$Z/sysB/locked"
 blk "$BODY" "Largest items in" > "$Z/hb"; blk "$BODY" "Top-level usage" > "$Z/sb"
 check "1.5.6 B1 home block has seven lines" [ "$(grep -c . "$Z/hb")" -eq 7 ]
@@ -1667,14 +1670,21 @@ check "1.5.6 B1 small comes after the 1.0M lines" [ "$(grep -n $'\tsmall$' "$Z/h
 # shellcheck disable=SC2016  # the file name is literal text
 check "1.5.6 B3 hostile name listed unchanged" grep -qF '$(touch PWNED)' "$Z/hb"
 check "1.5.6 B3 dash name listed" grep -qx $'.*\t-rf' "$Z/hb"
-check "1.5.6 B3 no PWNED file" [ ! -e "$H/PWNED" ] && [ ! -e PWNED ]
+check "1.5.6 B3 no PWNED file in the home folder" [ ! -e "$H/PWNED" ]
+check "1.5.6 B3 no PWNED file in the suite's folder" [ ! -e PWNED ]
 check "1.5.6 B2 system block lists both folders and nothing else" [ "$(cut -f2 "$Z/sb" | sort | tr '\n' ' ')" = "$Z/sysA $Z/sysB " ]
 check "1.5.6 B2 system block title says partial" grep -qF '**Top-level usage (partial' "$BODY"
 check "1.5.6 B4 no du error line in the body" not grep -q '^du:' "$BODY"
-check "1.5.6 B5 no finding or skip written" [ ! -s "$FIND" ] && [ ! -s "$SKIPS" ]
+check "1.5.6 B4 du errors go nowhere" [ ! -s "$Z/bs.err" ]
+check "1.5.6 B5 no finding written" [ ! -s "$FIND" ]
+check "1.5.6 B5 no skip written" [ ! -s "$SKIPS" ]
 check "1.5.6 B7 nothing on stderr" [ ! -s "$Z/b.err" ]
-check "1.5.6 P5 blocks inserted after line 2" [ "$(sed -n 3p "$BODY")" = "" ] && [ "$(head -2 "$BODY")" = "$(printf 'l1\nl2')" ] && [ "$(tail -1 "$BODY")" = l3 ]
-check "1.5.6 B8 DU_PIDS and DU_LINE emptied" [ -z "$DU_PIDS" ] && [ -z "$DU_LINE" ]
+check "1.5.6 B10 lines 1 and 2 stay first" [ "$(head -2 "$BODY")" = "$(printf 'l1\nl2')" ]
+check "1.5.6 B10 a blank line follows line 2" [ "$(sed -n 3p "$BODY")" = "" ]
+check "1.5.6 B10 home block after line 2" [ "$(grep -n '^\*\*Largest items' "$BODY" | cut -d: -f1)" -gt 2 ]
+check "1.5.6 B10 line 3 comes last" [ "$(tail -1 "$BODY")" = l3 ]
+check "1.5.6 B8 DU_PIDS emptied" [ -z "$DU_PIDS" ]
+check "1.5.6 B8 DU_LINE emptied" [ -z "$DU_LINE" ]
 cp "$BODY" "$Z/b8"; du_finish
 check "1.5.6 B8 second du_finish changes nothing" cmp -s "$BODY" "$Z/b8"
 DU_LINE=""; du_finish
@@ -1714,7 +1724,8 @@ du_stop
 check "1.5.6 K1 without exec the stub outlives du_stop, so K1 can fail" alive "$P1"
 kill "$P1" 2>/dev/null
 DU_PIDS=""; du_stop > "$Z/k2" 2>&1; RC=$?
-check "1.5.6 K2 empty DU_PIDS returns 0 and prints nothing" [ "$RC" -eq 0 ] && [ ! -s "$Z/k2" ]
+check "1.5.6 K2 empty DU_PIDS returns 0" [ "$RC" -eq 0 ]
+check "1.5.6 K2 empty DU_PIDS prints nothing" [ ! -s "$Z/k2" ]
 # K5 and K6 log the IDs that du_stop would kill: a killed process stays visible to kill -0 until it is reaped.
 # shellcheck disable=SC2329  # du_stop calls these wrappers in place of the builtins
 logkill() { kill() { echo "$*" >> "$Z/kill.log"; }; wait() { :; }; }
@@ -1729,11 +1740,12 @@ kill "$J6" 2>/dev/null; wait "$J6" 2>/dev/null
 # B7: du_finish waits for running scans; a wait wrapper releases the stubs first, once.
 cp "$Z/body0" "$BODY"; DU_LINE=3; THOME="$STUB_HOME"
 du_start "$STUB_HOME" "$Z/sysA"; read -r P1 < "$Z/s/home.ready"; read -r P2 < "$Z/s/sys.ready"
-REL=0
+# The wrapper releases only the stub whose ID du_finish waits for, so a skipped wait leaves that stub's line out.
 # shellcheck disable=SC2329  # du_finish calls this wrapper in place of the wait builtin
-wait() { if [ "$REL" -eq 0 ]; then REL=1; echo go > "$Z/s/home.release"; echo go > "$Z/s/sys.release"; fi; builtin wait "$@"; }
+wait() { case "$1" in "$P1") echo go > "$Z/s/home.release" ;; "$P2") echo go > "$Z/s/sys.release" ;; esac; builtin wait "$@"; }
 du_finish 2> "$Z/b7.err"; unset -f wait
-check "1.5.6 B7 du_finish waited for both scans" grep -qF 'stub-home' "$BODY" && grep -qF 'stub-sys' "$BODY"
+check "1.5.6 B7 du_finish waited for the home scan" grep -qF 'stub-home' "$BODY"
+check "1.5.6 B7 du_finish waited for the system scan" grep -qF 'stub-sys' "$BODY"
 check "1.5.6 B7 nothing on stderr" [ ! -s "$Z/b7.err" ]
 # K3: TERM, HUP, and an error exit each run the trap, which stops the scans and removes the temp folder.
 mkfifo "$Z/s/k3.ready"
@@ -1760,7 +1772,6 @@ check "1.5.6 K3 an error exit stops the second scan" not alive "$K3B"
 check "1.5.6 K3 an error exit removes the temp folder" [ ! -d "$(cat "$Z/k3.tmp")" ]
 PATH="$OPATH"
 check "1.5.6 K4 the EXIT trap stops the scans before removing the temp folder" grep -qxF "trap 'du_stop; rm -rf \"\$TMP\"' EXIT" macassay
-check "1.5.6 DR4 DU_PIDS is set before the trap" [ "$(grep -n 'DU_PIDS=""; DU_LINE=""' macassay | cut -d: -f1)" -lt "$(grep -n "^trap 'du_stop" macassay | cut -d: -f1)" ]
 
 # G: sig judges codesign by exit status, the error text after the path, and whole lines.
 G="$Z/g"; mkdir -p "$G/E.app/Contents" "$G/U.app/Contents/MacOS" "$G/x Platform identifier" "$G/y Signature=adhoc" "$G/not signed"

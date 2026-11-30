@@ -1,7 +1,7 @@
 ---
 kind: feature
 lifecycle: building
-status: drafted 2026-11-29; design review DR1 to DR6 and test plan review TR1 to TR11 applied; Q1 and Q2 answered and design approved 2026-11-30; building
+status: drafted 2026-11-29; design approved 2026-11-30 (E1); built 2026-11-30; pre-merge review CR1 to CR5 triaged; CR3 waits for the user
 ---
 
 # Disk usage in the background, and two fewer sudo rules
@@ -119,7 +119,7 @@ Verified on the development Mac: `codesign -dv` exits 0 for an Apple app, a Team
 
 The callers that judge `unsigned` then treat a folder that is not a bundle as unsigned: MA-PERSISTENCE-022 (login items), MA-PERSISTENCE-013 (authorization plugins), MA-PLATFORM-008 (firewall allow rules), and the recent startup item severity. `codesign` found no signature it can check, so `unsigned` is true for each of them.
 
-Known limit: a path that holds a newline can still add a line to the `Executable=` output, such as `Platform identifier=x`. Whole-line matching does not stop it. File names with newlines are already a known limit of the login item search (L8 in `fixes-1.5.5-tests.md`).
+Known limit: a path that holds a newline can still add a line to the `Executable=` output, such as `Platform identifier=x`, and so can a signing identifier that holds a newline (`codesign -i`; verified by the pre-merge review, CR5). Whole-line matching does not stop either. An ad hoc signature still reads `ad hoc`, because that case comes first; a Team-signed file could read `Apple` or show a false team ID. The old code had the same limit. File names with newlines are already a known limit of the login item search (L8 in `fixes-1.5.5-tests.md`).
 
 ## Release
 
@@ -139,3 +139,4 @@ Proposed, pending the user's approval of this design:
 - 2026-11-29: the independent design review gave findings DR1 to DR6 (`disk-usage-tests.md`), all applied above. The waiting line on stderr traced to no requirement and was dropped.
 - 2026-11-29: the independent test plan review gave findings TR1 to TR11 (`disk-usage-tests.md`), all applied to the test plan; none changed the design.
 - E1 (2026-11-30, `firm`): the user approved the design and test plan, without a second design review; the pre-merge code review checks the `sig` rewrite.
+- 2026-11-30: the pre-merge code review gave findings CR1 to CR5 (`disk-usage-tests.md`). CR1, CR2, CR4, and CR5 are fixed; CR3 waits for the user, because it changes step 3 of Change 4.
