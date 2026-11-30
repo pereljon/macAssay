@@ -1,7 +1,7 @@
 ---
 kind: feature
-lifecycle: designing
-status: drafted 2026-11-29; design review DR1 to DR6 and test plan review TR1 to TR11 applied; Q1 and Q2 answered 2026-11-30; waiting for the user's approval
+lifecycle: building
+status: drafted 2026-11-29; design review DR1 to DR6 and test plan review TR1 to TR11 applied; Q1 and Q2 answered and design approved 2026-11-30; building
 ---
 
 # Disk usage in the background, and two fewer sudo rules
@@ -138,3 +138,4 @@ Proposed, pending the user's approval of this design:
 - Judge `codesign` output by exit status, suffix, and whole lines (DR2). Rejected: putting only the new case before the `Apple` case, which leaves the name-based `Apple` result in place for every caller.
 - 2026-11-29: the independent design review gave findings DR1 to DR6 (`disk-usage-tests.md`), all applied above. The waiting line on stderr traced to no requirement and was dropped.
 - 2026-11-29: the independent test plan review gave findings TR1 to TR11 (`disk-usage-tests.md`), all applied to the test plan; none changed the design.
+- E1 (2026-11-30, `firm`): the user approved the design and test plan, without a second design review; the pre-merge code review checks the `sig` rewrite.
