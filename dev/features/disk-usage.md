@@ -1,7 +1,7 @@
 ---
 kind: feature
 lifecycle: designing
-status: drafted 2026-11-29; design review DR1 to DR6 and test plan review TR1 to TR11 applied; waiting for the user's approval and questions Q1 and Q2
+status: drafted 2026-11-29; design review DR1 to DR6 and test plan review TR1 to TR11 applied; Q1 and Q2 answered 2026-11-30; waiting for the user's approval
 ---
 
 # Disk usage in the background, and two fewer sudo rules
@@ -17,7 +17,7 @@ Cut a full run from about 3 min 22 s to under 2 min, and remove the only sudo ru
 ## Requirements
 
 1. The sudo rules no longer include `du -h -d 1 -x /Users` or `du -sh -x /Library /Applications /opt /private/var`. Source: decision G1 in `docs/ISSUES.md` (2026-11-29, `ok`).
-2. The report shows the size of `/Applications` and `/Library` from a scan without sudo, labelled partial. It leaves out `/Users` and `/private/var`. Source: G1.
+2. The report shows the size of `/Applications`, `/Library`, and `/opt` from a scan without sudo, labelled partial. It leaves out `/Users` and `/private/var`. Source: G1; Q1 (the user, 2026-11-30) added `/opt`.
 3. The sudo rules no longer include `/bin/cat /etc/sudoers.d/macassay`. Source: the user's decision of 2026-11-26 and G1.
 4. The disk usage scans run in a background process from the start of a run. The Disk usage block stays at its place in section 1. Source: decision H2 in `docs/ISSUES.md` (2026-11-29).
 5. A run that stops early, by an error or a signal, also stops its background scans. Source: H2 (open point); `AGENTS.md` (Read-only).
@@ -45,11 +45,11 @@ A Mac that keeps its old rules file still works: the audit calls a subset of the
 
 ## Change 2: the unprivileged system folder scan
 
-`du -sh -x /Applications /Library` runs as the user. The report shows its two lines in a block titled "Top-level usage (partial: without root; folders the user cannot read are not counted)". Error lines go to `/dev/null`, as for the home folder scan today.
+`du -sh -x /Applications /Library /opt` runs as the user. The report shows its three lines in a block titled "Top-level usage (partial: without root; folders the user cannot read are not counted)". Error lines go to `/dev/null`, as for the home folder scan today.
 
 Measured on the development Mac: the scan took 12 s, gave 38 GB for `/Applications` and 3.8 GB for `/Library`, and wrote 24 error lines. Six were "Operation not permitted" and 18 were "Permission denied". With Full Disk Access, fewer folders fail (inferred, not measured).
 
-`/opt` is readable by the user on this Mac (`/opt/homebrew` is owned by the user), and a scan of it took 8 s. G1 names only `/Applications` and `/Library`; question Q1 in `disk-usage-tests.md` asks whether to add `/opt`.
+`/opt` is readable by the user on this Mac (`/opt/homebrew` is owned by the user), and a scan of it took 8 s. G1 named only `/Applications` and `/Library`; the user added `/opt` (Q1, 2026-11-30).
 
 ## Change 3: background scans
 
@@ -69,7 +69,7 @@ All four new functions go above the `MACASSAY_LIB` line (`macassay:1473`), so th
    `du` resolves to `/usr/bin/du`, because the script sets `PATH` to the stock folders (`macassay:63`).
 
    `exec` makes the subshell's process ID the process ID of `du`, so `kill` stops `du` itself. Verified with `sleep` and `ps` under `/bin/bash`.
-3. The audit calls `du_start "$THOME" /Applications /Library` right after it creates the data files, before the privileged data collection. With `--skip-du`, it does not call `du_start`.
+3. The audit calls `du_start "$THOME" /Applications /Library /opt` right after it creates the data files, before the privileged data collection. With `--skip-du`, it does not call `du_start`.
 4. At the Disk usage heading in section 1, without `--skip-du`, the audit saves the body's line count in `DU_LINE` and writes nothing else. With `--skip-du`, it writes the skip line and records the skip, as today, and `DU_LINE` stays empty.
 5. After the final `sect_end` (`macassay:2283`), so that the wait counts in no section's time (DR5), a new function, `du_finish`, runs. It returns at once when `DU_LINE` is empty (DR3). Otherwise:
    1. It waits for each job in `DU_PIDS` and empties `DU_PIDS`. A non-zero `du` exit, which an unreadable folder causes, does not change the output.
@@ -123,9 +123,12 @@ Known limit: a path that holds a newline can still add a line to the `Executable
 
 ## Release
 
-The rules file changes, so each Mac needs the rules installed again (`sudo ./macassay --install-sudoers`). Question Q2 in `disk-usage-tests.md` asks for the version number. Update `CHANGELOG.md`, `README.md` (run time, Privileged checks), `docs/SUDOERS.md`, `docs/CHECKS.md` (the Top-level usage row), `dev/SKELETON.md` (Logic Flow), `VERSION` in `macassay`, and `docs/ISSUES.md`.
+The rules file changes, so each Mac needs the rules installed again (`sudo ./macassay --install-sudoers`). Version 1.5.6, a patch release (Q2, the user, 2026-11-30). Update `CHANGELOG.md`, `README.md` (run time, Privileged checks), `docs/SUDOERS.md`, `docs/CHECKS.md` (the Top-level usage row), `dev/SKELETON.md` (Logic Flow), `VERSION` in `macassay`, and `docs/ISSUES.md`.
 
 ## Decisions
+
+- Q1 (2026-11-30, `firm`): add `/opt` to the unprivileged scan. Rejected: only the two folders that G1 named.
+- Q2 (2026-11-30, `firm`): version 1.5.6, a patch release. Rejected: 1.6.0, which stays for the new checks (decision A10).
 
 Proposed, pending the user's approval of this design:
 

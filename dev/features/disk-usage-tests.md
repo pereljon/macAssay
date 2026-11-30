@@ -40,7 +40,7 @@ The scan cases run `du_start` on a fixture home folder and fixture system folder
 - P1. `body_insert 3 FILE` on a five-line body gives lines 1 to 3, then FILE, then lines 4 and 5. The result is byte-identical to the expected file (`cmp`).
 - P2. The body holds a byte `\377` on line 2 and on line 5. Run under `LC_ALL=en_US.UTF-8`: the result keeps both bytes, and P1's layout holds.
 - P3. An empty FILE leaves the body byte-identical.
-- P5. The agent runs `./macassay --quick --offline -o <temp path>`. In the report, after the `### Disk usage` heading and before `### Power`, both in section 1, stand the home block and the system block. The system block lists exactly `/Applications` and `/Library`, and its title holds "partial". Limitations lists no `du` entry. If Q1 is approved, the block also lists `/opt` (TR5, TR10).
+- P5. The agent runs `./macassay --quick --offline -o <temp path>`. In the report, after the `### Disk usage` heading and before `### Power`, both in section 1, stand the home block and the system block. The system block lists exactly `/Applications`, `/Library`, and `/opt`, and its title holds "partial". Limitations lists no `du` entry (TR5, TR10, Q1).
 - P6. The agent runs `DU_LINE=5 ./macassay --quick --offline --skip-du -o <temp path>`. The report reads "Skipped (--skip-du)." under the Disk usage heading, has no "Largest items" block, and lists `--skip-du` under Limitations. After the `[1/14]` status line, `ps -ax -o pid,command` shows no `du -sh` process (TR6, TR10).
 
 ### Change 3: stopping the scans
@@ -78,8 +78,8 @@ Known limit, not tested: a path with a newline followed by `Platform identifier=
 
 ## Questions
 
-- Q1. Add `/opt` to the unprivileged system folder scan? G1 names only `/Applications` and `/Library`. On the development Mac, `/opt` holds Homebrew, which the user owns, so its size is complete; the scan took 8 s and runs in the background. Recommended: yes.
-- Q2. Which version number? Recommended: 1.5.6, a patch release. The report loses the `/Users` and `/private/var` totals, and no finding, format, or option changes. Version 1.6 stays for the new checks (decision A10).
+- Q1. Add `/opt` to the unprivileged system folder scan? G1 names only `/Applications` and `/Library`. On the development Mac, `/opt` holds Homebrew, which the user owns, so its size is complete; the scan took 8 s and runs in the background. Recommended: yes. (resolved 2026-11-30): yes, per the user.
+- Q2. Which version number? Recommended: 1.5.6, a patch release. The report loses the `/Users` and `/private/var` totals, and no finding, format, or option changes. Version 1.6 stays for the new checks (decision A10). (resolved 2026-11-30): 1.5.6, per the user.
 
 ## Review findings
 
