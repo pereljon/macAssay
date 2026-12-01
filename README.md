@@ -18,7 +18,7 @@ macAssay needs no other software: it uses only `/bin/bash` 3.2 and tools that sh
 4. Run `./macassay` as your normal user. It refuses to run as root.
 5. Open the report. By default it is `macassay-<host>-<date>.md` in the current folder.
 
-A full run took about 5 minutes on the Mac it was tested on. `./macassay --quick --offline --skip-du` skips the slow log searches, the checks that contact Apple or Homebrew, and the disk usage scans. While it runs, it prints two status lines per section on standard error: the section name when it starts, and its counts when it ends.
+A full run took about 2 minutes on the Mac it was tested on. `./macassay --quick --offline --skip-du` skips the slow log searches, the checks that contact Apple or Homebrew, and the disk usage scans. While it runs, it prints two status lines per section on standard error: the section name when it starts, and its counts when it ends.
 
 ```sh
 ./macassay -o ~/Desktop/report.md                       # choose the report file
