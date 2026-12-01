@@ -1,7 +1,7 @@
 ---
 kind: feature
 lifecycle: building
-status: drafted 2026-11-29; design approved 2026-11-30 (E1); built 2026-11-30; pre-merge review CR1 to CR5 fixed (CR3 by decision B1)
+status: drafted 2026-11-29; design approved 2026-11-30 (E1); built 2026-11-30; pre-merge review CR1 to CR5 fixed (CR3 by decision B1); manual tests M1 to M5 pass 2026-12-01; waiting for the user's merge decision
 ---
 
 # Disk usage in the background, and two fewer sudo rules
@@ -89,7 +89,7 @@ Remote mode runs the same code on the remote Mac with `--bundle`. `du_finish` ru
 
 Measured under `/bin/bash` 3.2 with a background `sleep`: TERM, HUP, and PIPE sent to the script run the EXIT trap, and the trap stops the job. SIGINT sent to the script's whole process group, as a terminal sends it for Ctrl-C, also ran the EXIT trap, both during a foreground command and during `wait` (design review, 2026-11-29). Bash starts background jobs with SIGINT ignored when job control is off, which it is in a script (`man bash` on macOS 27.2.1, SIGNALS). Without the trap, Ctrl-C would stop the audit but not `du`. A real terminal is not tested yet, because the agent's shell has no terminal; manual test M2 checks it.
 
-Known limit: in remote mode, a local Ctrl-C ends the SSH connection, but the remote side has no terminal, so the remote script gets no SIGHUP. It dies of SIGPIPE at its next write to stderr, and its trap then stops `du`. Until then, a remote `du` can run on. Inferred by the design review, not verified.
+Known limit: in remote mode, a local Ctrl-C ends the SSH connection, but the remote side has no terminal, so the remote script gets no SIGHUP. It dies of SIGPIPE at its next write to stderr, and its trap then stops `du`. Until then, a remote `du` can run on. Inferred by the design review. In manual test M4, no remote `du` remained about 30 s after Ctrl-C, because the remote run writes a status line every few seconds.
 
 ### Time
 
