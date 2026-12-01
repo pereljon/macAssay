@@ -2,7 +2,7 @@
 
 Released versions of macassay and what changed in each, in the Keep a Changelog format. Current behavior is in `README.md`; open work is in `docs/ISSUES.md`.
 
-## Unreleased
+## [1.5.6] - 2026-12-01
 
 The sudo rules change: install them again on each Mac (`sudo ./macassay --install-sudoers`), so that the old file's `du` rules are removed.
 

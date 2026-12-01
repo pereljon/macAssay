@@ -1,7 +1,7 @@
 ---
 kind: feature
-lifecycle: building
-status: drafted 2026-11-29; design approved 2026-11-30 (E1); built 2026-11-30; pre-merge review CR1 to CR5 fixed (CR3 by decision B1); manual tests M1 to M5 pass 2026-12-01; waiting for the user's merge decision
+lifecycle: shipped
+status: drafted 2026-11-29; design approved 2026-11-30 (E1); built 2026-11-30; pre-merge review CR1 to CR5 fixed (CR3 by decision B1); manual tests M1 to M5 pass 2026-12-01; shipped in v1.5.6 (2026-12-01)
 ---
 
 # Disk usage in the background, and two fewer sudo rules
