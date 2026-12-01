@@ -2,6 +2,22 @@
 
 Released versions of macassay and what changed in each, in the Keep a Changelog format. Current behavior is in `README.md`; open work is in `docs/ISSUES.md`.
 
+## Unreleased
+
+The sudo rules change: install them again on each Mac (`sudo ./macassay --install-sudoers`), so that the old file's `du` rules are removed.
+
+### Changed
+
+- The disk usage scans run in the background from the start of a run, and their blocks still appear in section 1. Section 1 no longer waits for them, so a full run is shorter.
+- Top-level usage covers `/Applications`, `/Library`, and `/opt`, scanned without sudo and marked partial. The `/Users` and `/private/var` totals are gone.
+- The sudo rules no longer include the two `du` commands or `cat` of the macassay sudoers file, which the audit never read.
+
+### Fixed
+
+- The signature check reports a folder that is not a bundle as unsigned, so MA-PERSISTENCE-022 can fire for an unsigned app folder.
+- The signature check reports a file that `codesign` cannot read, such as a root-only helper tool, as unreadable instead of signed.
+- A file or folder name can no longer change the signer that the signature check reports, such as a folder named `x Platform identifier` reading as Apple.
+
 ## [1.5.5] - 2026-11-29
 
 The sudo rules are the same as in 1.5.4; an upgrade needs no new install of them.

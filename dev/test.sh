@@ -8,7 +8,11 @@ MACASSAY_LIB=1 . ./macassay
 T=$(mktemp -d /tmp/macassay-test.XXXXXX) || exit 1
 # A watchdog stops the suite after 60 seconds, so a hang fails instead of stalling.
 ( sleep 60 >/dev/null 2>&1; echo "FAIL suite timed out after 60 seconds" >&2; kill -TERM $$ ) & WD=$!
-trap '{ kill "$WD"; wait "$WD"; } 2>/dev/null; rm -rf "$T"' EXIT
+# The 1.5.6 du stubs log their IDs to $T/stubs, so a failed case leaves none running.
+# Only IDs that still run the stub are killed: a finished stub's ID may belong to another process.
+stub_cleanup() { local p; [ -f "$T/stubs" ] || return 0
+  while read -r p; do ps -o command= -p "$p" 2>/dev/null | grep -qF "$T/156/bin/du" && kill "$p"; done < "$T/stubs"; }
+trap '{ kill "$WD"; wait "$WD"; stub_cleanup; } 2>/dev/null; rm -rf "$T"' EXIT
 
 FAILS=0
 check() { local name="$1"; shift; if "$@"; then echo "ok   $name"; else echo "FAIL $name"; FAILS=$((FAILS+1)); fi; }
@@ -1503,7 +1507,7 @@ printf 'a\nb\nc\n' > "$Y/g2"
 check "1.5.5 G2 sig reads none of the loop's input" [ "$(cat "$Y/g2.n")" = 3 ]
 printf 'x\n' > "$Y/plain"; mkdir "$Y/plaindir"
 check "1.5.5 G3 unsigned file" [ "$(sig "$Y/plain")" = unsigned ]
-check "1.5.5 G3 plain folder reads signed, as before" [ "$(sig "$Y/plaindir")" = signed ]
+check "1.5.6 G1 plain folder reads unsigned" [ "$(sig "$Y/plaindir")" = unsigned ]
 
 # L: the login item search has no depth limit, stops at each app's Contents, and matches dot names.
 B="$Y/apps"
@@ -1632,6 +1636,163 @@ check "1.5.5 U12 empty dump leaves BTX empty" empty_file "$Y/btx12"
 check "1.5.5 U10 sfltool skip row names MA-PERSISTENCE-023" grep -q $'^sfltool dumpbtm\t.*MA-PERSISTENCE-023' <<< "$SKIP_IDS"
 check "1.5.5 U13 guidance line names background items" grep -qE $'MA-PERSISTENCE-023\\\\t.*background item' macassay
 check "1.5.5 U13 CHECKS.md row names background items" grep -qE 'MA-PERSISTENCE-023.*background item' docs/CHECKS.md
+
+# ---------- 1.5.6: disk usage in the background, two fewer sudo rules, sig ----------
+Z="$T/156"; mkdir -p "$Z/bin" "$Z/s"
+# R: no du rules, no rule for the macassay file itself (ACCTS lists it, as a reinstall does).
+check "1.5.6 R1 no du rule" hasnt "$T/f1" "/usr/bin/du"
+check "1.5.6 R2 rule for another sudoers.d file" has "$T/f1" "/bin/cat /etc/sudoers.d/extra_rules"
+check "1.5.6 R2 no rule for the macassay file" not grep -q '^    /bin/cat /etc/sudoers.d/macassay' "$T/f1"
+check "1.5.6 R5 no du skip rows" not grep -qE $'^du (/Users|system folders)\t' <<< "$SKIP_IDS"
+check "1.5.6 R5 no privileged du call" not grep -qF 'priv "du' macassay
+check "1.5.6 R6 SUDOERS.md drops the always-included note" not grep -qF 'always includes' docs/SUDOERS.md
+
+# blk FILE TITLE: the lines of the block whose title starts with TITLE.
+blk() { awk -v t="**$2" 'index($0, t) == 1 {f = 1; next} f && /^```text$/ {g = 1; next} g && /^```$/ {exit} g {print}' "$1"; }
+mkb() { dd if=/dev/zero of="$1" bs=1024 count="$2" 2>/dev/null; }
+TMP="$Z/tmp"; mkdir -p "$TMP"; BODY="$Z/body"; FIND="$Z/find"; SKIPS="$Z/skips"; : > "$FIND"; : > "$SKIPS"
+printf 'l1\nl2\nl3\n' > "$Z/body0"
+# B: the real du on fixture folders.
+H="$Z/h1"; mkdir -p "$H/Library/Caches" "$Z/sysA" "$Z/sysB/locked"
+mkb "$H/big" 2048; mkb "$H/.hidden" 1024; mkb "$H/Library/Caches/c" 1024; printf 'x' > "$H/small"
+printf 'x' > "$H/\$(touch PWNED)"; printf 'x' > "$H/-rf"
+mkb "$Z/sysA/a" 512; mkb "$Z/sysB/b" 256; chmod 000 "$Z/sysB/locked"
+/usr/bin/du -sh -x "$Z/sysB" > /dev/null 2>&1; RC=$?
+check "1.5.6 B4 du exits 1 on an unreadable folder" [ "$RC" -eq 1 ]
+THOME="$H"; cp "$Z/body0" "$BODY"; DU_LINE=2
+du_start "$H" "$Z/sysA" "$Z/sysB" 2> "$Z/bs.err"; du_finish 2> "$Z/b.err"
+chmod 755 "$Z/sysB/locked"
+blk "$BODY" "Largest items in" > "$Z/hb"; blk "$BODY" "Top-level usage" > "$Z/sb"
+check "1.5.6 B1 home block has seven lines" [ "$(grep -c . "$Z/hb")" -eq 7 ]
+check "1.5.6 B1 big comes first" [ "$(head -1 "$Z/hb")" = "$(printf '2.0M\tbig')" ]
+check "1.5.6 B1 hidden file, Library, and its subfolder at 1.0M" [ "$(grep -c $'^1.0M\t\\(.hidden\\|Library\\|Library/Caches\\)$' "$Z/hb")" -eq 3 ]
+check "1.5.6 B1 small comes after the 1.0M lines" [ "$(grep -n $'\tsmall$' "$Z/hb" | cut -d: -f1)" -gt "$(grep -n $'^1.0M' "$Z/hb" | tail -1 | cut -d: -f1)" ]
+# shellcheck disable=SC2016  # the file name is literal text
+check "1.5.6 B3 hostile name listed unchanged" grep -qF '$(touch PWNED)' "$Z/hb"
+check "1.5.6 B3 dash name listed" grep -qx $'.*\t-rf' "$Z/hb"
+check "1.5.6 B3 no PWNED file in the home folder" [ ! -e "$H/PWNED" ]
+check "1.5.6 B3 no PWNED file in the suite's folder" [ ! -e PWNED ]
+check "1.5.6 B2 system block lists both folders and nothing else" [ "$(cut -f2 "$Z/sb" | sort | tr '\n' ' ')" = "$Z/sysA $Z/sysB " ]
+check "1.5.6 B2 system block title says partial" grep -qF '**Top-level usage (partial' "$BODY"
+check "1.5.6 B4 no du error line in the body" not grep -q '^du:' "$BODY"
+check "1.5.6 B4 du errors go nowhere" [ ! -s "$Z/bs.err" ]
+check "1.5.6 B5 no finding written" [ ! -s "$FIND" ]
+check "1.5.6 B5 no skip written" [ ! -s "$SKIPS" ]
+check "1.5.6 B7 nothing on stderr" [ ! -s "$Z/b.err" ]
+check "1.5.6 B10 lines 1 and 2 stay first" [ "$(head -2 "$BODY")" = "$(printf 'l1\nl2')" ]
+check "1.5.6 B10 a blank line follows line 2" [ "$(sed -n 3p "$BODY")" = "" ]
+check "1.5.6 B10 home block after line 2" [ "$(grep -n '^\*\*Largest items' "$BODY" | cut -d: -f1)" -gt 2 ]
+check "1.5.6 B10 line 3 comes last" [ "$(tail -1 "$BODY")" = l3 ]
+check "1.5.6 B8 DU_PIDS emptied" [ -z "$DU_PIDS" ]
+check "1.5.6 B8 DU_LINE emptied" [ -z "$DU_LINE" ]
+cp "$BODY" "$Z/b8"; du_finish
+check "1.5.6 B8 second du_finish changes nothing" cmp -s "$BODY" "$Z/b8"
+DU_LINE=""; du_finish
+check "1.5.6 B9 empty DU_LINE changes nothing" cmp -s "$BODY" "$Z/b8"
+THOME="$Z/nohome"; cp "$Z/body0" "$BODY"; DU_LINE=1
+du_start "$Z/nohome" "$Z/sysA"; du_finish; RC=$?
+check "1.5.6 B6 missing home folder returns 0" [ "$RC" -eq 0 ]
+check "1.5.6 B6 missing home folder reads none" grep -qF "(top 25): none" "$BODY"
+# P: body_insert copies bytes and places FILE by line number only.
+printf 'a\nb\nc\nd\ne\n' > "$BODY"; printf 'X\nY\n' > "$Z/ins"
+body_insert 3 "$Z/ins"; printf 'a\nb\nc\nX\nY\nd\ne\n' > "$Z/p1"
+check "1.5.6 P1 FILE after line 3" cmp -s "$BODY" "$Z/p1"
+printf 'a\n\377b\nc\nd\n\377e\n' > "$BODY"; LC_ALL=en_US.UTF-8 body_insert 3 "$Z/ins"; printf 'a\n\377b\nc\nX\nY\nd\n\377e\n' > "$Z/p2"
+check "1.5.6 P2 invalid bytes kept under a UTF-8 locale" cmp -s "$BODY" "$Z/p2"
+cp "$BODY" "$Z/p3"; : > "$Z/empty"; body_insert 2 "$Z/empty"
+check "1.5.6 P3 empty FILE changes nothing" cmp -s "$BODY" "$Z/p3"
+
+# K: du_stop. The stub reports its ID on a ready pipe, then blocks on a release pipe; it picks the pipes by folder.
+cat > "$Z/bin/du" <<'STUB'
+#!/bin/bash
+k=sys; [ "$PWD" = "$STUB_HOME" ] && k=home
+echo $$ >> "$STUB_LOG"; echo $$ > "$STUB_DIR/$k.ready"; read -r _ < "$STUB_DIR/$k.release"; printf '1.0K\tstub-%s\n' "$k"
+STUB
+chmod 755 "$Z/bin/du"; mkfifo "$Z/s/home.ready" "$Z/s/home.release" "$Z/s/sys.ready" "$Z/s/sys.release"
+export STUB_HOME="$Z/sh" STUB_DIR="$Z/s" STUB_LOG="$T/stubs"; mkdir -p "$STUB_HOME"
+alive() { kill -0 "$1" 2>/dev/null; }
+OPATH="$PATH"; PATH="$Z/bin:$PATH"
+du_start "$STUB_HOME" "$Z/sysA"; read -r P1 < "$Z/s/home.ready"; read -r P2 < "$Z/s/sys.ready"
+du_stop
+check "1.5.6 K1 du_stop stops both stubs" not alive "$P1"
+check "1.5.6 K1 second stub stopped" not alive "$P2"
+du_start_noexec() { local h="$1"; shift
+  ( cd "$h" && du -sh -x -- .[!.]* * Library/* ) > "$TMP/du.home" 2>/dev/null &
+  DU_PIDS="$!"; du -sh -x -- "$@" > "$TMP/du.sys" 2>/dev/null & DU_PIDS="$DU_PIDS $!"; }
+du_start_noexec "$STUB_HOME" "$Z/sysA"; read -r P1 < "$Z/s/home.ready"; read -r P2 < "$Z/s/sys.ready"
+du_stop
+check "1.5.6 K1 without exec the stub outlives du_stop, so K1 can fail" alive "$P1"
+kill "$P1" 2>/dev/null
+DU_PIDS=""; du_stop > "$Z/k2" 2>&1; RC=$?
+check "1.5.6 K2 empty DU_PIDS returns 0" [ "$RC" -eq 0 ]
+check "1.5.6 K2 empty DU_PIDS prints nothing" [ ! -s "$Z/k2" ]
+# K5 and K6 log the IDs that du_stop would kill: a killed process stays visible to kill -0 until it is reaped.
+# shellcheck disable=SC2329  # du_stop calls these wrappers in place of the builtins
+logkill() { kill() { echo "$*" >> "$Z/kill.log"; }; wait() { :; }; }
+( "$Z/bin/du" < /dev/null > /dev/null 2>&1 & ); read -r P5 < "$Z/s/sys.ready"
+: > "$Z/kill.log"; logkill; DU_PIDS="$P5"; du_stop; unset -f kill wait
+check "1.5.6 K5 du_stop does not kill an ID that is not a job" [ ! -s "$Z/kill.log" ]
+kill "$P5" 2>/dev/null
+"$Z/bin/du" < /dev/null > /dev/null 2>&1 & J6=$!; read -r _ < "$Z/s/sys.ready"
+: > "$Z/kill.log"; logkill; DU_PIDS="$P1"; du_stop; unset -f kill wait
+check "1.5.6 K6 du_stop kills no job outside DU_PIDS, such as the watchdog" [ ! -s "$Z/kill.log" ]
+kill "$J6" 2>/dev/null; wait "$J6" 2>/dev/null
+# B7: du_finish waits for running scans; a wait wrapper releases the stubs first, once.
+cp "$Z/body0" "$BODY"; DU_LINE=3; THOME="$STUB_HOME"
+du_start "$STUB_HOME" "$Z/sysA"; read -r P1 < "$Z/s/home.ready"; read -r P2 < "$Z/s/sys.ready"
+# The wrapper releases only the stub whose ID du_finish waits for, so a skipped wait leaves that stub's line out.
+# shellcheck disable=SC2329  # du_finish calls this wrapper in place of the wait builtin
+wait() { case "$1" in "$P1") echo go > "$Z/s/home.release" ;; "$P2") echo go > "$Z/s/sys.release" ;; esac; builtin wait "$@"; }
+du_finish 2> "$Z/b7.err"; unset -f wait
+check "1.5.6 B7 du_finish waited for the home scan" grep -qF 'stub-home' "$BODY"
+check "1.5.6 B7 du_finish waited for the system scan" grep -qF 'stub-sys' "$BODY"
+check "1.5.6 B7 nothing on stderr" [ ! -s "$Z/b7.err" ]
+# K3: TERM, HUP, and an error exit each run the trap, which stops the scans and removes the temp folder.
+mkfifo "$Z/s/k3.ready"
+cat > "$Z/k3.sh" <<'K3'
+MACASSAY_LIB=1 . ./macassay
+PATH="$1:$PATH"; TMP=$(mktemp -d "$2/k3.XXXXXX"); echo "$TMP" > "$2/k3.tmp"
+trap 'du_stop; rm -rf "$TMP"' EXIT
+du_start "$STUB_HOME" "$2"; echo "$DU_PIDS" > "$2/k3.pids"
+[ "$3" = exit ] && exit 1
+echo ready > "$STUB_DIR/k3.ready"; wait
+K3
+for sg in TERM HUP; do
+  /bin/bash "$Z/k3.sh" "$Z/bin" "$Z" < /dev/null > /dev/null 2>&1 & K3P=$!
+  read -r P1 < "$Z/s/home.ready"; read -r P2 < "$Z/s/sys.ready"; read -r _ < "$Z/s/k3.ready"
+  kill -"$sg" "$K3P"; wait "$K3P" 2>/dev/null
+  check "1.5.6 K3 $sg stops the scans" not alive "$P1"
+  check "1.5.6 K3 $sg stops the second scan" not alive "$P2"
+  check "1.5.6 K3 $sg removes the temp folder" [ ! -d "$(cat "$Z/k3.tmp")" ]
+done
+/bin/bash "$Z/k3.sh" "$Z/bin" "$Z" exit < /dev/null > /dev/null 2>&1
+read -r K3A K3B < "$Z/k3.pids"
+check "1.5.6 K3 an error exit stops the scans" not alive "$K3A"
+check "1.5.6 K3 an error exit stops the second scan" not alive "$K3B"
+check "1.5.6 K3 an error exit removes the temp folder" [ ! -d "$(cat "$Z/k3.tmp")" ]
+PATH="$OPATH"
+check "1.5.6 K4 the EXIT trap stops the scans before removing the temp folder" grep -qxF "trap 'du_stop; rm -rf \"\$TMP\"' EXIT" macassay
+
+# G: sig judges codesign by exit status, the error text after the path, and whole lines.
+G="$Z/g"; mkdir -p "$G/E.app/Contents" "$G/U.app/Contents/MacOS" "$G/x Platform identifier" "$G/y Signature=adhoc" "$G/not signed"
+printf '#!/bin/sh\n' > "$G/U.app/Contents/MacOS/U"; chmod 755 "$G/U.app/Contents/MacOS/U"
+/usr/libexec/PlistBuddy -c 'Add :CFBundleExecutable string U' -c 'Add :CFBundleIdentifier string test.u' "$G/U.app/Contents/Info.plist" > /dev/null
+check "1.5.6 G2 app folder without Info.plist reads unsigned" [ "$(sig "$G/E.app")" = unsigned ]
+check "1.5.6 G3 unsigned bundle reads unsigned" [ "$(sig "$G/U.app")" = unsigned ]
+check "1.5.6 G4 Apple app reads Apple" [ "$(sig /System/Applications/Calculator.app)" = Apple ]
+check "1.5.6 G6 folder named Platform identifier reads unsigned" [ "$(sig "$G/x Platform identifier")" = unsigned ]
+check "1.5.6 G6 folder named Signature=adhoc reads unsigned" [ "$(sig "$G/y Signature=adhoc")" = unsigned ]
+cp /bin/ls "$G/not signed/ls"; codesign --remove-signature "$G/not signed/ls" 2>/dev/null; codesign -f -s - "$G/not signed/ls" 2>/dev/null
+check "1.5.6 G7 ad hoc binary in a folder named not signed reads ad hoc" [ "$(sig "$G/not signed/ls")" = "ad hoc" ]
+printf 'x' > "$G/g9"
+# shellcheck disable=SC2329  # sig calls this stub in place of the real codesign
+G9=$( codesign() { printf 'Executable=/t/x Platform identifier/b\nTeamIdentifier=ABCDE12345\n'; return 0; }; sig "$G/g9" )
+check "1.5.6 G9 Team ID wins over a path that holds Platform identifier" [ "$G9" = "Team ABCDE12345" ]
+# shellcheck disable=SC2329  # sig calls this stub in place of the real codesign
+G10=$( codesign() { printf '%s: Permission denied\nTeamIdentifier=ABCDE12345\n' "$1"; return 1; }; sig "$G/g9" )
+check "1.5.6 G10 a failed codesign call reads unreadable" [ "$G10" = unreadable ]
+# shellcheck disable=SC2016  # a literal line of the script
+check "1.5.6 G5 MA-PERSISTENCE-022 still collects unsigned apps" grep -qF 'case "$s" in unsigned|"ad hoc") echo "${app##*/}" >> "$TMP/liu"' macassay
 
 echo ""
 if [ "$FAILS" -eq 0 ]; then echo "All cases passed."; else echo "$FAILS case(s) failed."; exit 1; fi

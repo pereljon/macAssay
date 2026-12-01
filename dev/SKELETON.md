@@ -16,10 +16,10 @@ This file holds the logic flow of `macassay` and the invariants that every chang
    - `read_bundle` decodes the bundle into the temporary folder, and `render_all` renders it on this Mac. The output options, `--compare`, `--accepted`, and `--fail-on` therefore act on this Mac.
 4. `--print-sudoers` prints the sudo rules from `gen_rules` and exits. `--install-sudoers` runs `install_mode` and exits.
 5. Otherwise the audit runs as the user:
-   1. Setup creates a temporary folder under `/tmp`, removed on exit by a `trap`. It holds the four data files: `meta.tsv` (run facts), `findings.tsv`, `skipped.tsv`, and `body.md` (the evidence). Before the audit starts, `load_accepted` and `compare_load` read the user's `--accepted` and `--compare` files, and a bad file exits 2 before any audit work.
+   1. Setup creates a temporary folder under `/tmp`, removed on exit by a `trap`, which first stops any disk usage scan that still runs (`du_stop`). It holds the four data files: `meta.tsv` (run facts), `findings.tsv`, `skipped.tsv`, and `body.md` (the evidence). Before the audit starts, `load_accepted` and `compare_load` read the user's `--accepted` and `--compare` files, and a bad file exits 2 before any audit work. Without `--skip-du`, `du_start` then starts the two disk usage scans as background jobs. They write only their own files in the temporary folder.
    2. The privileged data that several sections share is collected first, through `priv`.
    3. Sections 1 to 14 run in report order. Each starts with `h2`, writes evidence with `say`, `run`, `block`, and `default_line`, records findings with `finding`, and records skipped checks with `skip`, `priv`, or `readable`.
-   4. After each section, `sect_end` prints a status line on stderr. `total_status` prints the total line at the end.
+   4. After each section, `sect_end` prints a status line on stderr. After the last section, `du_finish` waits for the disk usage scans and inserts their blocks into the body after the line that section 1 saved (`DU_LINE`, `body_insert`). `total_status` prints the total line at the end.
    5. `write_meta` writes `meta.tsv`. With `--bundle`, `write_bundle` prints the four files and the run ends here.
    6. `render_all` renders every requested format from the data files, in this order:
       1. `norm_all` makes each file valid UTF-8 (`strict_utf8`) and replaces dashed UUIDs (`redact_ids`). A failed step writes no report and exits 1.
@@ -63,11 +63,11 @@ Enforced by: the `OFFLINE` tests around `softwareupdate -l`, `brew outdated`, an
 
 ### Text from the audited Mac is data
 
-Rule: never execute text read from the audited Mac, or use it unquoted in a command. This covers file names, process names, plist and JSON values, listener answers, and log lines. Such text reaches the report only through `block` and `clean`, or `finding`, `mdesc`, `mdcode`, and `clean_field`, which keep it inside one code block or one table cell. In the Markdown report, text outside a code span or code block is also escaped (`md_esc`), so it never renders as a link, an image, or HTML. A name on disk never decides a severity.
+Rule: never execute text read from the audited Mac, or use it unquoted in a command. This covers file names, process names, plist and JSON values, listener answers, and log lines. Such text reaches the report only through `block` and `clean`, or `finding`, `mdesc`, `mdcode`, and `clean_field`, which keep it inside one code block or one table cell. In the Markdown report, text outside a code span or code block is also escaped (`md_esc`), so it never renders as a link, an image, or HTML. A name on disk never decides a severity. A line number, not a marker line, places the Disk usage blocks, since a marker could appear in a file name.
 
 Reason: an attacker who can create a file or start a process on the audited Mac controls that text. The report is also read by LLMs, which must treat it as data. Every report opens with a notice that says so (`REPORT_NOTICE`), and states it nowhere else.
 
-Enforced by: `clean_field`, `block`, `mdesc`, `mdcode`; one escaping function for each output format (`md_esc` in the shell and in `MD_LIB`, `html_esc`, `md_html` with `md_unesc`, `csv_field`, and `JSON.stringify` in `REPORT_JS`; fixtures P3, P5, P6, P7, and E1 to E12 in the 1.5.3 cases); `REPORT_NOTICE` (fixture N1); the JXA script `BREW_RECEIPTS_JS`, which parses with `JSON.parse` and strips tabs and newlines; `remote_installed_findings`, which takes severity from place labels only. Fixtures F10, R1, R3, R6, R8, and the hostile-name cases in F3 and Q2.
+Enforced by: `clean_field`, `block`, `mdesc`, `mdcode`; one escaping function for each output format (`md_esc` in the shell and in `MD_LIB`, `html_esc`, `md_html` with `md_unesc`, `csv_field`, and `JSON.stringify` in `REPORT_JS`; fixtures P3, P5, P6, P7, and E1 to E12 in the 1.5.3 cases); `REPORT_NOTICE` (fixture N1); the JXA script `BREW_RECEIPTS_JS`, which parses with `JSON.parse` and strips tabs and newlines; `remote_installed_findings`, which takes severity from place labels only. `sig`, which judges `codesign` output by exit status, the error text after the path, and whole lines, because `codesign` prints the path. Fixtures F10, R1, R3, R6, R8, the hostile-name cases in F3 and Q2, and 1.5.6 G6, G7, G9, and B3.
 
 ### No secrets in the report
 
