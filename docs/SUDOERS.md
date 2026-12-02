@@ -14,6 +14,7 @@ This example is the output of `gen_rules` for a test Mac with Apple silicon, whe
 # Undo: sudo rm /etc/sudoers.d/macassay
 Cmnd_Alias MACASSAY = \
     /usr/sbin/lsof -nP -iTCP -sTCP\:LISTEN, \
+    /usr/sbin/lsof -nP -iUDP, \
     /usr/sbin/lsof -nP -d txt -Fpn, \
     /sbin/pfctl -s info, \
     /sbin/pfctl -s rules, \
@@ -48,6 +49,7 @@ Section numbers refer to the report sections in [CHECKS.md](CHECKS.md). The find
 | Command | What it reads | Why it cannot change the Mac | Used by |
 |---|---|---|---|
 | `/usr/sbin/lsof -nP -iTCP -sTCP\:LISTEN` | Every TCP socket that is listening, with its process name and ID | `lsof` only lists open files. `-n` and `-P` turn off host and port name lookups, so it sends no DNS query. | 7. Network exposure: listeners reachable from other devices, and all TCP listeners; 9. Apps and browsers: programs with a debug port |
+| `/usr/sbin/lsof -nP -iUDP` | Every UDP socket, with its process name and ID | `lsof` only lists open files. `-n` and `-P` turn off host and port name lookups, so it sends no DNS query. | 7. Network exposure: UDP listeners reachable from other devices, when `netstat` lists no sockets |
 | `/usr/sbin/lsof -nP -d txt -Fpn` | The program file of each process, as process ID and path | `lsof` only lists open files. `-F` selects the output fields. | 7. Network exposure: the program path of each listener |
 | `/sbin/pfctl -s info` | Packet filter status and counters | `-s` only shows state. The options that load, flush, or turn on rules are not allowed. | 4. Platform security: packet filter |
 | `/sbin/pfctl -s rules` | The loaded packet filter rules | As above. | 4. Platform security: packet filter |
@@ -68,7 +70,7 @@ These limits apply to every rule. Each one comes from `man sudoers` or from the 
 - A rule with arguments matches only those arguments (`man sudoers`). A command with an extra, missing, or changed argument does not match, and sudo refuses it.
 - No rule argument holds a wildcard such as `*`. In sudoers, `*` in an argument also matches spaces and slashes. Test F2 in `dev/test.sh` checks for it.
 - No rule allows a shell, an interpreter, an editor, or `sqlite3`. A program that can run other code would turn a read rule into a root shell. Test F2 checks this too.
-- sudo reads `:` as a separator, so the `lsof` rule escapes it as `\:`.
+- sudo reads `:` as a separator, so the TCP `lsof` rule escapes it as `\:`.
 - `gen_rules` skips an account, home folder, or `sudoers.d` file name that could change the meaning of a rule, and prints a warning. Test F3 covers hostile names. The checks are:
   - An account name must match `^[A-Za-z0-9_][A-Za-z0-9_.-]*$`.
   - A home folder must be `/var/root` for root, or `/Users/NAME` for other accounts.

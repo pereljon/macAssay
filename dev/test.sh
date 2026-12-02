@@ -234,7 +234,7 @@ check "F15 no flag calls left" [ -z "$(grep -v '^[[:space:]]*#' macassay | grep 
 grep -oE 'MA-[A-Za-z]+-[0-9]+' macassay | sort > "$T/f16"
 check "F16 every ID has a label and three digits" [ -z "$(grep -vxE "MA-($LABRE)-[0-9]{3}" "$T/f16")" ]
 grep -oE 'finding MA-[A-Z]+-[0-9]+' macassay | sort | uniq -d > "$T/f16d"
-check "F16 shared IDs are only the listed ones" [ -z "$(grep -vxE 'finding (MA-HEALTH-003|MA-SHARING-007|MA-PLATFORM-009|MA-UPDATES-003)' "$T/f16d")" ]
+check "F16 shared IDs are only the listed ones" [ -z "$(grep -vxE 'finding (MA-HEALTH-003|MA-SHARING-007|MA-PLATFORM-009|MA-UPDATES-003|MA-NETWORK-007)' "$T/f16d")" ]
 
 # G1: long hex runs in certificate labels are masked; dashed UUIDs are still replaced.
 h32=0123456789abcdef0123456789ABCDEF; h31=${h32:0:31}
@@ -1793,6 +1793,184 @@ G10=$( codesign() { printf '%s: Permission denied\nTeamIdentifier=ABCDE12345\n' 
 check "1.5.6 G10 a failed codesign call reads unreadable" [ "$G10" = unreadable ]
 # shellcheck disable=SC2016  # a literal line of the script
 check "1.5.6 G5 MA-PERSISTENCE-022 still collects unsigned apps" grep -qF 'case "$s" in unsigned|"ad hoc") echo "${app##*/}" >> "$TMP/liu"' macassay
+
+# Multi-VLAN checks (dev/features/multi-vlan-tests.md). Every fixture is synthetic: documentation addresses and made-up MACs.
+N="$T/mv"; mkdir -p "$N"
+MACRE='([0-9a-f]{1,2}:){5}[0-9a-f]{1,2}'
+# V: IP forwarding.
+check "1.6 V1 forwarding off gives nothing" [ -z "$(fwd_judge 0 0 0 0)" ]
+check "1.6 V2 IPv4 forwarding is MEDIUM" [ "$(fwd_judge 1 0 "" 0 | cut -f1)" = MEDIUM ]
+check "1.6 V2 the text names IPv4" [ -n "$(fwd_judge 1 0 "" 0 | grep -F 'IPv4 forwarding')" ]
+check "1.6 V3 IPv6 only names IPv6" [ -n "$(fwd_judge 0 1 "" 0 | grep -F 'IPv6 forwarding is on')" ]
+check "1.6 V4 Internet Sharing on gives nothing" [ -z "$(fwd_judge 1 1 1 0)$(fwd_judge 1 0 true 0)" ]
+check "1.6 V5 a VM network bridge makes it LOW" [ "$(fwd_judge 1 0 0 1 | cut -f1)" = LOW ]
+check "1.6 V5 the LOW text names VM networking" [ -n "$(fwd_judge 1 0 0 1 | grep -F 'VM network bridge')" ]
+cat > "$N/v6old.json" <<'EOF'
+{"schema": "macassay-report/1", "host": "mini", "date": "2026-11-30 09:00 PST", "options": {},
+ "findings": [{"id": "MA-NETWORK-006", "severity": "MEDIUM", "section": "Network", "text": "IPv4 forwarding is on"}]}
+EOF
+mkfix "$N/v6"
+# shellcheck disable=SC2034  # render_all reads these globals
+( TMP="$N/v6.tmp"; mkdir -p "$TMP"; compare_load "$N/v6old.json"; FMTS="json"; OUT="$N/v6base"; DEFBASE=x
+  STDOUT=0; FAILON=""; COMPARE="$N/v6old.json"; render_all "$N/v6" 2>/dev/null )
+check "1.6 V6 --compare lists MA-NETWORK-006 as resolved" grep -q $'^resolved\tMA-NETWORK-006\t' "$N/v6.tmp/render/changes.tsv"
+
+# W: bridges. The ifconfig text has the shape of a Mac with a Thunderbolt Bridge.
+cat > "$N/ifc" <<'EOF'
+lo0: flags=8049<UP,LOOPBACK,RUNNING,MULTICAST> mtu 16384
+	inet 127.0.0.1 netmask 0xff000000
+	inet6 ::1 prefixlen 128
+	inet6 fe80::1%lo0 prefixlen 64 scopeid 0x1
+en0: flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500
+	ether 02:00:5e:00:00:01
+	inet6 fe80::5e:ff:fe00:1%en0 prefixlen 64 secured scopeid 0xb
+	inet 192.0.2.40 netmask 0xffffff00 broadcast 192.0.2.255
+	status: active
+en2: flags=8963<UP,BROADCAST,SMART,RUNNING,PROMISC,SIMPLEX,MULTICAST> mtu 1500
+	ether 2:0:5e:0:0:2
+	status: inactive
+en3: flags=8963<UP,BROADCAST,SMART,RUNNING,PROMISC,SIMPLEX,MULTICAST> mtu 1500
+	ether 02:00:5e:00:00:03
+	status: inactive
+bridge0: flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500
+	ether 02:00:5e:00:00:04
+	Configuration:
+		id 0:0:0:0:0:0 priority 0 hellotime 0 fwddelay 0
+	member: en2 flags=3<LEARNING,DISCOVER>
+	        ifmaxaddr 0 port 9 priority 0 path cost 0
+	member: en3 flags=3<LEARNING,DISCOVER>
+	        ifmaxaddr 0 port 10 priority 0 path cost 0
+	status: inactive
+EOF
+printf '%s\n' 'Hardware Port: Ethernet' 'Device: en0' 'Ethernet Address: 02:00:5e:00:00:01' '' \
+  'Hardware Port: Wi-Fi' 'Device: en1' 'Ethernet Address: 02:00:5e:00:00:05' '' \
+  'Hardware Port: Thunderbolt 1' 'Device: en2' 'Ethernet Address: 2:0:5e:0:0:2' '' \
+  'Hardware Port: Thunderbolt 2' 'Device: en3' 'Ethernet Address: 02:00:5e:00:00:03' '' \
+  'Hardware Port: Thunderbolt Bridge' 'Device: bridge0' 'Ethernet Address: 02:00:5e:00:00:04' > "$N/nsu"
+hw_ports < "$N/nsu" > "$N/hwp"
+check "1.6 W1 bridge members" [ "$(bridge_members < "$N/ifc" | paste -sd, -)" = "bridge0 en2,bridge0 en3" ]
+check "1.6 W2 hw_ports maps devices" grep -q $'^en2\tThunderbolt 1$' "$N/hwp"
+check "1.6 W2 hw_ports prints no MAC address" not grep -qiE "Ethernet Address|$MACRE" "$N/hwp"
+bj() { printf '%s\n' "$@" | tr '|' ' ' | bridge_judge "$N/hwp" "${NAT:-0}" | cut -f2 | paste -sd, -; }
+check "1.6 W3 Thunderbolt members only" [ "$(bj 'bridge0|en2' 'bridge0|en3')" = thunderbolt ]
+check "1.6 W4 Ethernet and Wi-Fi joined" [ "$(bj 'bridge1|en0' 'bridge1|en1')" = joined ]
+check "1.6 W4 the members are named with their ports" [ -n "$(printf 'bridge1 en0\nbridge1 en1\n' | bridge_judge "$N/hwp" 0 | grep -F 'en0 (Ethernet), en1 (Wi-Fi)')" ]
+check "1.6 W5 a member with no hardware port is joined" [ "$(bj 'bridge1|vlan0' 'bridge1|en2')" = joined ]
+check "1.6 W6 bridge100 with Internet Sharing on" [ "$(NAT=1 bj 'bridge100|en0')" = sharing ]
+check "1.6 W6 bridge100 with Internet Sharing off" [ "$(NAT=0 bj 'bridge100|en0')" = joined ]
+check "1.6 W8 vmenet members only" [ "$(bj 'bridge100|vmenet0' 'bridge100|vmenet1')" = vm ]
+printf '%s\n' 'Hardware Port: Thunderbolt Ethernet' 'Device: en7' 'Hardware Port: Thunderbolt Ethernet Slot 2' 'Device: en8' >> "$N/hwp.src"
+hw_ports < "$N/hwp.src" >> "$N/hwp"
+check "1.6 W9 two Thunderbolt Ethernet adapters are joined" [ "$(bj 'bridge2|en7' 'bridge2|en8')" = joined ]
+check "1.6 W8 vmenet mixed with Ethernet" [ "$(bj 'bridge100|vmenet0' 'bridge100|en0')" = joined ]
+# shellcheck disable=SC2016  # the member name holds literal shell text on purpose
+( cd "$N" && printf 'bridge5: flags=1\n\tmember: en0;touch${IFS}PWNED flags=3\n' | bridge_members | bridge_judge "$N/hwp" 0 > "$N/w7" )
+# shellcheck disable=SC2016  # a literal member name
+check "1.6 W7 shell text in a member name runs nothing" [ ! -e "$N/PWNED" ]
+# shellcheck disable=SC2016  # a literal member name
+check "1.6 W7 shell text in a member name stays data" grep -qF 'en0;touch${IFS}PWNED' "$N/w7"
+
+# X: interfaces and subnets.
+check "1.6 X11 the Thunderbolt fixture gives one IPv4 subnet" [ "$(iface_subnets < "$N/ifc")" = $'en0\tIPv4\t192.0.2.0/24\tsubnet\t' ]
+cat > "$N/vlan" <<'EOF'
+en0: flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500
+	ether 02:00:5e:00:00:01
+	inet 198.51.100.40 netmask 0xffffff00 broadcast 198.51.100.255
+vlan0: flags=8843<UP,BROADCAST,RUNNING,SIMPLEX,MULTICAST> mtu 1500
+	ether 02:00:5e:00:00:01
+	inet 203.0.113.40 netmask 0xffffff00 broadcast 203.0.113.255
+	vlan: 22 parent interface: en0
+en1: flags=8863<UP,BROADCAST,SMART,RUNNING,SIMPLEX,MULTICAST> mtu 1500
+	ether 02:00:5e:00:00:05
+	inet 192.0.2.40 netmask 0xffffff00 broadcast 192.0.2.255
+	inet 192.0.2.41 netmask 0xffffff00 broadcast 192.0.2.255
+	inet 10.20.30.40 netmask 0xfffff000 broadcast 10.20.31.255
+	inet 169.254.10.20 netmask 0xffff0000 broadcast 169.254.255.255
+	inet6 2001:db8:0:1:aaaa:bbbb:cccc:dddd prefixlen 64 autoconf secured
+	inet6 2001:db8:0:1:1111:2222:3333:4444 prefixlen 64 autoconf temporary
+	inet6 fd00:abcd:0:2::9 prefixlen 64
+	inet6 fe80::1%en1 prefixlen 64 scopeid 0x5
+utun4: flags=8051<UP,POINTOPOINT,RUNNING,MULTICAST> mtu 1280
+	inet 100.64.0.5 --> 100.64.0.5 netmask 0xffffffff
+en9: flags=8822<BROADCAST,SMART,SIMPLEX,MULTICAST> mtu 1500
+	inet 192.0.2.99 netmask 0xffffff00 broadcast 192.0.2.255
+EOF
+iface_subnets < "$N/vlan" > "$N/xs"
+check "1.6 X1 three VLAN subnets" [ "$(subnets_v4 < "$N/xs" | paste -sd, -)" = "198.51.100.0/24,203.0.113.0/24,192.0.2.0/24,10.20.16.0/20" ]
+check "1.6 X1 the VLAN line carries its tag" grep -q $'^vlan0\tIPv4\t203.0.113.0/24\tsubnet\t22$' "$N/xs"
+check "1.6 X2 a /20 mask converts" grep -q $'^en1\tIPv4\t10.20.16.0/20\t' "$N/xs"
+check "1.6 X2 IPv6 prefixlen converts" grep -q $'^en1\tIPv6\t2001:db8:0:1::/64\tsubnet' "$N/xs"
+check "1.6 X3 loopback and link-local are left out" not grep -qE '127\.0\.0\.1|169\.254|fe80|::1' "$N/xs"
+check "1.6 X3 an interface with no other address does not appear" [ -z "$(iface_subnets < "$N/ifc" | grep -v '^en0')" ]
+check "1.6 X4 no MAC address, ether, or bridge id" not grep -qiE "$MACRE|ether|id 0:" "$N/xs"
+check "1.6 X5 two addresses on one subnet count once" [ "$(subnets_v4 < "$N/xs" | grep -c '^192\.0\.2\.0/24$')" -eq 1 ]
+check "1.6 X5 one subnet gives no finding" [ -z "$(multi_judge 1 192.0.2.0/24 3 1 'SSH')" ]
+check "1.6 X6 three subnets and a non-Apple TCP listener" [ "$(multi_judge 3 'a, b, c' 1 0 '')" = 'This Mac has addresses on 3 IPv4 subnets (a, b, c), and these services may answer on each of them unless a firewall blocks them: 1 non-Apple TCP listeners on all interfaces.' ]
+check "1.6 X7 three subnets and no exposed service" [ -z "$(multi_judge 3 'a, b, c' 0 0 '')" ]
+check "1.6 X8 a UDP-only listener counts" [ -n "$(multi_judge 2 'a, b' 0 1 '' | grep -F '1 non-Apple UDP listeners')" ]
+check "1.6 X8 TCP and UDP are counted apart" [ -n "$(multi_judge 2 'a, b' 2 1 '' | grep -F '2 non-Apple TCP listeners on all interfaces; 1 non-Apple UDP listeners')" ]
+check "1.6 X8 sharing services count, with the bind address caveat" [ -n "$(multi_judge 2 'a, b' 0 0 'SSH, Screen Sharing (VNC)' | grep -F 'sharing services SSH, Screen Sharing (VNC) (bind address not checked)')" ]
+# shellcheck disable=SC2016  # literal lines of the script
+check "1.6 X8 the caller passes the TCP and UDP counts" grep -qF 'MJ=$(multi_judge "$NSUB" "$SUBS" "$NWL" "$NWU" "$SHL")' macassay
+# shellcheck disable=SC2016  # literal lines of the script
+check "1.6 X8 kdc is not a sharing service" grep -qF '[ "$pt" = 88 ] || SHL="${SHL:+$SHL, }$nm"' macassay
+check "1.6 X9 IPv6 prefixes do not count as subnets" [ "$(subnets_v4 < "$N/xs" | grep -c ':')" -eq 0 ]
+check "1.6 X9 the IPv6 temporary address shares its /64" [ "$(grep -c $'\tIPv6\t2001:db8:0:1::/64\t' "$N/xs")" -eq 1 ]
+check "1.6 X10 a VPN address is point-to-point and not counted" grep -q $'^utun4\tIPv4\t100.64.0.5/32\tpoint-to-point\t$' "$N/xs"
+check "1.6 X10 not in the subnet count" not grep -q '100.64' <(subnets_v4 < "$N/xs")
+
+# Y: UDP listeners.
+cat > "$N/udpn" <<'EOF'
+Active Internet connections (including servers)
+Proto Recv-Q Send-Q  Local Address          Foreign Address        (state)      rxbytes      txbytes  rhiwat  shiwat    pid   epid state  options           gencnt    flags   flags1 usscnt rtncnt fltrflgs
+udp4       0      0  *.5353                 *.*                         0            0  786896    9216  vendord:401    0 00000000 00000000 00000001 00000000 00000000 00000000 00000000 00000000
+udp4       0      0  192.0.2.40.161         *.*                         0            0  786896    9216  snmpd:402    0 00000000 00000000 00000001 00000000 00000000 00000000 00000000 00000000
+udp4       0      0  127.0.0.1.8125         *.*                         0            0  786896    9216  statsd:403    0 00000000 00000000 00000001 00000000 00000000 00000000 00000000 00000000
+udp4       0      0  192.0.2.40.5000        198.51.100.9.53             0            0  786896    9216  client:404    0 00000000 00000000 00000001 00000000 00000000 00000000 00000000 00000000
+udp4       0      0  *.*                    *.*                         0            0  786896    9216  app:405    0 00000000 00000000 00000001 00000000 00000000 00000000 00000000 00000000
+udp4       0      0  *.52001                *.*                         0            0  786896    9216  app:406    0 00000000 00000000 00000001 00000000 00000000 00000000 00000000 00000000
+EOF
+check "1.6 Y1 netstat: kept and dropped sockets" [ "$(udp_from_netstat < "$N/udpn" | udp_keep 49152 | paste -sd, -)" = "*.5353 vendord:401,192.0.2.40.161 snmpd:402" ]
+printf '%s\n' 'COMMAND PID USER FD TYPE DEVICE SIZE/OFF NODE NAME' \
+  'vendord 401 root 5u IPv4 0x1 0t0 UDP *:5353' 'snmpd 402 root 6u IPv4 0x2 0t0 UDP 192.0.2.40:161' \
+  'statsd 403 user 7u IPv4 0x3 0t0 UDP 127.0.0.1:8125' 'client 404 user 8u IPv4 0x4 0t0 UDP 192.0.2.40:5000->198.51.100.9:53' \
+  'app 405 user 9u IPv4 0x5 0t0 UDP *:*' 'app 406 user 10u IPv6 0x6 0t0 UDP *:52001' 'six 407 user 11u IPv6 0x7 0t0 UDP [::1]:9000' > "$N/udpl"
+check "1.6 Y2 lsof: kept and dropped sockets" [ "$(udp_from_lsof < "$N/udpl" | udp_keep 49152 | paste -sd, -)" = "*.5353 vendord:401,192.0.2.40.161 snmpd:402" ]
+check "1.6 Y2 without the ephemeral start, high ports stay" [ -n "$(udp_from_lsof < "$N/udpl" | udp_keep '' | grep -F '*.52001')" ]
+# shellcheck disable=SC1003  # the rule line ends in a literal backslash
+check "1.6 Y5 gen_rules writes the UDP rule" grep -qxF '    /usr/sbin/lsof -nP -iUDP, \' "$T/f1"
+
+# H: sig confirms Apple code without a Platform identifier by its certificate chain, never by the name alone.
+printf 'x' > "$N/h"
+# shellcheck disable=SC2329  # sig calls this stub in place of the real codesign
+H1=$( codesign() { [ "$1" = --verify ] && { [ "$3" = "-R=anchor apple" ]; return; }; printf 'Executable=/t/x\nAuthority=macOS Software Signing\nAuthority=Apple Root CA\nTeamIdentifier=not set\n'; return 0; }; sig "$N/h" )
+check "1.6 H1 macOS Software Signing with an Apple anchor reads Apple" [ "$H1" = Apple ]
+# shellcheck disable=SC2329  # sig calls this stub in place of the real codesign
+H2=$( codesign() { [ "$1" = --verify ] && return 1; printf 'Executable=/t/x\nAuthority=macOS Software Signing\nTeamIdentifier=not set\n'; return 0; }; sig "$N/h" )
+check "1.6 H2 the name without an Apple anchor does not read Apple" [ "$H2" = "Team not set" ]
+# shellcheck disable=SC2329  # sig calls this stub in place of the real codesign
+H3=$( codesign() { [ "$1" = --verify ] && return 0; printf 'Executable=/t/Authority=Software Signing\nTeamIdentifier=ABCDE12345\n'; return 0; }; sig "$N/h" )
+check "1.6 H3 a path that holds the Authority text does not read Apple" [ "$H3" = "Team ABCDE12345" ]
+# shellcheck disable=SC2329  # sig calls this stub in place of the real codesign
+H5=$( codesign() { [ "$1" = --verify ] && return 1; printf 'Executable=/t/x\nPlatform identifier=1\nTeamIdentifier=ABCDE12345\n'; return 0; }; sig "$N/h" )
+check "1.6 H5 a Platform identifier line without an Apple anchor does not read Apple" [ "$H5" = "Team ABCDE12345" ]
+P5=$(printf '%s/h5\nPlatform identifier=1' "$N"); printf 'x' > "$P5"
+# The stub echoes the path as codesign does, so the newline in the name makes a whole Platform identifier line.
+# shellcheck disable=SC2329  # sig calls this stub in place of the real codesign
+H6=$( codesign() { [ "$1" = --verify ] && return 1; printf 'Executable=%s\nTeamIdentifier=ABCDE12345\n' "$2"; return 0; }; sig "$P5" )
+check "1.6 H6 a newline and Platform identifier in a file name do not read Apple" [ "$H6" = "Team ABCDE12345" ]
+RPD=/Library/Apple/System/Library/PrivateFrameworks/RemotePairing.framework/Versions/A/XPCServices/remotepairingd.xpc/Contents/MacOS/remotepairingd
+[ -f "$RPD" ] && check "1.6 H4 remotepairingd reads Apple on this Mac" [ "$(sig "$RPD")" = Apple ]
+
+# T: remote mode sends the script compressed; untested macOS versions are named.
+check "1.6 T1 26.0 is tested" macos_tested 26.0
+check "1.6 T1 27.2.1 is tested" macos_tested 27.2.1
+check "1.6 T1 10.14.3 is not tested" not macos_tested 10.14.3
+check "1.6 T1 an empty version is not tested" not macos_tested ""
+check "1.6 T1 a version with text is not tested" not macos_tested "x26.1"
+# shellcheck disable=SC2016  # a literal line of the script
+check "1.6 T2 remote mode decompresses on the remote side" grep -qF '/usr/bin/base64 -D | /usr/bin/gunzip)\" macassay"' macassay
+check "1.6 T2 the compressed script fits the 10.14 limit with room" [ "$(/usr/bin/gzip -9c < macassay | /usr/bin/base64 | tr -d '\n' | wc -c)" -lt 200000 ]
 
 echo ""
 if [ "$FAILS" -eq 0 ]; then echo "All cases passed."; else echo "$FAILS case(s) failed."; exit 1; fi

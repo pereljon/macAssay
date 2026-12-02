@@ -113,7 +113,7 @@ To install the file:
 
 [docs/SUDOERS.md](docs/SUDOERS.md) explains each command the file allows, why it cannot change the Mac, and how the installer checks the file.
 
-The installer checks the file with `visudo` before and after it writes it. The file names each account's files and each `sudoers.d` file by path, so install it again after you add a user or a `sudoers.d` file. The file stops sudo from writing a login record for each privileged check. A file from a version before 1.3.2 does not, so install it again after you upgrade. For a remote Mac, run `./macassay --host HOST --install-sudoers`; it asks for the remote sudo password.
+The installer checks the file with `visudo` before and after it writes it. The file names each account's files and each `sudoers.d` file by path, so install it again after you add a user or a `sudoers.d` file. The file stops sudo from writing a login record for each privileged check. A file from a version before 1.3.2 does not, so install it again after you upgrade. Install it again after an upgrade that adds a rule, such as the rule for UDP listeners. Without that rule, on a Mac where `netstat` lists no sockets, the UDP table shows only your own processes. For a remote Mac, run `./macassay --host HOST --install-sudoers`; it asks for the remote sudo password.
 
 ## Full Disk Access (optional)
 
@@ -148,6 +148,7 @@ To install the sudo rules on the Mac to audit, run `./macassay --host HOST --ins
 
 ## Limits
 
+- macAssay is tested on macOS 26 and later. On an older Mac it still runs, but some checks may read nothing or a wrong value; the report says so in section 1 and under Limitations.
 - The audit changes nothing on the Mac, apart from these side effects:
   - A temporary folder under `/tmp`, removed when the run ends.
   - A refresh of Apple's update catalog cache.

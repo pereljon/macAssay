@@ -139,7 +139,10 @@ This section gives evidence only; no finding uses its label yet.
 
 | Check | What it reads | Needs or skipped by | Findings |
 |---|---|---|---|
+| Forwarding and bridges | `sysctl` for `net.inet.ip.forwarding`, `net.inet6.ip6.forwarding`, and `net.inet.ip.check_interface`; bridge members from `ifconfig -a`; hardware port names from `networksetup -listallhardwareports` (MAC addresses dropped) | none | `MA-NETWORK-006` MEDIUM: forwarding is on while Internet Sharing is off (LOW when a VM network bridge explains it); `MA-NETWORK-007` MEDIUM: a bridge joins interfaces other than Thunderbolt ports (LOW when all members are VM network interfaces) |
+| Interfaces and subnets | `ifconfig -a`: each interface's IPv4 and IPv6 subnets and VLAN tag, without loopback, link-local, or MAC addresses; listener counts from this section; sharing services from section 6 | none | `MA-NETWORK-008` INFO: addresses on two or more IPv4 subnets while a non-Apple listener is on all interfaces or a sharing service listens |
 | Listeners reachable from other devices | `netstat -anv -p tcp` (else `lsof`); one HTTP GET with `curl` to each listener; signer from `codesign` | sudo rules (without them, root-owned ports may show without a process name); the program path lookup uses `lsof -d txt` | `MA-NETWORK-001` MEDIUM: a non-Apple listener answers HTTP 200 without a login; `MA-NETWORK-002` INFO: a non-Apple listener on all interfaces |
+| UDP listeners reachable from other devices | `netstat -anv -p udp` (else `lsof -nP -iUDP`); signer from `codesign`; sockets on no fixed port or an ephemeral port are client sockets and are left out | sudo rules when `netstat` lists no sockets (without either, only your own processes) | `MA-NETWORK-009` INFO: a non-Apple UDP listener on all interfaces |
 | Tunnel programs | `ps` for `cloudflared`, `ngrok`, `frpc` | none | `MA-NETWORK-003` LOW: one is running |
 | VPN and tunnel processes | `ps` filtered for tunnel and VPN names | none | none |
 | All TCP listeners | `lsof -nP -iTCP -sTCP:LISTEN` | sudo rules | none |

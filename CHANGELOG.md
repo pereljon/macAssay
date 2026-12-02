@@ -2,6 +2,25 @@
 
 Released versions of macassay and what changed in each, in the Keep a Changelog format. Current behavior is in `README.md`; open work is in `docs/ISSUES.md`.
 
+## Unreleased
+
+The sudo rules gain a rule for UDP listeners: install them again on each Mac (`sudo ./macassay --install-sudoers`) to use it.
+
+### Added
+
+- Section 7 reports IP forwarding for IPv4 and IPv6 and the strict interface check. MA-NETWORK-006 fires when forwarding is on while Internet Sharing is off (LOW when a VM network bridge explains it).
+- Section 7 lists each bridge with its members and their hardware ports. MA-NETWORK-007 fires when a bridge joins interfaces other than Thunderbolt ports (LOW for a VM network bridge).
+- Section 7 lists each interface's IPv4 and IPv6 subnets and VLAN tag. MA-NETWORK-008 fires when the Mac has addresses on two or more IPv4 subnets while a non-Apple listener is on all interfaces or a sharing service listens.
+- Section 7 lists UDP listeners reachable from other devices, leaving out client sockets. MA-NETWORK-009 fires for a non-Apple UDP listener on all interfaces.
+- A sudo rule for `lsof -nP -iUDP`, used when `netstat` lists no sockets.
+
+### Fixed
+
+- Remote mode works with macOS 10.14, whose 256 KiB argument limit the script had outgrown: the script is sent compressed.
+- The report says when the macOS version is older than macOS 26, the oldest version macAssay is tested on, and lists it under Limitations.
+- The signature check reports Apple code that has no platform identifier, such as programs under `/Library/Apple`, as Apple, after it verifies the chain to Apple's root. Before, it read as `Team not set`, and a non-Apple finding could fire for it.
+- A file name with a newline followed by `Platform identifier=1` no longer makes the signature check report Apple; the check now verifies the chain to Apple's root for platform code too.
+
 ## [1.5.6] - 2026-12-01
 
 The sudo rules change: install them again on each Mac (`sudo ./macassay --install-sudoers`), so that the old file's `du` rules are removed.

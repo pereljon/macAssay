@@ -47,7 +47,8 @@
 #   ./macassay --quick --offline --skip-du      faster run
 #   ./macassay --host mini.local --user me --key ~/.ssh/id_ed25519
 #
-# Install the sudo rules once per Mac, and again after adding a user or a sudoers.d file:
+# Install the sudo rules once per Mac, and again after adding a user or a sudoers.d file, or after an upgrade
+# that adds a rule:
 #   1. ./macassay --print-sudoers               review the rules
 #   2. sudo ./macassay --install-sudoers        install them for you
 #   3. ./macassay                               the privileged checks now run
@@ -57,7 +58,7 @@
 # The audit never runs as root. Bash 3.2 compatible (macOS /bin/bash); stock macOS tools only.
 # Remote mode sends the script inside the SSH command; nothing is copied to the remote disk.
 
-VERSION="1.5.6 (2026-12-01)"
+VERSION="1.5.6+dev (2026-12-02)"
 # Over SSH, Full Disk Access comes from the Remote Login setting for remote users, not from a terminal app.
 FDA_HINT="needs Full Disk Access for the terminal app, or for remote users in the Remote Login settings"
 PATH=/usr/bin:/bin:/usr/sbin:/sbin; export PATH
@@ -118,6 +119,7 @@ gen_rules() {
   if [ "$user" = root ] || [ "$guid" -lt 501 ]; then echo "User $user must be a regular account (UID 501 or above), not root." >&2; return 1; fi
   cmds=$(
     echo '/usr/sbin/lsof -nP -iTCP -sTCP\:LISTEN'
+    echo '/usr/sbin/lsof -nP -iUDP'
     echo '/usr/sbin/lsof -nP -d txt -Fpn'
     echo '/sbin/pfctl -s info'
     echo '/sbin/pfctl -s rules'
@@ -649,6 +651,8 @@ default_line() { if [ -n "$2" ]; then say "- $1: $(mdesc "$2")"; else say "- $1:
 # to tell "not checked" from "resolved". fixture P19 checks that every literal skip label has a row.
 SKIP_IDS=$(printf '%s\n' \
   $'lsof listeners\t' \
+  $'lsof UDP listeners\t' \
+  $'macOS version\t' \
   $'lsof program map\t' \
   $'Effective sshd settings\tMA-SHARING-009 MA-SHARING-014 MA-SHARING-015 MA-SHARING-016 MA-SHARING-017 MA-SHARING-018' \
   $'Disk usage\t' \
@@ -744,6 +748,10 @@ GUIDANCE=$(printf '%s\n' \
   $'MA-NETWORK-003\tCheck which services the tunnel forwards in its configuration or dashboard, and stop the process by its PID if you did not start it.' \
   $'MA-NETWORK-004\tCompare the proxy address with the one that your workplace or VPN provider gives you, and clear it in Network, Details, Proxies if unknown.' \
   $'MA-NETWORK-005\tRead the listed /etc/hosts entries and remove any that you did not add, because they send a name to another address.' \
+  $'MA-NETWORK-006\tFind the software that turned on forwarding, such as a VPN, VM, or router tool, and turn it off unless this Mac must route traffic.' \
+  $'MA-NETWORK-007\tRemove the bridge in System Settings, Network, or in the software that created it, unless this Mac must join these networks.' \
+  $'MA-NETWORK-008\tBind each service to the subnet that needs it, or block the other subnets with the firewall or the VLAN rules on the switch.' \
+  $'MA-NETWORK-009\tConfirm that this program should be reachable from other devices over UDP, and stop it or turn on the firewall if not.' \
   $'MA-PERSISTENCE-001\tFind out which software installed the launch item, and remove the item and its program if you do not recognise them.' \
   $'MA-PERSISTENCE-002\tFind out which software installed the launch item, then reinstall that software or remove the item whose program is gone.' \
   $'MA-PERSISTENCE-003\tConfirm that you installed the software that added or changed this startup item, and check that its program comes from a developer you know.' \
@@ -881,13 +889,17 @@ sig()  { # signer summary for a path
   [ -e "$1" ] || { echo "missing"; return; }
   # A named pipe makes codesign hang, and /dev/stdin would read the caller's input.
   [ -f "$1" ] || [ -d "$1" ] || { echo "not a file"; return; }
-  local o rc; o=$(codesign -dv "$1" 2>&1 < /dev/null); rc=$?
+  local o rc; o=$(codesign -dvv "$1" 2>&1 < /dev/null); rc=$?
   # codesign prints the path, so only its exit status, the error text after the path, and whole lines decide.
   if [ "$rc" -ne 0 ]; then
     case "$o" in *": code object is not signed at all"|*": bundle format unrecognized, invalid, or unsuitable") echo "unsigned" ;; *) echo "unreadable" ;; esac
     return
   elif printf '%s\n' "$o" | LC_ALL=C grep -qx 'Signature=adhoc'; then echo "ad hoc"; return
-  elif printf '%s\n' "$o" | LC_ALL=C grep -qE '^(Platform identifier=|Authority=Software Signing$)'; then echo "Apple"; return; fi
+  # Apple code outside the platform, such as under /Library/Apple, has no Platform identifier. Either line can be faked:
+  # a certificate name can be self-signed, and a newline in the path makes codesign echo a line of the attacker's choice.
+  # So the anchor check confirms both. --ignore-resources: these bundles fail a plain verify (see ios_app).
+  elif printf '%s\n' "$o" | LC_ALL=C grep -qxE 'Platform identifier=.*|Authority=(macOS )?Software Signing' &&
+       codesign --verify --ignore-resources -R='anchor apple' "$1" >/dev/null 2>&1 < /dev/null; then echo "Apple"; return; fi
   printf '%s\n' "$o" | awk -F= '/^TeamIdentifier=/{print "Team " $2; f=1} END{if(!f) print "signed"}'; }
 # du_start HOME DIR...: starts the disk usage scans as background jobs. exec makes each job's ID the ID of du itself.
 du_start() { local h="$1"; shift
@@ -1025,9 +1037,10 @@ remote_mode() {
   [ -n "$RKH" ] && ssho+=(-o UserKnownHostsFile="$RKH")
   os=$(/usr/bin/ssh "${ssho[@]}" "$target" /usr/bin/uname -s </dev/null 2>&1) || die "SSH to $target failed: $os"$'\n'"Remote mode signs in with an SSH key or the SSH agent; see Remote mode in README.md."
   [ "$os" = Darwin ] || die "$target is not macOS (uname: $os)."
-  b64=$(/usr/bin/base64 < "$0" | tr -d '\n')
+  # gzip keeps the command under the 256 KiB argument limit of older macOS (kern.argmax 262144 on 10.14).
+  b64=$(/usr/bin/gzip -9c < "$0" | /usr/bin/base64 | tr -d '\n')
   # Absolute paths: the remote PATH comes from user-writable startup files.
-  rcmd="/bin/bash -c \"\$(/usr/bin/printf %s '$b64' | /usr/bin/base64 -D)\" macassay"
+  rcmd="/bin/bash -c \"\$(/usr/bin/printf %s '$b64' | /usr/bin/base64 -D | /usr/bin/gunzip)\" macassay"
   # shellcheck disable=SC2029  # $rcmd is expanded locally on purpose: base64 text and fixed options only.
   case "$MODE" in
     print-sudoers) /usr/bin/ssh "${ssho[@]}" "$target" "$rcmd --print-sudoers${SUSER:+=$SUSER}" </dev/null; exit $? ;;
@@ -1130,6 +1143,84 @@ nmh_label() { local d="${1%/NativeMessagingHosts}"; d="${d#"$THOME"/Library/Appl
 boot_args_sev() { case "$1" in '') ;; *amfi_*|*cs_enforcement_disable*) echo HIGH ;; *) echo LOW ;; esac; }
 # cups_shared FILE: succeeds when cupsd.conf listens beyond localhost, which printer sharing turns on.
 cups_shared() { awk 'tolower($1) == "port" {f = 1} tolower($1) == "listen" && $2 !~ /^(localhost|127\.0\.0\.1|\[::1\]):/ && $2 !~ /^\// {f = 1} END {exit !f}' "$1" 2>/dev/null; }
+# macos_tested VERSION: succeeds for macOS 26 or later, the versions that macAssay is tested on.
+macos_tested() { case "${1%%.*}" in ''|*[!0-9]*) return 1 ;; esac; [ "${1%%.*}" -ge 26 ]; }
+# bridge_members; stdin: ifconfig -a output. Prints "BRIDGE MEMBER" for each member of a bridge interface.
+bridge_members() { awk '/^[^[:space:]]/ {i = $1; sub(/:$/, "", i); next} i ~ /^bridge[0-9]+$/ && $1 == "member:" {print i, $2}'; }
+# hw_ports; stdin: networksetup -listallhardwareports output. Prints "DEVICE<TAB>PORT NAME" and drops the MAC address lines.
+hw_ports() { awk '/^Hardware Port: / {p = substr($0, 16); next} /^Device: / {print substr($0, 9) "\t" p; p = ""}'; }
+# bridge_judge PORTS NAT; stdin: bridge_members lines; PORTS: a hw_ports file. Prints "BRIDGE<TAB>KIND<TAB>MEMBERS" per bridge.
+# KIND: thunderbolt (only ports named "Thunderbolt N", not adapters such as "Thunderbolt Ethernet"), sharing (bridge100 while Internet Sharing is on), vm (only vmenet), or joined.
+bridge_judge() { awk -v pf="$1" -v nat="$2" '
+  BEGIN { while ((getline l < pf) > 0) { t = index(l, "\t"); if (t) port[substr(l, 1, t - 1)] = substr(l, t + 1) } }
+  { b = $1; m = $2; if (!(b in d)) { o[++n] = b; tb[b] = 1; vm[b] = 1; d[b] = "" }
+    p = (m in port) ? port[m] : ""
+    if (p !~ /^Thunderbolt [0-9]+$/) tb[b] = 0
+    if (m !~ /^vmenet[0-9]+$/) vm[b] = 0
+    d[b] = d[b] (d[b] == "" ? "" : ", ") m " (" (p == "" ? "no hardware port" : p) ")" }
+  END { for (i = 1; i <= n; i++) { b = o[i]
+    k = tb[b] ? "thunderbolt" : (b == "bridge100" && (nat == "1" || nat == "true")) ? "sharing" : vm[b] ? "vm" : "joined"
+    print b "\t" k "\t" d[b] } }'; }
+# fwd_judge V4 V6 NAT VM: prints "SEVERITY<TAB>TEXT" when forwarding is on while Internet Sharing is off.
+# VM is 1 when a VM network bridge, and no other non-Thunderbolt bridge, explains the forwarding.
+fwd_judge() { local on=""
+  [ "$1" = 1 ] && on="IPv4"; [ "$2" = 1 ] && on="${on:+$on and }IPv6"
+  [ -n "$on" ] || return 0
+  case "$3" in 1|true) return 0 ;; esac
+  if [ "$4" = 1 ]; then printf 'LOW\t%s forwarding is on, and a VM network bridge is present; this Mac routes traffic for its virtual machines.\n' "$on"
+  else printf 'MEDIUM\t%s forwarding is on while Internet Sharing is off; this Mac can route traffic between its networks.\n' "$on"; fi; }
+# iface_subnets; stdin: ifconfig -a output. Prints "INTERFACE<TAB>FAMILY<TAB>SUBNET<TAB>TYPE<TAB>VLAN" per address,
+# where TYPE is subnet or point-to-point. Loopback and link-local addresses are left out; no MAC or bridge id is printed.
+iface_subnets() { awk '
+  function hx(s,   i, v) { v = 0; s = tolower(s); for (i = 1; i <= length(s); i++) v = v * 16 + index("0123456789abcdef", substr(s, i, 1)) - 1; return v }
+  function v4net(a, m,   o, i, k, blk, net, bits) {
+    sub(/^0x/, "", m); if (m !~ /^[0-9a-fA-F]+$/ || length(m) != 8 || a !~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/) return ""
+    split(a, o, "."); net = ""; bits = 0
+    for (i = 1; i <= 4; i++) { k = hx(substr(m, 2 * i - 1, 2)); blk = 256 - k; net = net (i > 1 ? "." : "") int(o[i] / blk) * blk
+      bits += (k == 255 ? 8 : k == 254 ? 7 : k == 252 ? 6 : k == 248 ? 5 : k == 240 ? 4 : k == 224 ? 3 : k == 192 ? 2 : k == 128 ? 1 : 0) }
+    return net "/" bits }
+  function v6net(a, p,   k, h, t, nh, nt, H, TL, g, n, i, out, gs) {
+    sub(/%.*/, "", a)
+    if (a !~ /^[0-9a-fA-F:]+$/ || p !~ /^[0-9]+$/) return ""
+    if (p % 16 != 0 || p == 0 || p == 128) return tolower(a) "/" p
+    k = index(a, "::"); if (k) { h = substr(a, 1, k - 1); t = substr(a, k + 2) } else { h = a; t = "" }
+    nh = (h == "" ? 0 : split(h, H, ":")); nt = (t == "" ? 0 : split(t, TL, ":"))
+    n = 0; for (i = 1; i <= nh; i++) g[++n] = H[i]; for (i = 1; i <= 8 - nh - nt; i++) g[++n] = "0"; for (i = 1; i <= nt; i++) g[++n] = TL[i]
+    if (n != 8) return ""
+    out = ""; for (i = 1; i <= p / 16; i++) { gs = g[i]; sub(/^0+/, "", gs); if (gs == "") gs = "0"; out = out tolower(gs) ":" }
+    return out ":/" p }
+  function rec(f, fam, s, ty,   key) { key = f SUBSEP fam SUBSEP s; if (s == "" || key in seen) return; seen[key] = 1; L[++nl] = f; F[nl] = fam; S[nl] = s; Y[nl] = ty }
+  /^[^[:space:]]/ { i = $1; sub(/:$/, "", i); next }
+  $1 == "vlan:" { vl[i] = $2; next }
+  $1 == "inet" { a = $2; if (a ~ /^(127\.|169\.254\.)/) next
+    if ($3 == "-->") { rec(i, "IPv4", a "/32", "point-to-point"); next }
+    m = ""; for (k = 3; k < NF; k++) if ($k == "netmask") m = $(k + 1)
+    rec(i, "IPv4", v4net(a, m), "subnet"); next }
+  $1 == "inet6" { a = $2; if (tolower(a) ~ /^fe80:/ || a == "::1") next
+    p = ""; for (k = 3; k < NF; k++) if ($k == "prefixlen") p = $(k + 1)
+    rec(i, "IPv6", v6net(a, p), ($3 == "-->" ? "point-to-point" : "subnet")) }
+  END { for (j = 1; j <= nl; j++) print L[j] "\t" F[j] "\t" S[j] "\t" Y[j] "\t" ((L[j] in vl) ? vl[L[j]] : "") }'; }
+# subnets_v4; stdin: iface_subnets lines. Prints each IPv4 subnet once, leaving out point-to-point addresses.
+subnets_v4() { awk -F'\t' '$2 == "IPv4" && $4 == "subnet" && !s[$3]++ {print $3}'; }
+# multi_judge NSUB SUBNETS NTCP NUDP SHARING: prints the MA-NETWORK-008 text when the Mac has two or more IPv4 subnets
+# and a non-Apple TCP or UDP listener is on all interfaces or a sharing service listens.
+multi_judge() { local parts=""
+  [ "$1" -ge 2 ] || return 0
+  [ "$3" -gt 0 ] && parts="$3 non-Apple TCP listeners on all interfaces"
+  [ "$4" -gt 0 ] && parts="${parts:+$parts; }$4 non-Apple UDP listeners on all interfaces"
+  [ -n "$5" ] && parts="${parts:+$parts; }sharing services $5 (bind address not checked)"
+  [ -n "$parts" ] || return 0
+  printf 'This Mac has addresses on %s IPv4 subnets (%s), and these services may answer on each of them unless a firewall blocks them: %s.\n' "$1" "$2" "$parts"; }
+# udp_from_netstat; stdin: netstat -anv -p udp. Prints "ADDRESS PROCESS:PID" for each socket with no remote address.
+udp_from_netstat() { awk '$1 ~ /^udp/ && $5 == "*.*" {p = ""; for (i = 6; i <= NF; i++) if ($i ~ /^[^ ]+:[0-9]+$/) p = $i; print $4, p}'; }
+# udp_from_lsof; stdin: lsof -nP -iUDP. The same output as udp_from_netstat; connected sockets (->) are dropped.
+udp_from_lsof() { awk 'NR > 1 && NF >= 9 && $9 !~ /->/ {a = $9; sub(/:([0-9]+)$/, ".&", a); sub(/\.:/, ".", a); print a, $1 ":" $2}'; }
+# udp_keep FIRST; stdin: udp_from_* lines. Drops loopback addresses, a wildcard port, and ports at or above FIRST,
+# the start of the ephemeral range, because UDP has no listen state and those are client sockets.
+udp_keep() { awk -v f="$1" '{ a = $1; port = a; sub(/.*\./, "", port); host = a; sub(/\.[^.]*$/, "", host)
+  if (port !~ /^[0-9]+$/ || (f ~ /^[0-9]+$/ && port + 0 >= f + 0)) next
+  if (host ~ /^(127\.|::1$|\[::1\]$|localhost$)/ || host ~ /%lo0$/) next
+  print }' | sort -u; }
 # One row per remote-access tool: name, then lowercase regexes for names on disk and for process names ("-" for none).
 # Each fragment avoids a known false match; dev/features/checks-1.4.md (Check 1) gives the reasons.
 REMOTE_TOOLS='TeamViewer	teamviewer	teamviewer
@@ -1567,6 +1658,11 @@ if /usr/sbin/sshd -G > "$TMP/sshdg" 2>/dev/null; then SSHDG=1; else SSHDG=0; ski
 h2 "1. System health"
 h3 "System and hardware"
 run "macOS" sw_vers
+OSV=$(sw_vers -productVersion 2>/dev/null)
+if ! macos_tested "$OSV"; then
+  skip "macOS version" "macOS ${OSV:-unknown} is older than macOS 26, the oldest version macAssay is tested on; some checks may read nothing or a wrong value"
+  say "- Tested macOS version: no ($(skip_reason "macOS version"))"
+fi
 run "Kernel" uname -a
 HW=$(system_profiler SPHardwareDataType 2>/dev/null)
 printf '%s\n' "$HW" | grep -vE 'Serial|UUID|UDID|^\s*$' | block "Hardware (serial and UUIDs omitted)"
@@ -1815,8 +1911,10 @@ launchctl print-disabled system 2>/dev/null | grep -E 'sshd|screensharing|smbd|t
 NET_T=$(netstat -anv -p tcp 2>/dev/null | grep LISTEN); NET_U=$(netstat -anv -p udp 2>/dev/null)
 # TCP connect test to this Mac (no data sent); works without sudo for root-owned services
 listening(){ /usr/bin/nc -z -G 2 127.0.0.1 "$1" >/dev/null 2>&1 || { [ -n "$LANIP" ] && /usr/bin/nc -z -G 2 "$LANIP" "$1" >/dev/null 2>&1; }; }
+SHL=""  # sharing services that listen, for MA-NETWORK-008; kdc is left out because it is not a sharing service
 for pair in "22:SSH" "445:SMB file sharing" "548:AFP file sharing" "5900:Screen Sharing (VNC)" "3283:Remote Management (ARD)" "88:Kerberos kdc"; do
-  pt=${pair%%:*}; nm=${pair#*:}; if listening "$pt"; then say "- $nm: listening on TCP $pt"; else say "- $nm: not listening"; fi
+  pt=${pair%%:*}; nm=${pair#*:}
+  if listening "$pt"; then say "- $nm: listening on TCP $pt"; [ "$pt" = 88 ] || SHL="${SHL:+$SHL, }$nm"; else say "- $nm: not listening"; fi
 done
 echo "$NET_U" | awk '{print $4}' | grep -qE '[.]69$' && { say "- TFTP: listening on UDP 69"; finding MA-SHARING-001 MEDIUM Sharing "TFTP server is listening on UDP 69."; }
 launchctl print-disabled system 2>/dev/null | grep -q '"com.apple.tftpd" => enabled' && { [ -e /Library/LaunchDaemons/tftp.plist ] || [ -e /System/Library/LaunchDaemons/tftp.plist ]; } && finding MA-SHARING-002 LOW Sharing "TFTP (com.apple.tftpd) is enabled in launchd; it starts on the first request."
@@ -1891,6 +1989,36 @@ remote_installed_findings "$RST" < "$TMP/rai" | while IFS=$'\t' read -r id sv to
 
 # ---------- 7. Network exposure ----------
 h2 "7. Network exposure"
+h3 "Forwarding and bridges"
+FWD4=$(sysctl -n net.inet.ip.forwarding 2>/dev/null); FWD6=$(sysctl -n net.inet6.ip6.forwarding 2>/dev/null)
+CHKIF=$(sysctl -n net.inet.ip.check_interface 2>/dev/null)
+say "- IPv4 forwarding (net.inet.ip.forwarding): $(mdesc "${FWD4:-unknown}")"
+say "- IPv6 forwarding (net.inet6.ip6.forwarding): $(mdesc "${FWD6:-unknown}")"
+say "- Strict interface check (net.inet.ip.check_interface): $(mdesc "${CHKIF:-unknown}"); 1 drops a packet that arrives on one interface for an address on another"
+ifconfig -a > "$TMP/ifc" 2>/dev/null
+networksetup -listallhardwareports 2>/dev/null | hw_ports > "$TMP/hwp"
+bridge_members < "$TMP/ifc" | bridge_judge "$TMP/hwp" "$NATE" > "$TMP/brj"
+BVM=0; BJOIN=0
+if [ -s "$TMP/brj" ]; then
+  say ""; say "| Bridge | Kind | Members |"; say "|---|---|---|"
+  while IFS=$'\t' read -r br kind mem; do
+    case "$kind" in thunderbolt) kn="Thunderbolt Bridge" ;; sharing) kn="Internet Sharing" ;; vm) kn="VM networking"; BVM=1 ;; *) kn="joins networks"; BJOIN=1 ;; esac
+    say "| \`$(mdcode "$br")\` | $kn | $(mdesc "$mem") |"
+    case "$kind" in joined) finding MA-NETWORK-007 MEDIUM Network "Bridge $br joins network interfaces at layer 2: $mem." ;;
+      vm) finding MA-NETWORK-007 LOW Network "Bridge $br joins virtual machine network interfaces: $mem." ;; esac
+  done < "$TMP/brj"
+else say "- Bridges: none"; fi
+VMF=0; [ "$BVM" = 1 ] && [ "$BJOIN" = 0 ] && VMF=1
+fwd_judge "$FWD4" "$FWD6" "$NATE" "$VMF" > "$TMP/fwj"
+while IFS=$'\t' read -r sv tx; do finding MA-NETWORK-006 "$sv" Network "$tx"; done < "$TMP/fwj"
+h3 "Interfaces and subnets"
+iface_subnets < "$TMP/ifc" > "$TMP/ifs"
+if [ -s "$TMP/ifs" ]; then
+  say "| Interface | Family | Subnet | Type | VLAN |"; say "|---|---|---|---|---|"
+  while IFS=$'\t' read -r ifn fam sn ty vl; do say "| \`$(mdcode "$ifn")\` | $fam | \`$(mdcode "$sn")\` | $ty | $(mdesc "${vl:-none}") |"; done < "$TMP/ifs"
+else say "- Interfaces with an address: none found"; fi
+NSUB=$(subnets_v4 < "$TMP/ifs" | grep -c .); SUBS=$(subnets_v4 < "$TMP/ifs" | paste -sd, - | sed 's/,/, /g')
+say ""; say "A listener on all interfaces (\`*\`) is reachable on every address above unless a firewall blocks it. Forwarding off does not rule out a program that relays traffic, such as a proxy or a vendor service. pf NAT and filter rules are read only with the macassay sudo rules (section 4)."
 h3 "Listeners reachable from other devices"
 say "Listeners bound to all interfaces or a LAN address. Each was sent one HTTP GET on ${LANIP:-the LAN address} to see whether it asks for a login (HTTP code only; 000 = not HTTP or no answer)."
 say ""; say "| Address | Process | PID | Signer | HTTP GET / |"; say "|---|---|---|---|---|"
@@ -1906,7 +2034,7 @@ txtpath(){
       awk '/^p/ {p = substr($0, 2); seen = 0; next} /^n\// && !seen {print p, substr($0, 2); seen = 1}' > "$TMP/txtmap"
   fi
   awk -v p="$1" '$1 == p {sub(/^[^ ]+ /, ""); print; exit}' "$TMP/txtmap"; }
-SEEN=""
+SEEN=""; NWL=0
 while read -r addr proc; do
   case "$addr" in 127.*|::1.*|fe80::1%lo0.*|localhost.*) continue ;; esac
   port=${addr##*.}; host=${addr%.*}; pid=${proc##*:}; name=${proc%:*}
@@ -1918,11 +2046,34 @@ while read -r addr proc; do
   code=000; [ -n "$tgt" ] && code=$(/usr/bin/curl -q --noproxy '*' -s -o /dev/null -m 3 -w '%{http_code}' "http://$tgt:$port/" 2>/dev/null)
   say "| \`$(mdcode "$addr")\` | \`$(mdcode "$path")\` | $(mdesc "$pid") | $(mdesc "$s") | $code |"
   case "$s" in Apple) ;; *)
+    [ "$host" = "*" ] && NWL=$((NWL + 1))
     case "$code" in 200) finding MA-NETWORK-001 MEDIUM Network "Non-Apple listener answers HTTP 200 without a login on $addr ($path). Check whether it needs authentication.";;
                     *) [ "$host" = "*" ] && finding MA-NETWORK-002 INFO Network "Non-Apple listener on all interfaces: $addr ($(basename "$path"), HTTP $code)." ;; esac ;;
   esac
 done < "$TMP/lis"
 [ "$LSOFL" -eq 0 ] && say "" && say "Without the macassay sudo rules, ports owned by root may show without a process name."
+h3 "UDP listeners reachable from other devices"
+say "UDP sockets bound to all interfaces or a LAN address. Sockets with no fixed port or on an ephemeral port are client sockets and are left out. No probe is sent."
+UPART=0
+if printf '%s\n' "$NET_U" | grep -q '^udp'; then printf '%s\n' "$NET_U" | udp_from_netstat > "$TMP/udpr"
+elif priv "lsof UDP listeners" /usr/sbin/lsof -nP -iUDP > "$TMP/udpl" 2>/dev/null; then udp_from_lsof < "$TMP/udpl" > "$TMP/udpr"
+else UPART=1; lsof -nP -iUDP 2>/dev/null | udp_from_lsof > "$TMP/udpr"; fi
+udp_keep "$(sysctl -n net.inet.ip.portrange.first 2>/dev/null)" < "$TMP/udpr" > "$TMP/udp"
+NWU=0; SEEN=""
+if [ -s "$TMP/udp" ]; then
+  say ""; say "| Address | Process | PID | Signer |"; say "|---|---|---|---|"
+  while read -r addr proc; do
+    port=${addr##*.}; host=${addr%.*}; pid=${proc##*:}; name=${proc%:*}
+    key="$port/$pid"; case " $SEEN " in *" $key "*) continue ;; esac; SEEN="$SEEN $key"
+    path=""; [ -n "$pid" ] && path=$(ps -o comm= -p "$pid" 2>/dev/null); [ -n "$path" ] || path="$name"
+    case "$path" in /*) ;; *) [ -n "$pid" ] && cwd=$(txtpath "$pid") && [ -n "$cwd" ] && path="$cwd" ;; esac
+    s=$(sig "$path")
+    say "| \`$(mdcode "$addr")\` | \`$(mdcode "$path")\` | $(mdesc "$pid") | $(mdesc "$s") |"
+    case "$s" in Apple) ;; *) [ "$host" = "*" ] && { NWU=$((NWU + 1)); finding MA-NETWORK-009 INFO Network "Non-Apple UDP listener on all interfaces: $addr ($(basename "$path"))."; } ;; esac
+  done < "$TMP/udp"
+else say ""; say "- UDP listeners: none found"; fi
+[ "$UPART" = 1 ] && say "" && say "Without the macassay sudo rules and without netstat, this table shows only your own processes."
+MJ=$(multi_judge "$NSUB" "$SUBS" "$NWL" "$NWU" "$SHL"); [ -n "$MJ" ] && finding MA-NETWORK-008 INFO Network "$MJ"
 TUN=$(ps -axo comm= | awk -F/ '{print $NF}' | grep -xE 'cloudflared|ngrok|frpc' | sort -u | paste -sd, -)
 [ -n "$TUN" ] && finding MA-NETWORK-003 LOW Network "A tunnel program is running ($TUN); it can publish local services to the internet. Check what it exposes."
 run "VPN and tunnel processes" sh -c 'ps -axo user=,pid=,comm= | grep -iE "cloudflared|tailscale|wireguard|openvpn|nordvpn|anyconnect|ngrok|frpc|zerotier" | grep -v grep'
