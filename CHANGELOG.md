@@ -2,7 +2,7 @@
 
 Released versions of macassay and what changed in each, in the Keep a Changelog format. Current behavior is in `README.md`; open work is in `docs/ISSUES.md`.
 
-## Unreleased
+## [1.6.0] - 2026-12-02
 
 The sudo rules gain a rule for UDP listeners: install them again on each Mac (`sudo ./macassay --install-sudoers`) to use it.
 
