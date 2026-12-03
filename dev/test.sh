@@ -2101,5 +2101,46 @@ check "1.7 P9 UDP 69 gives MA-NETWORK-009 only, with the unchanged text" [ "$(li
 check "1.7 P10 a hostile process name gives one row" [ "$(grep -c . "$E/p10")" -eq 1 ]
 check "1.7 P10 no PWNED file" [ ! -e "$E/PWNED" ]
 
+# W: Wi-Fi security. The fixture holds an SSID and a BSSID that must never reach the output.
+gs() { printf '<dictionary> {\n  BSSID : 00:11:22:33:44:55\n  InterfaceType : WiFi\n  SSID : home-net\n%s}\n' "${1:+  Security : $1
+}"; }
+check "1.7 W1 WPA3_SAE is read" [ "$(gs WPA3_SAE | wifi_sec)" = WPA3_SAE ]
+check "1.7 W1 WPA3_SAE gives no finding" [ -z "$(wifi_sev WPA3_SAE)" ]
+check "1.7 W2 Open, None, and WEP are MEDIUM" [ "$(wifi_sev Open)$(wifi_sev None)$(wifi_sev WEP)" = MEDIUMMEDIUMMEDIUM ]
+check "1.7 W2 WPA_PSK is LOW" [ "$(wifi_sev WPA_PSK)" = LOW ]
+check "1.7 W2 WPA2_PSK and WPA2_WPA3 give nothing" [ -z "$(wifi_sev WPA2_PSK)$(wifi_sev WPA2_WPA3)" ]
+printf 'en1\tWi-Fi\nen0\tEthernet\n' > "$E/hwp"
+( ipconfig() { gs ""; }; e17 w3 wifi_report "$E/hwp" )
+check "1.7 W3 no Security line reads not connected" grep -qx -- '- Wi-Fi security: not connected' "$E/w3/body"
+check "1.7 W3 no finding" [ ! -s "$E/w3/find" ]
+( ipconfig() { gs WEP; }; e17 w4 wifi_report "$E/hwp" )
+check "1.7 W4 the finding fires for WEP" grep -q $'^MEDIUM\tMA-NETWORK-011\t' "$E/w4/find"
+check "1.7 W4 no SSID or BSSID anywhere" [ -z "$(cat "$E/w4/body" "$E/w4/find" | grep -E 'home-net|00:11:22')" ]
+printf 'en0\tEthernet\n' > "$E/hwp5"
+check "1.7 W5 no Wi-Fi port gives no device" [ -z "$(wifi_device "$E/hwp5")" ]
+e17 w5 wifi_report "$E/hwp5"
+check "1.7 W5 the line reads no Wi-Fi device" grep -qx -- '- Wi-Fi security: no Wi-Fi device' "$E/w5/body"
+( ipconfig() { return 1; }; e17 w6a wifi_report "$E/hwp" )
+( ipconfig() { :; }; e17 w6b wifi_report "$E/hwp" )
+check "1.7 W6 a failed ipconfig reads unreadable and records a skip" [ "$(grep -c 'Wi-Fi security: unreadable' "$E/w6a/body")$(cut -f2,4 "$E/w6a/skips")" = $'1Wi-Fi security\tMA-NETWORK-011' ]
+check "1.7 W6 empty output records a skip" [ "$(cut -f2 "$E/w6b/skips")" = "Wi-Fi security" ]
+# N: mounted network shares.
+cat > "$E/mnt" <<'EOF'
+/dev/disk3s5 on /System/Volumes/Data (apfs, local, journaled, nobrowse, protect, root data)
+//alice@nas.local/share on /Volumes/share (smbfs, nodev, mounted by alice)
+//WORK;bob:pw@srv/x on /Volumes/x (smbfs)
+nas:/export on /private/nfs (nfs)
+//carol@afp.example/docs on /Volumes/docs (afpfs, nodev)
+//nas/s on /Volumes/My Share (old) (smbfs, nodev)
+EOF
+net_shares < "$E/mnt" > "$E/n1"
+check "1.7 N1 network rows only" [ "$(cut -f1,2 "$E/n1" | paste -sd, -)" = $'smbfs\tnas.local,smbfs\tsrv,nfs\tnas,afpfs\tafp.example,smbfs\tnas' ]
+check "1.7 N1 no user, domain, password, share path, or option" [ -z "$(grep -E 'alice|bob|pw|WORK|carol|nas.local/share|mounted by|nodev|apfs' "$E/n1")" ]
+check "1.7 N2 a mount point with spaces and a parenthesis stays whole" grep -q $'^smbfs\tnas\t/Volumes/My Share (old)$' "$E/n1"
+( mount() { head -1 "$E/mnt"; }; e17 n3a shares_report )
+check "1.7 N3 no network mounts reads none" grep -qx -- '- Mounted network shares (type, server, mount point): none' "$E/n3a/body"
+( mount() { return 1; }; e17 n3b shares_report )
+check "1.7 N3 a failed mount reads unreadable and records a skip" [ "$(grep -c 'shares: unreadable' "$E/n3b/body")$(cut -f2 "$E/n3b/skips")" = "1Network shares" ]
+
 echo ""
 if [ "$FAILS" -eq 0 ]; then echo "All cases passed."; else echo "$FAILS case(s) failed."; exit 1; fi

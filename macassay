@@ -686,6 +686,8 @@ SKIP_IDS=$(printf '%s\n' \
   $'Screen lock\tMA-PLATFORM-010' \
   $'XProtect scans\tMA-UPDATES-013' \
   $'SSH server file modes\tMA-SHARING-027' \
+  $'Wi-Fi security\tMA-NETWORK-011' \
+  $'Network shares\t' \
   $'XProtect log search\tMA-EVENTS-001' \
   $'SSH log search\tMA-EVENTS-002' \
   $'7-day log searches (XProtect, SSH)\tMA-EVENTS-001 MA-EVENTS-002')
@@ -756,6 +758,7 @@ GUIDANCE=$(printf '%s\n' \
   $'MA-NETWORK-008\tBind each service to the subnet that needs it, or block the other subnets with the firewall or the VLAN rules on the switch.' \
   $'MA-NETWORK-009\tConfirm that this program should be reachable from other devices over UDP, and stop it or turn on the firewall if not.' \
   $'MA-NETWORK-010\tBind the service to 127.0.0.1 or stop it, or block its port with the firewall, unless other devices must reach it.' \
+  $'MA-NETWORK-011\tSwitch the Wi-Fi network to WPA2 or WPA3 in the router settings, or use a VPN on this network until you can.' \
   $'MA-PERSISTENCE-001\tFind out which software installed the launch item, and remove the item and its program if you do not recognise them.' \
   $'MA-PERSISTENCE-002\tFind out which software installed the launch item, then reinstall that software or remove the item whose program is gone.' \
   $'MA-PERSISTENCE-003\tConfirm that you installed the software that added or changed this startup item, and check that its program comes from a developer you know.' \
@@ -1694,6 +1697,41 @@ listener_findings() { local proto="$1" host="$2" port="$3" path="$4" s="$5" code
     if [ "$proto" = tcp ]; then printf 'MA-NETWORK-002\tINFO\tNon-Apple listener on all interfaces: %s.%s (%s, HTTP %s).\n' "$host" "$port" "$prog" "$code"
     else printf 'MA-NETWORK-009\tINFO\tNon-Apple UDP listener on all interfaces: %s.%s (%s).\n' "$host" "$port" "$prog"; fi
   fi; return 0; }
+# wifi_device HWP: prints the Wi-Fi device from a hw_ports file, or nothing.
+wifi_device() { awk -F'\t' '$2 == "Wi-Fi" {print $1; exit}' "$1" 2>/dev/null; }
+# wifi_sec; stdin: ipconfig getsummary output. Prints the value of the top-level Security line only, never the SSID or BSSID.
+wifi_sec() { awk '/^  Security : / {sub(/^  Security : /, ""); print; exit}'; }
+# wifi_sev VALUE: prints MEDIUM for an open or WEP network, LOW for WPA without WPA2 or WPA3, else nothing.
+wifi_sev() { case "$1" in Open|None|*WEP*) echo MEDIUM ;; *WPA2*|*WPA3*) ;; *WPA*) echo LOW ;; esac; return 0; }
+# wifi_report HWP: the Wi-Fi security line and MA-NETWORK-011. A failed or empty ipconfig getsummary records a skip.
+wifi_report() { local dev o v sv
+  dev=$(wifi_device "$1")
+  if [ -z "$dev" ]; then say "- Wi-Fi security: no Wi-Fi device"; return 0; fi
+  if ! o=$(ipconfig getsummary "$dev" 2>/dev/null) || [ -z "$o" ]; then
+    skip "Wi-Fi security" "ipconfig getsummary failed or printed nothing"
+    say "- Wi-Fi security: unreadable (ipconfig getsummary failed or printed nothing)"; return 0; fi
+  v=$(printf '%s\n' "$o" | wifi_sec)
+  if [ -z "$v" ]; then say "- Wi-Fi security: not connected"; return 0; fi
+  say "- Wi-Fi security: $(mdesc "$v")"
+  sv=$(wifi_sev "$v"); [ -n "$sv" ] && finding MA-NETWORK-011 "$sv" Network "The connected Wi-Fi network uses $v security, which is weaker than WPA2 or WPA3."
+  return 0; }
+# net_shares; stdin: mount output. Prints TYPE<TAB>SERVER<TAB>MOUNTPOINT for each smbfs, nfs, or afpfs mount. The type is the
+# first word after the last " ("; the options after it are never printed. SERVER drops everything up to the last @ (user
+# names, domains, passwords) and the share path.
+net_shares() { LC_ALL=C awk '
+  { line = $0; s = line; last = 0; while ((j = index(s, " (")) > 0) { last += j + 1; s = substr(s, j + 2) }
+    on = index(line, " on "); if (!last || !on || on > last) next
+    ty = substr(line, last + 1); sub(/[,)].*/, "", ty)
+    if (ty != "smbfs" && ty != "nfs" && ty != "afpfs") next
+    src = substr(line, 1, on - 1); mp = substr(line, on + 4, last - on - 5)
+    unc = (substr(src, 1, 2) == "//"); sub(/.*@/, "", src); sub(/^\/\//, "", src)
+    if (unc) sub(/\/.*/, "", src); else sub(/:.*/, "", src)
+    gsub(/\t/, " ", src); gsub(/\t/, " ", mp); print ty "\t" src "\t" mp }'; }
+# shares_report: the mounted network shares block. A failed mount records a skip.
+shares_report() { local o
+  if o=$(mount 2>/dev/null); then
+    printf '%s\n' "$o" | net_shares | awk -F'\t' '{print $1 "  " $2 "  " $3}' | block "Mounted network shares (type, server, mount point)"
+  else skip "Network shares" "mount failed"; say "- Mounted network shares: unreadable (mount failed)"; fi; return 0; }
 # shellcheck disable=SC2317  # exit runs when the script is executed, not sourced, with MACASSAY_LIB=1.
 [ "${MACASSAY_LIB:-}" = 1 ] && { return 0 2>/dev/null || exit 0; }
 
@@ -2221,6 +2259,9 @@ netstat -anv -p tcp > "$TMP/nettcp" 2>/dev/null
 if tcp_listed < "$TMP/nettcp"; then
   grep ESTABLISHED "$TMP/nettcp" | outbound_conns "$TMP/psmap" | sort | uniq -c | sort -rn | head -30 | block "Established outbound TCP connections (count, process, remote address; top 30)"
 else skip "Outbound connections" "netstat lists no TCP sockets for this account"; say "- Outbound connections: skipped ($(skip_reason "Outbound connections"))"; fi
+h3 "Wi-Fi and network shares"
+wifi_report "$TMP/hwp"
+shares_report
 
 # ---------- 8. Startup and persistence ----------
 h2 "8. Startup and persistence"

@@ -153,6 +153,8 @@ This section gives evidence only; no finding uses its label yet.
 | Proxy settings | `scutil --proxy` | none | `MA-NETWORK-004` MEDIUM: a system proxy or auto-config is on |
 | Non-default `/etc/hosts` entries | `/etc/hosts` | none | `MA-NETWORK-005` LOW: at least one non-default entry |
 | Established outbound TCP connections | `netstat -anv -p tcp`, `ps`; skipped when `netstat` lists no TCP sockets for the account | none | none |
+| Wi-Fi security | the top-level `Security` line of `ipconfig getsummary` for the Wi-Fi device that `networksetup -listallhardwareports` names; never the network name or BSSID | none; records a skip when `ipconfig getsummary` fails or prints nothing | `MA-NETWORK-011` MEDIUM: open, `None`, or WEP; LOW: WPA without WPA2 or WPA3 |
+| Mounted network shares | `mount`: the type, server, and mount point of each `smbfs`, `nfs`, and `afpfs` mount; never a user name, password, share path, or mount option | none; records a skip when `mount` fails | none |
 
 ## 8. Startup and persistence (Persistence)
 
