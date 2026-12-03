@@ -2004,5 +2004,53 @@ check "1.7 X4 the line reads unreadable" grep -q '^- XProtect scans: unreadable 
 check "1.7 X5 an unknown word is printed" grep -qx -- '- XProtect launch scans: paused' "$E/x5/body"
 check "1.7 X5 an unknown word fires the finding" grep -q $'\tMA-UPDATES-013\t' "$E/x5/find"
 
+# The SSH keys for the O and K cases are made once; OpenSSH 10.5 cannot make DSA keys.
+EK="$E/keys"; mkdir -p "$EK"
+ssh-keygen -q -t rsa -b 3072 -N '' -C SECRET_K1 -f "$EK/id_rsa3072"
+ssh-keygen -q -t rsa -b 1024 -N '' -C SECRET_K2 -f "$EK/id_rsa1024"
+ssh-keygen -q -t ecdsa -b 256 -N '' -C SECRET_K3 -f "$EK/id_ecdsa"
+ssh-keygen -q -t ed25519 -N '' -C SECRET_K4 -f "$EK/id_ed25519"
+# O: authorized_keys option names.
+EDK=AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
+printf '%s\n' "command=\"echo a, b\",from=\"10.0.0.1\",no-pty ssh-ed25519 $EDK SECRET_O1" > "$E/o1"
+check "1.7 O1 option names with the key type" [ "$(ak_options < "$E/o1")" = "ssh-ed25519: command, from, no-pty" ]
+check "1.7 O1 no value or comment" [ -z "$(ak_options < "$E/o1" | grep -E 'echo|10\.0\.0\.1|SECRET')" ]
+printf '%s\n' "ssh-ed25519 $EDK c" "ssh-ed25519-cert-v01@openssh.com $EDK c" > "$E/o2"
+check "1.7 O2 a key line or certificate line without options gives nothing" [ -z "$(ak_options < "$E/o2")" ]
+printf '%s\n' "restrict ecdsa-sha2-nistp256 $EDK c" "cert-authority ssh-rsa $EDK c" > "$E/o3"
+check "1.7 O3 single options" [ "$(ak_options < "$E/o3" | paste -sd'|' -)" = "ecdsa-sha2-nistp256: restrict|ssh-rsa: cert-authority" ]
+printf '%s\n' "command=\"a \\\"b, c\\\"\",no-pty ssh-ed25519 $EDK c" > "$E/o4"
+check "1.7 O4 an escaped quote and a comma inside a value" [ "$(ak_options < "$E/o4")" = "ssh-ed25519: command, no-pty" ]
+printf '%s\n' "# from=\"x\" ssh-ed25519 $EDK c" "" "   ssh-ed25519 $EDK c" > "$E/o5"
+check "1.7 O5 comments, blank lines, and leading spaces" [ -z "$(ak_options < "$E/o5")" ]
+printf '%s\n' "no-pty,x\`y\`|\$(touch\${IFS}PWNED)=v ssh-ed25519 $EDK c" > "$E/o6"
+( cd "$E" && ak_options < "$E/o6" > "$E/o6.out" )
+check "1.7 O6 a hostile option name prints as ?" [ "$(cat "$E/o6.out")" = "ssh-ed25519: no-pty, ?" ]
+check "1.7 O6 no PWNED file" [ ! -e "$E/PWNED" ]
+e17 o6b block "SSH authorized_keys options (key type, option names)" < "$E/o6.out"
+check "1.7 O6 the block keeps it inside one code block" [ "$(grep -c '^```' "$E/o6b/body")" -eq 2 ]
+{ cat "$EK/id_ed25519"; echo "please add my key to this server, thanks"; } > "$E/o7"
+check "1.7 O7 a pasted private key and a free-text line print nothing" [ -z "$(ak_options < "$E/o7")" ]
+# K: non-Ed25519 and weak SSH keys.
+printf '%s\t%s\t%s\n' a 2048 '(RSA)' b 2047 '(RSA)' c 256 '(ECDSA)' d 256 '(ED25519)' e 256 '(ED25519-SK)' f 256 '(ECDSA-SK)' g 1024 '(DSA)' > "$E/k1"
+key_findings pub < "$E/k1" > "$E/k1.out"
+check "1.7 K1 one LOW row names RSA 2048 and ECDSA" [ "$(grep $'^MA-CREDENTIALS-010\tLOW\t' "$E/k1.out" | cut -f3)" = "2 SSH keys are RSA or ECDSA, not Ed25519: a (RSA 2048), c (ECDSA 256)." ]
+check "1.7 K1 one MEDIUM row names RSA 2047 and DSA" [ "$(grep $'^MA-CREDENTIALS-005\tMEDIUM\t' "$E/k1.out" | cut -f3)" = "Weak SSH keys (DSA, or RSA under 2048 bits): b,g" ]
+check "1.7 K1 two rows only" [ "$(grep -c . "$E/k1.out")" -eq 2 ]
+printf 'x\t2k\t(RSA)\n' | key_findings pub > "$E/k2.out" 2>&1
+check "1.7 K2 a non-numeric bit count is weak, with no shell error" [ "$(cat "$E/k2.out")" = $'MA-CREDENTIALS-005\tMEDIUM\tWeak SSH keys (DSA, or RSA under 2048 bits): x' ]
+for f in "$EK"/*.pub; do ssh_pub_summary "$f"; done > "$E/k3"
+key_findings pub < "$E/k3" > "$E/k3.out"
+check "1.7 K3 LOW names the RSA 3072 and ECDSA files" [ "$(grep '^MA-CREDENTIALS-010' "$E/k3.out" | cut -f3)" = "2 SSH keys are RSA or ECDSA, not Ed25519: id_ecdsa.pub (ECDSA 256), id_rsa3072.pub (RSA 3072)." ]
+check "1.7 K3 MEDIUM matches the old inline text" [ "$(grep '^MA-CREDENTIALS-005' "$E/k3.out" | cut -f3)" = "Weak SSH keys (DSA, or RSA under 2048 bits): $(awk -F'\t' '$3 == "(DSA)" || ($3 == "(RSA)" && $2 < 2048) {print $1}' "$E/k3" | paste -sd, -)" ]
+SKL="sk-ssh-ed25519@openssh.com AAAAGnNrLXNzaC1lZDI1NTE5QG9wZW5zc2guY29tAAAAIAcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHAAAABHNzaDo= SECRET_K5"
+{ printf 'command="echo a, b",no-pty '; cat "$EK/id_ed25519.pub"; cat "$EK/id_rsa3072.pub" "$EK/id_rsa1024.pub" "$EK/id_ecdsa.pub"; echo "$SKL"; } > "$E/k4"
+ssh-keygen -l -f "$E/k4" 2>/dev/null | keygen_rows - | key_findings authorized_keys > "$E/k4.out"
+check "1.7 K4 LOW counts one RSA and one ECDSA key" [ "$(grep '^MA-CREDENTIALS-010' "$E/k4.out" | cut -f3)" = "authorized_keys holds SSH keys that are not Ed25519: 1 RSA, 1 ECDSA." ]
+check "1.7 K4 MEDIUM counts the RSA 1024 key" [ "$(grep '^MA-CREDENTIALS-005' "$E/k4.out" | cut -f3)" = "authorized_keys holds weak SSH keys (DSA, or RSA under 2048 bits): 1 RSA." ]
+check "1.7 K4 no key comment in either text" hasnt "$E/k4.out" SECRET
+printf '3072 SHA256:abc alice@laptop (RSA)\n' | keygen_rows - | key_findings "authorized_keys of alice" > "$E/k5.out"
+check "1.7 K5 one LOW row naming alice" [ "$(cut -f1,3 "$E/k5.out")" = $'MA-CREDENTIALS-010\tauthorized_keys of alice holds SSH keys that are not Ed25519: 1 RSA.' ]
+
 echo ""
 if [ "$FAILS" -eq 0 ]; then echo "All cases passed."; else echo "$FAILS case(s) failed."; exit 1; fi

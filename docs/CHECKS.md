@@ -135,7 +135,7 @@ This section gives evidence only; no finding uses its label yet.
 | Content caching | `Activated` in `/Library/Preferences/com.apple.AssetCache` | none | `MA-SHARING-025` LOW: on |
 | Remote-access tools running | `ps -axo comm=` matched against a fixed list of tools | none | `MA-SHARING-013` MEDIUM: a remote-support tool is running |
 | Remote-access tools installed | file names in application, support, launch, helper, and `/opt` folders matched against the same list; each match is named in the report | none | `MA-SHARING-026` MEDIUM for a launch daemon, launch agent, or helper; LOW otherwise: a tool is installed but not running |
-| SSH `authorized_keys` | `ssh-keygen -l -f` on the user's `authorized_keys` | none | none |
+| SSH `authorized_keys` | `ssh-keygen -l -f` on the user's `authorized_keys`; the option names, never the values, of each key line with options | none | `MA-CREDENTIALS-010` LOW: an RSA key of 2048 bits or more, or an ECDSA key; `MA-CREDENTIALS-005` MEDIUM: an RSA key under 2048 bits. A hardware-backed `-SK` key never counts. OpenSSH 10.5 skips DSA lines, so a DSA key does not show |
 
 ## 7. Network exposure (Network)
 
@@ -174,7 +174,7 @@ This section gives evidence only; no finding uses its label yet.
 | Directory service plug-ins | `/Library/DirectoryServices/PlugIns` | none | `MA-PERSISTENCE-019` MEDIUM: present |
 | Audio plug-ins (HAL) | `/Library/Audio/Plug-Ins/HAL/*`, signer | none | `MA-PERSISTENCE-020` INFO: at least one not signed by Apple |
 | Login items inside apps | `LoginItems`, `LaunchAgents`, `LaunchDaemons` inside `.app` bundles at any depth in `/Applications` and the user's `Applications` | none | `MA-PERSISTENCE-021` INFO: at least one registered; `MA-PERSISTENCE-022` MEDIUM: unsigned or ad hoc app; `MA-PERSISTENCE-023` HIGH: an app, or a background item from `sfltool`, in a temporary, shared, or hidden folder (needs the sudo rules for background items; launchd plist items that the startup items table judges are left out) |
-| Other accounts: `authorized_keys` fingerprints, LaunchAgents, shell startup files | `ssh-keygen -l -f`, `ls -ln`, `ls -lnd` for each other account | sudo rules | `MA-PERSISTENCE-009` HIGH: another account can change a shell startup file |
+| Other accounts: `authorized_keys` fingerprints, LaunchAgents, shell startup files | `ssh-keygen -l -f`, `ls -ln`, `ls -lnd` for each other account | sudo rules | `MA-PERSISTENCE-009` HIGH: another account can change a shell startup file; `MA-CREDENTIALS-010` LOW and `MA-CREDENTIALS-005` MEDIUM for that account's `authorized_keys`, as for the user's |
 | Crontabs | `ls -ln /var/at/tabs` | sudo rules | `MA-PERSISTENCE-010` INFO: an account other than the user has a crontab |
 
 ## 9. Apps and browsers (Apps)
@@ -212,7 +212,7 @@ This section gives evidence only; no finding uses its label yet.
 |---|---|---|---|
 | Credential files in the home folder | mode and owner of `.netrc`, `.aws/credentials`, `.git-credentials`, `.npmrc`, `.pypirc`, `.docker/config.json`, `.kube/config`, `.config/gh/hosts.yml`; a pattern test for an inline secret, never the value | none | `MA-CREDENTIALS-001` HIGH: a file with an inline secret is readable by other accounts; `MA-CREDENTIALS-003` LOW: inline secrets, owner-readable only |
 | SSH private keys | header of each private key file in `~/.ssh`; passphrase state only | none | `MA-CREDENTIALS-002` HIGH: readable by other accounts; `MA-CREDENTIALS-004` LOW: no passphrase |
-| SSH public keys | `ssh-keygen -l -f` on `~/.ssh/*.pub`, bits and type only | none | `MA-CREDENTIALS-005` MEDIUM: DSA, or RSA under 2048 bits |
+| SSH public keys | `ssh-keygen -l -f` on `~/.ssh/*.pub`, bits and type only | none | `MA-CREDENTIALS-005` MEDIUM: DSA, or RSA under 2048 bits; `MA-CREDENTIALS-010` LOW: RSA of 2048 bits or more, or ECDSA |
 | SSH client `ForwardAgent` | `~/.ssh/config`, `/etc/ssh/ssh_config`, `ssh_config.d`, `Include` targets | none | `MA-CREDENTIALS-006` MEDIUM: yes for every host; `MA-CREDENTIALS-008` LOW: yes for some hosts |
 | SSH client `StrictHostKeyChecking` | the same files | none | `MA-CREDENTIALS-007` MEDIUM: no for every host; `MA-CREDENTIALS-009` LOW: no for some hosts |
 | SSH client Host and Match blocks | the same files | none | none |

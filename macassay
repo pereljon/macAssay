@@ -665,7 +665,7 @@ SKIP_IDS=$(printf '%s\n' \
   $'Enrollment state\t' \
   $'sfltool dumpbtm\tMA-PERSISTENCE-023' \
   $'Outbound connections\t' \
-  $'authorized_keys (*)\t' \
+  $'authorized_keys (*)\tMA-CREDENTIALS-005 MA-CREDENTIALS-010' \
   $'LaunchAgents (*)\t' \
   $'shell startup files (*)\tMA-PERSISTENCE-009' \
   $'crontabs\tMA-PERSISTENCE-010' \
@@ -735,6 +735,7 @@ GUIDANCE=$(printf '%s\n' \
   $'MA-CREDENTIALS-007\tRemove StrictHostKeyChecking no from your ssh config, or use accept-new if you only want to skip the prompt for new hosts.' \
   $'MA-CREDENTIALS-008\tLimit ForwardAgent yes to hosts that you fully trust, and check the Host patterns in your ssh config.' \
   $'MA-CREDENTIALS-009\tFind the hosts with StrictHostKeyChecking no in your ssh config, and remove it unless the host is a throwaway test machine.' \
+  $'MA-CREDENTIALS-010\tReplace each listed RSA or ECDSA key with an Ed25519 key from ssh-keygen -t ed25519, and update the authorized_keys files that list the old key.' \
   $'MA-DEVELOPER-001\tRead the scripts in the global core.hooksPath folder named in your git config, because Git runs them in every repository.' \
   $'MA-EVENTS-001\tRead the XProtect messages in section 14, identify the file or app that they name, and remove it if it is still present.' \
   $'MA-EVENTS-002\tCheck the SSH sign-in sources in the logs, and limit SSH to known users or turn Remote Login off.' \
@@ -1598,6 +1599,42 @@ xprotect_report() { local o k v off=""
     [ -n "$off" ] && finding MA-UPDATES-013 MEDIUM Updates "XProtect $off scans are not enabled."
   else skip "XProtect scans" "xprotect status failed or printed no scan state"
     say "- XProtect scans: unreadable (xprotect status failed or printed no scan state)"; fi; return 0; }
+# ak_options; stdin: an authorized_keys file. Prints "KEYTYPE: NAME, NAME" for each key line that has options. Never prints an
+# option value or a key comment. Parses like sshd: options end at the first blank outside double quotes, commas outside double
+# quotes separate them, and a backslash escapes a quote inside a value. A line prints only when the word after the options is a key
+# type, so a pasted private key or free text prints nothing. A name that is not letters, digits, and dashes prints as ?.
+ak_options() { LC_ALL=C awk '
+  function keytype(w) { return w ~ /^(ssh-|ecdsa-sha2-|sk-)/ }
+  function nm(s) { return s ~ /^[A-Za-z][A-Za-z0-9-]*$/ ? s : "?" }
+  { sub(/^[ \t]+/, ""); if ($0 == "" || substr($0, 1, 1) == "#" || keytype($1)) next
+    q = 0; n = ""; names = ""; inname = 1; L = length($0)
+    for (i = 1; i <= L; i++) { ch = substr($0, i, 1)
+      if (q) { if (ch == "\\" && substr($0, i + 1, 1) == "\"") i++; else if (ch == "\"") q = 0; continue }
+      if (ch == "\"") { q = 1; continue }
+      if (ch == " " || ch == "\t") break
+      if (ch == ",") { names = names (names == "" ? "" : ", ") nm(n); n = ""; inname = 1; continue }
+      if (ch == "=") { inname = 0; continue }
+      if (inname) n = n ch }
+    names = names (names == "" ? "" : ", ") nm(n)
+    rest = substr($0, i); sub(/^[ \t]+/, "", rest); split(rest, w, /[ \t]+/)
+    if (keytype(w[1])) print w[1] ": " names }'; }
+# keygen_rows NAME; stdin: ssh-keygen -l output. Prints NAME<TAB>BITS<TAB>(TYPE) for each key line, without the comment.
+keygen_rows() { awk -v n="$1" '$2 ~ /^(SHA256|MD5):/ && $NF ~ /^\(.*\)$/ {print n "\t" $1 "\t" $NF}'; }
+# key_findings SOURCE; stdin: NAME<TAB>BITS<TAB>(TYPE) lines. Prints ID<TAB>SEVERITY<TAB>TEXT: MA-CREDENTIALS-005 for DSA or RSA
+# under 2048 bits (a bit count that is not a number counts as weak), MA-CREDENTIALS-010 for other RSA and for ECDSA. Ed25519 and
+# -SK keys give nothing. SOURCE pub names each file; any other SOURCE is a label, such as authorized_keys, and counts keys by type.
+key_findings() { LC_ALL=C awk -F'\t' -v src="$1" '
+  function add(k, t, label) { c[k]++; if (!((k, t) in ct)) ty[k] = ty[k] SUBSEP t; ct[k, t]++; l[k] = l[k] (l[k] == "" ? "" : sep[k]) label }
+  function counts(k,   n, i, a, s) { n = split(substr(ty[k], 2), a, SUBSEP); s = ""; for (i = 1; i <= n; i++) s = s (i > 1 ? ", " : "") ct[k, a[i]] " " a[i]; return s }
+  BEGIN { sep["w"] = ","; sep["n"] = ", " }
+  { t = $3; gsub(/[()]/, "", t); b = $2
+    if (t == "DSA" || (t == "RSA" && (b !~ /^[0-9]+$/ || b + 0 < 2048))) k = "w"
+    else if (t == "RSA" || t == "ECDSA") k = "n"
+    else next
+    add(k, t, k == "w" ? $1 : $1 " (" t " " b ")") }
+  END {
+    if (c["n"]) print "MA-CREDENTIALS-010\tLOW\t" (src == "pub" ? c["n"] " SSH key" (c["n"] == 1 ? " is" : "s are") " RSA or ECDSA, not Ed25519: " l["n"] "." : src " holds SSH keys that are not Ed25519: " counts("n") ".")
+    if (c["w"]) print "MA-CREDENTIALS-005\tMEDIUM\t" (src == "pub" ? "Weak SSH keys (DSA, or RSA under 2048 bits): " l["w"] : src " holds weak SSH keys (DSA, or RSA under 2048 bits): " counts("w") ".") }'; }
 # shellcheck disable=SC2317  # exit runs when the script is executed, not sourced, with MACASSAY_LIB=1.
 [ "${MACASSAY_LIB:-}" = 1 ] && { return 0 2>/dev/null || exit 0; }
 
@@ -2012,7 +2049,14 @@ remote_places "" "$THOME" | remote_installed > "$TMP/rai"
 cut -f1,3 "$TMP/rai" | sed 's/	/: /' | block "Remote-access tools installed (where found)"
 remote_installed_findings "$RST" < "$TMP/rai" | while IFS=$'\t' read -r id sv tool pl; do
   finding "$id" "$sv" Sharing "A remote-access tool is installed but not running: $tool ($pl)."; done
-[ -f "$THOME/.ssh/authorized_keys" ] && ssh-keygen -l -f "$THOME/.ssh/authorized_keys" 2>&1 | block "SSH authorized_keys (bits, fingerprint, comment, type)"
+AK="$THOME/.ssh/authorized_keys"
+if [ -f "$AK" ]; then
+  ssh-keygen -l -f "$AK" > "$TMP/akl" 2>&1
+  block "SSH authorized_keys (bits, fingerprint, comment, type)" < "$TMP/akl"
+  ak_options < "$AK" > "$TMP/ako"
+  [ -s "$TMP/ako" ] && block "SSH authorized_keys options (key type, option names)" < "$TMP/ako"
+  keygen_rows - < "$TMP/akl" | key_findings authorized_keys | while IFS=$'\t' read -r id sv tx; do finding "$id" "$sv" Credentials "$tx"; done
+fi
 
 # ---------- 7. Network exposure ----------
 h2 "7. Network exposure"
@@ -2224,6 +2268,8 @@ collect_accounts | other_accounts "$TUSER" 2>/dev/null > "$TMP/others"
 while read -r n u h; do
   say ""; say "**Account $(mdesc "$n")** (\`$(mdcode "$h")\`)"; say ""
   privblk "SSH authorized_keys fingerprints ($n)" "authorized_keys ($n)" /usr/bin/ssh-keygen -l -f "$h/.ssh/authorized_keys"
+  # privblk leaves the command output in $TMP/pb; the file is empty when priv skipped the check.
+  keygen_rows - < "$TMP/pb" | key_findings "authorized_keys of $n" | while IFS=$'\t' read -r id sv tx; do finding "$id" "$sv" Credentials "$tx"; done
   privblk "LaunchAgents ($n)" "LaunchAgents ($n)" /bin/ls -ln "$h/Library/LaunchAgents"
   RCF=(); for f in $RC_FILES; do RCF+=("$h/$f"); done
   if priv "shell startup files ($n)" /bin/ls -lnd "${RCF[@]}" > "$TMP/rcl" 2>/dev/null; then
@@ -2413,8 +2459,7 @@ for f in "$THOME"/.ssh/*.pub; do [ -f "$f" ] || continue
 done
 if [ -s "$TMP/pub" ]; then
   awk -F'\t' '{print $1 ": " $2 " " $3}' "$TMP/pub" | block "SSH public keys (file, bits, type)"
-  KW=$(awk -F'\t' '$3 == "(DSA)" || ($3 == "(RSA)" && $2 < 2048) {print $1}' "$TMP/pub" | paste -sd, -)
-  [ -n "$KW" ] && finding MA-CREDENTIALS-005 MEDIUM Credentials "Weak SSH keys (DSA, or RSA under 2048 bits): $KW"
+  key_findings pub < "$TMP/pub" | while IFS=$'\t' read -r id sv tx; do finding "$id" "$sv" Credentials "$tx"; done
 fi
 SSH_SEEN=""
 { ssh_cfg "$THOME/.ssh/config" 1 all; ssh_cfg /etc/ssh/ssh_config 1 all

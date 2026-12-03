@@ -220,3 +220,4 @@ An independent reviewer (Opus, high effort, requested by the user) applied the p
 ## Results
 
 - B1 (2026-12-02, `feature/checks-1.7` at `b5b5f8d`): `bash -n` passes; `dev/test.sh` passes 852 cases in 12 s; ShellCheck baseline 2 SC2010 and 3 SC2012.
+- K4 assumption (2026-12-02): ssh-keygen -l in OpenSSH 10.5 skips a hand-built DSA line in authorized_keys and exits 0, so the check cannot see a DSA key there or in ~/.ssh/*.pub.
