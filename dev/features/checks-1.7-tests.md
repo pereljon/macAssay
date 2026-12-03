@@ -234,6 +234,7 @@ An independent reviewer (Opus, high effort, requested by the user) applied the p
 - T7.2 (an Apple-signed copy under `/usr/local` counts as a system folder): fix in round 1; `/usr/local/` is excluded. Decision PR3; trigger: a writable `/usr/local/bin`, as on an Intel Homebrew Mac.
 - T7.3 (the tcsh and env cases are named L7 in `dev/test.sh`, L8 in this file): fix in round 1. The test plan's case IDs.
 - T7.4 (the MA-PERSISTENCE-024 guidance says "unsigned" though the finding also fires for ad hoc helpers): dropped. No requirement; not Critical.
+- T8.1 (a policy length above the 64-bit range makes `[ -gt ]` print an error and keep the value): dropped. Only an administrator or an MDM sets the global policy, which is outside the Security Context's attacker; not Critical.
 
 ## Results
 
