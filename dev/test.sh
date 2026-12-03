@@ -2076,5 +2076,30 @@ check "1.7 S5 a name with a newline stays on one line" grep -q $'sshd_config.d/a
 check "1.7 S6 a failed stat reads unreadable" grep -q 'unreadable (stat failed)  .*ssh_host_ed25519_key' "$E/s6/body"
 check "1.7 S6 a failed stat records a skip" [ "$(cut -f2,4 "$E/s6/skips")" = $'SSH server file modes\tMA-SHARING-027' ]
 
+# P: risky ports on reachable listeners. listener_findings takes every input as an argument, so no case runs curl, ps, or codesign.
+check "1.7 P1 tcp 6379 is HIGH Redis" [ "$(port_risk tcp 6379)" = $'HIGH\tRedis' ]
+check "1.7 P1 tcp 5432 is MEDIUM PostgreSQL" [ "$(port_risk tcp 5432)" = $'MEDIUM\tPostgreSQL' ]
+check "1.7 P1 udp 11211 is HIGH Memcached" [ "$(port_risk udp 11211)" = $'HIGH\tMemcached' ]
+check "1.7 P1 udp 514, udp 69, tcp 69, tcp 80, tcp 443 give nothing" [ -z "$(port_risk udp 514)$(port_risk udp 69)$(port_risk tcp 69)$(port_risk tcp 80)$(port_risk tcp 443)" ]
+check "1.7 P1 an empty or non-numeric port gives nothing, with no shell error" [ -z "$(port_risk tcp '' 2>&1)$(port_risk tcp 'a b' 2>&1)$(port_risk tcp '$(id)' 2>&1)" ]
+lf() { listener_findings "$@" | cut -f1,2 | paste -sd' ' -; }
+check "1.7 P2 Redis on all interfaces: one HIGH, no MA-NETWORK-002" [ "$(lf tcp '*' 6379 /usr/local/bin/redis-server 'Team X' 000)" = $'MA-NETWORK-010\tHIGH' ]
+check "1.7 P2 the text names the service, address, and program" [ "$(listener_findings tcp '*' 6379 /usr/local/bin/redis-server 'Team X' 000 | cut -f3)" = "Redis port 6379 is reachable from other devices on *.6379 (redis-server)." ]
+check "1.7 P3 a LAN address on 5432 is MEDIUM" [ "$(lf tcp 192.168.1.5 5432 /opt/pg/bin/postgres 'Team Y' 000)" = $'MA-NETWORK-010\tMEDIUM' ]
+check "1.7 P4 Apple nfsd on 2049 gives nothing" [ -z "$(lf tcp '*' 2049 /usr/sbin/nfsd Apple 000)" ]
+check "1.7 P5 no program on 2049 and 111 gives nothing" [ -z "$(lf tcp '*' 2049 '' missing 000)$(lf udp '*' 111 '' missing -)" ]
+check "1.7 P5 no program on 6379 is HIGH" [ "$(lf tcp '*' 6379 '' missing 000)" = $'MA-NETWORK-010\tHIGH' ]
+check "1.7 P6 launchd on 23 is HIGH" [ "$(lf tcp '*' 23 /sbin/launchd Apple 000)" = $'MA-NETWORK-010\tHIGH' ]
+check "1.7 P6 launchd on 111 gives nothing" [ -z "$(lf tcp '*' 111 /sbin/launchd Apple 000)" ]
+check "1.7 P6 a program named launchd elsewhere is rated on 111" [ "$(lf tcp '*' 111 /tmp/launchd 'Team Z' 000)" = $'MA-NETWORK-010\tMEDIUM' ]
+check "1.7 P7 non-Apple on 8080 is MA-NETWORK-002, as before" [ "$(listener_findings tcp '*' 8080 /opt/x/srv 'Team X' 404)" = $'MA-NETWORK-002\tINFO\tNon-Apple listener on all interfaces: *.8080 (srv, HTTP 404).' ]
+check "1.7 P8 9200 with HTTP 200 gives MA-NETWORK-001 and MA-NETWORK-010" [ "$(lf tcp '*' 9200 /opt/es/bin/java 'Team X' 200 | tr ' ' '\n' | sort | paste -sd' ' -)" = $'MA-NETWORK-001\tMEDIUM MA-NETWORK-010\tHIGH' ]
+check "1.7 P8 the MA-NETWORK-001 text is unchanged" [ "$(listener_findings tcp '*' 9200 /opt/es/bin/java 'Team X' 200 | grep '^MA-NETWORK-001' | cut -f3)" = "Non-Apple listener answers HTTP 200 without a login on *.9200 (/opt/es/bin/java). Check whether it needs authentication." ]
+check "1.7 P9 UDP 11211 is HIGH and not MA-NETWORK-009" [ "$(lf udp '*' 11211 /opt/mc/memcached 'Team X' -)" = $'MA-NETWORK-010\tHIGH' ]
+check "1.7 P9 UDP 69 gives MA-NETWORK-009 only, with the unchanged text" [ "$(listener_findings udp '*' 69 /opt/t/tftpd 'Team X' -)" = $'MA-NETWORK-009\tINFO\tNon-Apple UDP listener on all interfaces: *.69 (tftpd).' ]
+( cd "$E" && listener_findings tcp '*' 6379 "$(printf '/tmp/a$(touch PWNED)\nb')" unsigned 000 ) > "$E/p10"
+check "1.7 P10 a hostile process name gives one row" [ "$(grep -c . "$E/p10")" -eq 1 ]
+check "1.7 P10 no PWNED file" [ ! -e "$E/PWNED" ]
+
 echo ""
 if [ "$FAILS" -eq 0 ]; then echo "All cases passed."; else echo "$FAILS case(s) failed."; exit 1; fi

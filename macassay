@@ -755,6 +755,7 @@ GUIDANCE=$(printf '%s\n' \
   $'MA-NETWORK-007\tRemove the bridge in System Settings, Network, or in the software that created it, unless this Mac must join these networks.' \
   $'MA-NETWORK-008\tBind each service to the subnet that needs it, or block the other subnets with the firewall or the VLAN rules on the switch.' \
   $'MA-NETWORK-009\tConfirm that this program should be reachable from other devices over UDP, and stop it or turn on the firewall if not.' \
+  $'MA-NETWORK-010\tBind the service to 127.0.0.1 or stop it, or block its port with the firewall, unless other devices must reach it.' \
   $'MA-PERSISTENCE-001\tFind out which software installed the launch item, and remove the item and its program if you do not recognise them.' \
   $'MA-PERSISTENCE-002\tFind out which software installed the launch item, then reinstall that software or remove the item whose program is gone.' \
   $'MA-PERSISTENCE-003\tConfirm that you installed the software that added or changed this startup item, and check that its program comes from a developer you know.' \
@@ -1664,6 +1665,34 @@ ssh_modes_report() { local r o p
     [ "$r" = HIGH ] && finding MA-SHARING-027 HIGH Sharing "An SSH server file has a risky owner or mode: $p ($o)."
   done < "$TMP/sshm"
   grep -q '^unreadable' "$TMP/sshm" && skip "SSH server file modes" "stat failed on a file that exists"; return 0; }
+# port_risk PROTO PORT: prints SEVERITY<TAB>SERVICE for a port where a listener that other devices reach is a known risk.
+# UDP 514 is syslog, not rsh. UDP 69 (TFTP) is left out: MA-SHARING-001 covers it.
+port_risk() {
+  case "$2" in ''|*[!0-9]*) return 0 ;; esac
+  case "$1/$2" in
+    tcp/21) printf 'HIGH\tFTP\n' ;; tcp/23) printf 'HIGH\tTelnet\n' ;; tcp/2375) printf 'HIGH\tDocker API without TLS\n' ;;
+    tcp/6379) printf 'HIGH\tRedis\n' ;; tcp/11211|udp/11211) printf 'HIGH\tMemcached\n' ;; tcp/27017) printf 'HIGH\tMongoDB\n' ;;
+    tcp/9200) printf 'HIGH\tElasticsearch\n' ;; tcp/514) printf 'MEDIUM\trsh\n' ;; tcp/111|udp/111) printf 'MEDIUM\trpcbind\n' ;;
+    tcp/2049|udp/2049) printf 'MEDIUM\tNFS\n' ;; tcp/5432) printf 'MEDIUM\tPostgreSQL\n' ;; tcp/3306) printf 'MEDIUM\tMySQL\n' ;;
+    tcp/1433) printf 'MEDIUM\tSQL Server\n' ;; tcp/11434) printf 'MEDIUM\tOllama\n' ;;
+  esac; return 0; }
+# listener_findings PROTO HOST PORT PATH SIGNER CODE: prints ID<TAB>SEVERITY<TAB>TEXT rows for one listener that other devices reach.
+# An Apple program other than launchd gives nothing (B2). launchd, or no program, on 111 or 2049 gives nothing: macOS serves those
+# itself (C3). Only /sbin/launchd counts as launchd, so a program name cannot hide a finding (C2). A port in port_risk gives
+# MA-NETWORK-010 in place of MA-NETWORK-002 or MA-NETWORK-009 (B1). MA-NETWORK-001 keeps its own rule. CODE is the HTTP code, or - for UDP.
+listener_findings() { local proto="$1" host="$2" port="$3" path="$4" s="$5" code="$6" r prog p
+  [ "$s" = Apple ] && [ "$path" != /sbin/launchd ] && return 0
+  { [ "$path" = /sbin/launchd ] || [ -z "$path" ]; } && { [ "$port" = 111 ] || [ "$port" = 2049 ]; } && return 0
+  r=$(port_risk "$proto" "$port")
+  p=$(printf '%s' "$path" | clean_field); prog=$(printf '%s' "${path##*/}" | clean_field); host=$(printf '%s' "$host" | clean_field)
+  [ -n "$r" ] && printf 'MA-NETWORK-010\t%s\t%s port %s is reachable from other devices on %s.%s (%s).\n' "${r%%$'\t'*}" "${r#*$'\t'}" "$port" "$host" "$port" "${prog:-no process}"
+  [ "$s" = Apple ] && return 0
+  if [ "$proto" = tcp ] && [ "$code" = 200 ]; then
+    printf 'MA-NETWORK-001\tMEDIUM\tNon-Apple listener answers HTTP 200 without a login on %s.%s (%s). Check whether it needs authentication.\n' "$host" "$port" "$p"
+  elif [ -z "$r" ] && [ "$host" = "*" ]; then
+    if [ "$proto" = tcp ]; then printf 'MA-NETWORK-002\tINFO\tNon-Apple listener on all interfaces: %s.%s (%s, HTTP %s).\n' "$host" "$port" "$prog" "$code"
+    else printf 'MA-NETWORK-009\tINFO\tNon-Apple UDP listener on all interfaces: %s.%s (%s).\n' "$host" "$port" "$prog"; fi
+  fi; return 0; }
 # shellcheck disable=SC2317  # exit runs when the script is executed, not sourced, with MACASSAY_LIB=1.
 [ "${MACASSAY_LIB:-}" = 1 ] && { return 0 2>/dev/null || exit 0; }
 
@@ -2146,11 +2175,8 @@ while read -r addr proc; do
   tgt="$host"; [ "$host" = "*" ] && tgt="$LANIP"; case "$tgt" in *:*) tgt="[$tgt]";; esac
   code=000; [ -n "$tgt" ] && code=$(/usr/bin/curl -q --noproxy '*' -s -o /dev/null -m 3 -w '%{http_code}' "http://$tgt:$port/" 2>/dev/null)
   say "| \`$(mdcode "$addr")\` | \`$(mdcode "$path")\` | $(mdesc "$pid") | $(mdesc "$s") | $code |"
-  case "$s" in Apple) ;; *)
-    [ "$host" = "*" ] && NWL=$((NWL + 1))
-    case "$code" in 200) finding MA-NETWORK-001 MEDIUM Network "Non-Apple listener answers HTTP 200 without a login on $addr ($path). Check whether it needs authentication.";;
-                    *) [ "$host" = "*" ] && finding MA-NETWORK-002 INFO Network "Non-Apple listener on all interfaces: $addr ($(basename "$path"), HTTP $code)." ;; esac ;;
-  esac
+  case "$s" in Apple) ;; *) [ "$host" = "*" ] && NWL=$((NWL + 1)) ;; esac
+  listener_findings tcp "$host" "$port" "$path" "$s" "$code" | while IFS=$'\t' read -r id sv tx; do finding "$id" "$sv" Network "$tx"; done
 done < "$TMP/lis"
 [ "$LSOFL" -eq 0 ] && say "" && say "Without the macassay sudo rules, ports owned by root may show without a process name."
 h3 "UDP listeners reachable from other devices"
@@ -2170,7 +2196,8 @@ if [ -s "$TMP/udp" ]; then
     case "$path" in /*) ;; *) [ -n "$pid" ] && cwd=$(txtpath "$pid") && [ -n "$cwd" ] && path="$cwd" ;; esac
     s=$(sig "$path")
     say "| \`$(mdcode "$addr")\` | \`$(mdcode "$path")\` | $(mdesc "$pid") | $(mdesc "$s") |"
-    case "$s" in Apple) ;; *) [ "$host" = "*" ] && { NWU=$((NWU + 1)); finding MA-NETWORK-009 INFO Network "Non-Apple UDP listener on all interfaces: $addr ($(basename "$path"))."; } ;; esac
+    case "$s" in Apple) ;; *) [ "$host" = "*" ] && NWU=$((NWU + 1)) ;; esac
+    listener_findings udp "$host" "$port" "$path" "$s" - | while IFS=$'\t' read -r id sv tx; do finding "$id" "$sv" Network "$tx"; done
   done < "$TMP/udp"
 else say ""; say "- UDP listeners: none found"; fi
 [ "$UPART" = 1 ] && say "" && say "Without the macassay sudo rules and without netstat, this table shows only your own processes."

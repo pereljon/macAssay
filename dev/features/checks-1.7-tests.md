@@ -66,6 +66,7 @@ The keys are made once with `ssh-keygen` in `$T`: RSA 3072, RSA 1024, ECDSA 256,
 - P4. Signer `Apple`, program `/usr/sbin/nfsd`, port 2049: nothing (B2).
 - P5. No program (empty path), signer `missing`, port 2049 and port 111: nothing. No program on port 6379: MA-NETWORK-010 HIGH (C3, DR4).
 - P6. Program `/sbin/launchd`, signer `Apple`, port 23: MA-NETWORK-010 HIGH. The same on port 111: nothing (C3).
+- P6. A program named `launchd` outside `/sbin`, on port 111: MA-NETWORK-010 MEDIUM, because only `/sbin/launchd` counts as launchd (decision C2).
 - P7. Non-Apple `*` port 8080: MA-NETWORK-002, as before.
 - P8. Non-Apple `*` port 9200 with code 200: both MA-NETWORK-001 and MA-NETWORK-010 (B1). The MA-NETWORK-001 text matches today's text exactly (PR9).
 - P9. UDP: non-Apple `*` 11211 gives MA-NETWORK-010 HIGH and no MA-NETWORK-009. Non-Apple `*` 69 gives MA-NETWORK-009 only; MA-SHARING-001 covers TFTP (DR14). The MA-NETWORK-009 text matches today's text exactly (PR9).
