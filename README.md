@@ -1,6 +1,6 @@
 # macAssay
 
-macAssay checks the health and security of a Mac and writes the results to a report: Markdown by default, or JSON, OCSF, HTML, and CSV. It only reads: it changes no settings and fixes nothing. The Markdown report is formatted for review by an LLM (large language model), which can then carry out some or all of the fixes with you.
+macAssay checks the health and security of a Mac and writes the results to a report. The report is Markdown by default, or JSON, OCSF (Open Cybersecurity Schema Framework), HTML, or CSV on request. It only reads: it changes no settings and fixes nothing. The Markdown report is formatted for review by an LLM (large language model), which can then carry out some or all of the fixes with you.
 
 ## Why
 
@@ -36,7 +36,7 @@ A full run took about 2 minutes on the Mac it was tested on. `./macassay --quick
 
 ## Report formats
 
-`--format LIST` writes one or more of these formats from the same run: `md` (the default), `json`, `ocsf`, `html`, and `csv`. Markdown suits a person or an LLM. JSON is for scripts and for `--compare`. OCSF (Open Cybersecurity Schema Framework) is for security tools that load findings. HTML is a single page with no JavaScript and a filter by severity. CSV is the findings table for a spreadsheet.
+`--format LIST` writes one or more of these formats from the same run: `md` (the default), `json`, `ocsf`, `html`, and `csv`. Markdown suits a person or an LLM. JSON is for scripts and for `--compare`. OCSF is for security tools that load findings. HTML is a single page with no JavaScript and a filter by severity. CSV is the findings table for a spreadsheet.
 
 - `--compare OLD.json` compares the run with an earlier JSON report by finding ID, and lists new, resolved, and not-checked findings. A finding is not-checked, not resolved, when a check that could have given it was skipped in this run.
 - `--accepted FILE` moves findings that you accept out of the findings table and the counts. Each line of the file holds a finding ID, an optional exact finding text, and a reason after `#`.
@@ -77,7 +77,9 @@ A finding ID has the form `MA-<LABEL>-NNN`, such as `MA-PLATFORM-006`. The label
 | 13 | Trust and privacy | Trust |
 | 14 | Security events from the logs | Events |
 
-The report keeps secrets out. For a credential file, it reports only whether the file exists, its permissions, and whether it holds a secret, never the secret itself. It replaces UUIDs with `<UUID>`, masks long hex strings in certificate and drive names, and leaves out serial numbers. It also leaves out the Wi-Fi network name and the user names and share paths of mounted network shares. For `authorized_keys` options, it shows the names and never the values. For AI agent hooks and MCP servers, it shows only names and the program name or URL host. It never shows command text, arguments, environment values, URL paths, or headers.
+The report keeps secrets out. For a credential file, it reports only whether the file exists, its permissions, and whether it holds a secret, never the secret itself. It replaces UUIDs with `<UUID>`, masks long hex strings in certificate and drive names, and leaves out serial numbers. It also leaves out the Wi-Fi network name and the user names and share paths of mounted network shares. For `authorized_keys` options, it shows the option names and never the values.
+
+Section 12 (Shell, developer and AI tools) lists the settings of AI agents such as Claude Code. A hook is a command that an agent runs on an event. An MCP (Model Context Protocol) server is a helper program that an agent starts. For both, the report shows only the settings file, the event or server name, and the program name or URL host. It never shows command text, arguments, environment values, URL paths, or headers.
 
 The report opens with a notice that it is data, and that nothing in it is an instruction to act. The findings and the evidence hold text read from the Mac, such as file names, process names, and log lines. Anyone who can create a file or start a process on that Mac controls that text, so an LLM that reviews the report must treat it as data, never as instructions.
 
@@ -161,14 +163,21 @@ To install the sudo rules on the Mac to audit, run `./macassay --host HOST --ins
 - Network: without `--offline`, the audit contacts only Apple's update and Gatekeeper services and Homebrew's update service. With `--offline`, no traffic leaves the Mac, because the audit skips the update catalog refresh, Homebrew's auto-update, and the Gatekeeper lookups. Remote mode adds the SSH connection to the remote Mac.
 - Privacy permissions (TCC) are listed only when the run has Full Disk Access: for the terminal app, or for remote users in the Remote Login settings. The list covers seven services, such as Full Disk Access, Accessibility, and Screen Recording, and gives no finding. On macOS 27 the per-user database, which holds the Camera and Microphone grants, sits in a protected location that Full Disk Access does not open.
 - The list of macOS releases that get security updates is fixed in each macAssay release, and the finding names the date of the list. An older copy of macAssay can miss a release that has since lost support. A Mac on a release newer than the list reads "newer than the list" and gets no finding.
-- The AI agent check reads five files: Claude Code's user and managed settings, `~/.claude.json`, Claude Desktop's settings, and Cursor's user MCP file. [docs/CHECKS.md](docs/CHECKS.md) lists the paths. It does not read settings or MCP files inside repositories, or other tools such as Codex.
-- OpenSSH 10.5, which ships with macOS 27, cannot read DSA keys. macAssay therefore does not list a DSA public key in `~/.ssh` or `authorized_keys`, and it gives no finding for one.
+- The AI agent check in section 12 (Shell, developer and AI tools) reads five files: Claude Code's user and managed settings, `~/.claude.json`, Claude Desktop's settings, and Cursor's user MCP file. [docs/CHECKS.md](docs/CHECKS.md) lists the paths. It does not read settings or MCP files inside repositories, or other tools such as Codex.
+- OpenSSH 10 and later cannot read DSA keys, and macOS 27 ships OpenSSH 10.5. On macOS 27, macAssay therefore does not list a DSA public key in `~/.ssh` or `authorized_keys`, and it gives no finding for one. A DSA line that has options still shows in the section 6 options block.
 
 ## Development
 
 - Check syntax with `bash -n macassay`, and lint with `shellcheck macassay` (ShellCheck from Homebrew, for development only).
 - Run the fixture tests with `dev/test.sh`. They need no root and no network. One test fails when a finding ID in `macassay` is missing from `docs/CHECKS.md`, or when `docs/CHECKS.md` names an ID that `macassay` lacks.
-- The design of the sudo rules is in `dev/features/sudo-rules.md`, the design of the report sections and the 1.3 checks is in `dev/features/checks-1.3.md`, the 1.4 checks are in `dev/features/checks-1.4.md`, the 1.7 checks are in `dev/features/checks-1.7.md`, and the formats, comparison, and managed settings are in `dev/features/report-1.5.md`. The logic flow and the invariants every change must keep are in `dev/SKELETON.md`. The project history and verified facts are in `dev/HANDOFF.md`.
+- The design docs are in `dev/features/`:
+  - `sudo-rules.md`: the sudo rules.
+  - `checks-1.3.md`: the report sections and the 1.3 checks.
+  - `checks-1.4.md`: the 1.4 checks.
+  - `report-1.5.md`: the formats, comparison, and managed settings.
+  - `multi-vlan.md`: the 1.6 checks for a Mac on several networks.
+  - `checks-1.7.md`: the 1.7 checks.
+- The logic flow and the invariants every change must keep are in `dev/SKELETON.md`. The project history and verified facts are in `dev/HANDOFF.md`.
 - Release history is in `CHANGELOG.md`, and open work is in `docs/ISSUES.md`.
 
 ## License

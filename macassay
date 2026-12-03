@@ -1814,9 +1814,10 @@ pw_report() { local o l
 # JSON.parse runs no code. A missing file prints nothing; a file that cannot be read or parsed prints a file row.
 # PROGRAM is the base name of the program word when the word holds only path characters, else ?. A hook command splits on spaces,
 # tabs, and newlines only. When its first word has the form NAME=VALUE, the script does not parse the prefix (decision K1).
-# Whenever PROGRAM is ? or env, FLAGS is temp when any word of the command, quotes removed, is a temp path, so an odd command
-# form can add a finding and never hides one. For an MCP server whose command is env, its NAME=VALUE arguments are skipped
-# before the script argument is tested. A quote character in the program word is ignored when FLAGS looks up the program name.
+# For a hook, whenever PROGRAM is ? or env, FLAGS is temp when any word of the command, quotes removed, is a temp path, so an odd
+# command form adds a finding instead of hiding one. An MCP server always uses its command and args: FLAGS tests the command, or
+# the first script argument of a shell or interpreter. For a server whose command is env, the NAME=VALUE arguments are skipped
+# first. A quote character in the program word is ignored when FLAGS looks up the program name.
 # A remote server shows its URL host only. Command text, arguments, environment values, the rest of a URL, headers, and project
 # paths are never printed.
 # Each INTERP_NAMES pattern becomes an anchored regex: regex metacharacters are escaped, then * matches any run of characters.

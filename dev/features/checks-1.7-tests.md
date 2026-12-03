@@ -272,6 +272,18 @@ An independent reviewer (Opus, high effort) reviewed the whole branch, `ee79914.
 - CR7 (a share name holding `@` can show a fragment as the server): dropped. Stripping to the last `@` keeps a password out, which outweighs a cosmetic server name; not Critical.
 - Additions with no requirement: `policyCategoryPasswordChange` in `pw_policy` and one blank line in section 3, both harmless; kept.
 
+### Docs review (2026-12-03)
+
+An independent reviewer (Opus, medium effort) checked the docs commit `35668f5` against the code and for readability. No Critical finding.
+
+- I-1 (README says the report never shows arguments, but MA-PERSISTENCE-025 shows a script path): fix; scoped to AI agent rows. Accuracy; skill paragraph limit.
+- I-2 (CHANGELOG says Apple listeners are not rated, but `launchd` is, by C3): fix. Decision C3.
+- I-3 (the ISSUES argv[0] entry understates the MA-NETWORK-010 gap): fix. Accuracy of the read-first file.
+- M-1 to M-8 (DSA line with options shows; DSA wording by OpenSSH version; SKELETON any-word test is hooks only; CHANGELOG Changed section and re-accept note; undefined terms and missing severities; sentences over 25 words; README section 12 tie-in; Cursor drop list incomplete): fix. Accuracy, the `maintaining-dev-docs` skill, root Communication Style, development `AGENTS.md` (update every reference).
+- M-9 (README Limits could mention the argv[0] gap): dropped. No requirement; the gap is in `docs/ISSUES.md`.
+- N1 (approved by the user): define OCSF at first use in README, and list the 1.6 design doc.
+- Fix round (2026-12-03): I-1 to I-3, M-1 to M-8, and N1 are applied. The one `macassay` edit is a comment above `AGENTS_JS`, which now says that the any-word `temp` test applies to hooks only. OpenSSH 10.0 removed DSA support (release notes, https://www.openssh.org/txt/release-10.0), so the docs say "OpenSSH 10 and later".
+
 ## Results
 
 - B1 (2026-12-02, `feature/checks-1.7` at `b5b5f8d`): `bash -n` passes; `dev/test.sh` passes 852 cases in 12 s; ShellCheck baseline 2 SC2010 and 3 SC2012.
@@ -283,3 +295,4 @@ An independent reviewer (Opus, high effort) reviewed the whole branch, `ee79914.
 - V3 (2026-12-03, `feature/checks-1.7` at `8d43e9c` with the Task 11 doc edits; `macassay` and `dev/test.sh` unchanged since the pre-merge fixes): `bash -n` passes; `dev/test.sh` passes 1035 cases (852 from before 1.7 and 183 `1.7` cases) in 13.3 s; ShellCheck matches the baseline, 2 SC2010 and 3 SC2012.
 - D1 (2026-12-03, Task 11): `./macassay -h` equals the header of `master:macassay`, and `./macassay --print-sudoers` equals master's output apart from the version in its first line, so no option and no sudo rule changed. Each `docs/CHECKS.md` row and guidance line for the twelve checks was read against the code and corrected where a review fix had changed the behavior (checks 3, 4, 10, and 12).
 - T3.1 re-check (2026-12-03): `ssh -Q key` on OpenSSH 10.5 lists no `ssh-dss`. `ssh-keygen -l -f` skips a hand-built DSA line among other keys and exits 0; on a file that holds only that key it prints `is not a public key file` and exits 255.
+- V4 (2026-12-03, docs fix round after `35668f5`): `bash -n` passes; `dev/test.sh` passes 1035 cases in 12.2 s; ShellCheck matches the baseline, 2 SC2010 and 3 SC2012; `./macassay -h` equals master's header. The only `macassay` change is a comment above `AGENTS_JS` (no code line changed).
