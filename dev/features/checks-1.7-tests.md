@@ -216,6 +216,10 @@ An independent reviewer (Opus, high effort, requested by the user) applied the p
 - T0-1.1 (`dev/features/disk-usage.md:25` still quotes the old SKELETON rule): dropped. A shipped design doc may describe history, and no rule or trigger applies; not Critical.
 - T2.1 (one missing `xprotect status` line is dropped without a skip): dropped. No trigger: both lines print on macOS 27, and the design asks for a skip only when neither prints; not Critical.
 - T2.2 (U2's no-PWNED assertion cannot fail, because the argument is never evaluated): dropped. The case's main assertion, `unknown` for hostile input, is valid; no rule broken; not Critical.
+- T3.1 (`docs/CHECKS.md` says MA-CREDENTIALS-005 detects DSA in `~/.ssh/*.pub`, which OpenSSH 10.5 cannot read): fix in the docs task (Task 11). Development `AGENTS.md` (describe only current behavior).
+- T3.2 (F16 does not see MA-CREDENTIALS-005 and -010 shared through `"$id"`): dropped. Decision A2 mandates one ID for every source; no rule broken; not Critical.
+- T3.3 (O6's fence assertion cannot fail; K4 has no RSA line with options): dropped. A focused check by the reviewer showed RSA lines with options are counted; no rule broken; not Critical.
+- T3.4 (`awk -v` interprets backslashes in an account name): dropped. The text stays data through `finding`, and no severity changes; not Critical.
 
 ## Results
 
