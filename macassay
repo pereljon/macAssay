@@ -689,6 +689,7 @@ SKIP_IDS=$(printf '%s\n' \
   $'Wi-Fi security\tMA-NETWORK-011' \
   $'Network shares\t' \
   $'Privileged helper signatures\tMA-PERSISTENCE-024' \
+  $'Password policy\t' \
   $'XProtect log search\tMA-EVENTS-001' \
   $'SSH log search\tMA-EVENTS-002' \
   $'7-day log searches (XProtect, SSH)\tMA-EVENTS-001 MA-EVENTS-002')
@@ -1765,6 +1766,35 @@ apple_label_judge() {
   case "$1" in com.apple.*) ;; *) return 0 ;; esac
   case "$2" in /usr/local/*) ;; /System/*|/usr/*|/bin/*|/sbin/*|/Library/Apple/*) [ "$3" = Apple ] && ! interp_prog "$2" && return 0 ;; esac
   printf 'MA-PERSISTENCE-025\tMEDIUM\n'; }
+# pw_policy FILE; FILE holds pwpolicy getaccountpolicies output. Prints "minimum length: N" (with "(blank allowed)" when that rule
+# allows ^$) or "not set", and "lockout: after N failed attempts" or "not set". Fails when the text after line 1 is not a plist.
+# Only a policyContent of the form .{N,} sets the minimum length; a complexity rule such as (.*[0-9].*){1,} does not.
+pw_policy() { local p="$1.plist" c n i v k x min="" blank="" lock=""
+  { tail -n +2 "$1" > "$p" && plutil -lint -s "$p" > /dev/null 2>&1; } || return 1
+  for c in policyCategoryPasswordContent policyCategoryAuthentication policyCategoryPasswordChange; do
+    n=$(plutil -extract "$c" raw -o - "$p" 2>/dev/null); case "$n" in ''|*[!0-9]*) continue ;; esac
+    i=0
+    while [ "$i" -lt "$n" ]; do
+      v=$(plutil -extract "$c.$i.policyContent" raw -o - "$p" 2>/dev/null)
+      while IFS= read -r x; do
+        [ -n "$x" ] || continue
+        if [ -z "$min" ] || [ "$x" -gt "$min" ]; then min=$x; case "$v" in *'^$'*) blank=" (blank allowed)" ;; *) blank="" ;; esac; fi
+      done < <(printf '%s\n' "$v" | grep -oE '\.\{[0-9]+,\}' | tr -cd '0-9\n')
+      k=$(plutil -extract "$c.$i.policyParameters.policyAttributeMaximumFailedAuthentications" raw -o - "$p" 2>/dev/null)
+      case "$k" in ''|*[!0-9]*) k=$(printf '%s\n' "$v" | sed -n 's/.*policyAttributeFailedAuthentications < \([0-9][0-9]*\).*/\1/p') ;; esac
+      [ -n "$k" ] && lock=$k
+      i=$((i + 1))
+    done
+  done
+  echo "minimum length: ${min:-not set}$blank"
+  if [ -n "$lock" ]; then echo "lockout: after $lock failed attempts"; else echo "lockout: not set"; fi; }
+# pw_report: the password policy lines. A failed or empty pwpolicy, or output that is not a plist, records a skip.
+pw_report() { local o l
+  if o=$(pwpolicy getaccountpolicies 2>/dev/null) && [ -n "$o" ] && printf '%s\n' "$o" > "$TMP/pwp" && o=$(pw_policy "$TMP/pwp"); then
+    while IFS= read -r l; do say "- Password policy, $l"; done <<< "$o"
+  else skip "Password policy" "pwpolicy getaccountpolicies failed or printed no plist"
+    say "- Password policy, minimum length: unreadable (pwpolicy failed or printed no plist)"
+    say "- Password policy, lockout: unreadable (pwpolicy failed or printed no plist)"; fi; return 0; }
 # shellcheck disable=SC2317  # exit runs when the script is executed, not sourced, with MACASSAY_LIB=1.
 [ "${MACASSAY_LIB:-}" = 1 ] && { return 0 2>/dev/null || exit 0; }
 
@@ -2545,6 +2575,7 @@ run "Recent logins" sh -c 'last -25 | grep -v "^$"'
 pref com.apple.loginwindow GuestEnabled "$(defaults read /Library/Preferences/com.apple.loginwindow GuestEnabled 2>/dev/null)"; GU="$PV"
 if [ "$PSRC" = managed ]; then say "- Guest account enabled: $(mdesc "$GU") (managed)"; else say "- Guest account enabled: $(mdesc "${GU:-not set (off)}")"; fi
 [ "$GU" = 1 ] && finding MA-ACCOUNTS-004 LOW Accounts "The guest account is enabled." "$PSRC"
+pw_report
 ls -l /etc/sudoers.d 2>&1 | block "/etc/sudoers.d"
 OTHERSD=$(for f in /etc/sudoers.d/*; do [ -e "$f" ] && [ "${f##*/}" != macassay ] && echo "${f##*/}"; done | paste -sd, -)
 [ -n "$OTHERSD" ] && finding MA-ACCOUNTS-001 INFO Accounts "Files present in /etc/sudoers.d: $OTHERSD"

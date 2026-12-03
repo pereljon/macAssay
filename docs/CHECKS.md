@@ -204,6 +204,7 @@ This section gives evidence only; no finding uses its label yet.
 | Home folders | `stat` on each folder in `/Users` | none | `MA-ACCOUNTS-015` HIGH: writable by everyone, or by a group with other members |
 | Recent logins | `last -25` | none | none |
 | Guest account | `GuestEnabled` in `com.apple.loginwindow` | none | `MA-ACCOUNTS-004` LOW: enabled |
+| Password policy | `pwpolicy getaccountpolicies`, global policies only: the minimum length from a `.{N,}` rule, and the lockout threshold | none; records a skip when the command fails or prints no plist | none |
 | `/etc/sudoers.d` | `ls -l /etc/sudoers.d` | none | `MA-ACCOUNTS-001` INFO: a file other than `macassay` is present |
 | Sudo files (owner, mode) | `stat` on `/etc/sudoers`, `/etc/sudoers.d`, its files, and `/usr/bin/sudo` | none | `MA-ACCOUNTS-016` HIGH: wrong owner or mode |
 | `/etc/sudoers` | `cat /etc/sudoers`, parsed for NOPASSWD rules and weak `Defaults` lines | sudo rules | `MA-ACCOUNTS-005` HIGH: a NOPASSWD rule covers ALL; `MA-ACCOUNTS-006` LOW: other NOPASSWD rule; `MA-ACCOUNTS-008` HIGH: a rule runs a program that a non-root account can change; `MA-ACCOUNTS-009` HIGH: a rule allows a program that can run other code; `MA-ACCOUNTS-010` HIGH: `Defaults !authenticate`; `MA-ACCOUNTS-011` MEDIUM: weak `Defaults` such as `!env_reset` |

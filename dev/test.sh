@@ -2174,5 +2174,33 @@ check "1.7 L9 an Apple-signed program under /usr/libexec still passes" [ -z "$(a
 mkdir -p "$E/ip"; touch "$E/ip/python3" "$E/ip/perl5"
 check "1.7 L9 a pattern is not expanded against the working folder" [ "$(cd "$E/ip" && interp_prog /x/python3.9 && interp_prog /x/perl5.34 && echo yes)" = yes ]
 
+# Y: password policy. Y1 is the development Mac's output without the localized descriptions.
+printf '%s\n' 'Getting global account policies' '<?xml version="1.0" encoding="UTF-8"?>' \
+  '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">' '<plist version="1.0">' \
+  '<dict><key>policyCategoryPasswordContent</key><array><dict><key>policyContent</key>' \
+  "<string>policyAttributePassword matches '^\$|.{4,}+'</string>" \
+  '<key>policyIdentifier</key><string>com.apple.defaultpasswordpolicy</string></dict></array></dict></plist>' > "$E/y1"
+check "1.7 Y1 the development Mac output" [ "$(pw_policy "$E/y1" | paste -sd'|' -)" = "minimum length: 4 (blank allowed)|lockout: not set" ]
+( pwpolicy() { cat "$E/y1"; }; e17 y1r pw_report )
+check "1.7 Y1 the report lines" [ "$(paste -sd'|' - < "$E/y1r/body")" = "- Password policy, minimum length: 4 (blank allowed)|- Password policy, lockout: not set" ]
+printf '%s\n' 'Getting global account policies' '<?xml version="1.0" encoding="UTF-8"?>' '<plist version="1.0"><dict>' \
+  '<key>policyCategoryPasswordContent</key><array>' \
+  "<dict><key>policyContent</key><string>policyAttributePassword matches '.{12,}+'</string></dict>" \
+  "<dict><key>policyContent</key><string>policyAttributePassword matches '(.*[0-9].*){1,}+'</string></dict>" \
+  '</array></dict></plist>' > "$E/y2"
+check "1.7 Y2 a complexity rule does not count" [ "$(pw_policy "$E/y2" | head -1)" = "minimum length: 12" ]
+printf '%s\n' 'Getting global account policies' '<?xml version="1.0" encoding="UTF-8"?>' '<plist version="1.0"><dict>' \
+  '<key>policyCategoryAuthentication</key><array><dict>' \
+  '<key>policyContent</key><string>policyAttributeFailedAuthentications &lt; policyAttributeMaximumFailedAuthentications</string>' \
+  '<key>policyParameters</key><dict><key>policyAttributeMaximumFailedAuthentications</key><integer>10</integer></dict>' \
+  '</dict></array></dict></plist>' > "$E/y3"
+check "1.7 Y3 the MDM lockout form" [ "$(pw_policy "$E/y3" | paste -sd'|' -)" = "minimum length: not set|lockout: after 10 failed attempts" ]
+printf 'Getting global account policies\nnot a plist\n' > "$E/y4"
+check "1.7 Y4 output that is not a plist fails" not pw_policy "$E/y4"
+( pwpolicy() { :; }; e17 y4a pw_report )
+( pwpolicy() { cat "$E/y4"; }; e17 y4b pw_report )
+check "1.7 Y4 empty output records a skip and two unreadable lines" [ "$(cut -f2 "$E/y4a/skips")$(grep -c ': unreadable (' "$E/y4a/body")" = "Password policy2" ]
+check "1.7 Y4 a non-plist records a skip" [ "$(cut -f2 "$E/y4b/skips")" = "Password policy" ]
+
 echo ""
 if [ "$FAILS" -eq 0 ]; then echo "All cases passed."; else echo "$FAILS case(s) failed."; exit 1; fi
