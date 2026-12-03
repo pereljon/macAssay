@@ -255,6 +255,7 @@ An independent reviewer (Opus, high effort) reviewed the whole branch, `ee79914.
 - CR6 (open merge gates: Cursor under F5, M1 to M5, T5.3, T3.1 and the docs): tracked. Cursor and M1 to M5 wait on the user's manual checks; T5.3 is the user's call at the merge; T3.1 and the docs are Task 11.
 - CR1-R (Critical; re-review of the fix wave: seven more prefix shapes, such as `${...}`, `$'...'`, escaped quotes, and a non-breaking space, still printed part of a value as the program, and two hid MA-DEVELOPER-003): fix by decision K1, approved by the user. Requirement 4, decision C2; trigger: a hook with such a prefix.
 - CR2-R (Critical by definition, weak trigger; `\"` in an option-name position of a malformed `authorized_keys` line let a quoted region's text print as names): fix by decision K1, approved by the user. `AGENTS.md` (No secrets in the report).
+- CR-K1.1 (raised by the fix-wave implementer: a chained hook such as `cd x && /tmp/evil.sh` gets no `temp` flag): dropped. DR2 limited the flag to the program word to avoid false HIGHs from words such as `>> /tmp/log`, and an attacker who can write the settings can avoid the temp folders altogether (as for CR4); not Critical.
 - CR7 (a share name holding `@` can show a fragment as the server): dropped. Stripping to the last `@` keeps a password out, which outweighs a cosmetic server name; not Critical.
 - Additions with no requirement: `policyCategoryPasswordChange` in `pw_policy` and one blank line in section 3, both harmless; kept.
 
