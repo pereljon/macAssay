@@ -34,7 +34,8 @@ Run time (TR9): the suite takes 44.3 s today. The cases generate their SSH keys 
 - O3. `restrict ecdsa-sha2-nistp256 KEY c`: `ecdsa-sha2-nistp256: restrict`. `cert-authority ssh-rsa KEY c`: `ssh-rsa: cert-authority` (TR7).
 - O4. A quoted value with an escaped quote and a comma, `command="a \"b, c\"",no-pty`: `command, no-pty`.
 - O5. Comment lines, blank lines, and a key line with leading spaces: nothing for the first two; the third is parsed like O2 (TR7).
-- O6. An unquoted option name holding a backtick, a pipe, and `$(touch PWNED)`: the name appears as text, no `PWNED` file exists afterward, and the block keeps it inside one code block.
+- O6. An unquoted option name with no space, holding a backtick, a pipe, and `$(touch${IFS}PWNED)`: it prints as `?`, no `PWNED` file exists afterward, and the block keeps the line inside one code block (PR1).
+- O7. A pasted OpenSSH private key (all its lines) and a free-text line in `authorized_keys`: nothing printed, and no base64 text in the output (PR1).
 
 ### Check 4: non-Ed25519 and weak SSH keys
 
@@ -66,8 +67,8 @@ The keys are made once with `ssh-keygen` in `$T`: RSA 3072, RSA 1024, ECDSA 256,
 - P5. No program (empty path), signer `missing`, port 2049 and port 111: nothing. No program on port 6379: MA-NETWORK-010 HIGH (C3, DR4).
 - P6. Program `/sbin/launchd`, signer `Apple`, port 23: MA-NETWORK-010 HIGH. The same on port 111: nothing (C3).
 - P7. Non-Apple `*` port 8080: MA-NETWORK-002, as before.
-- P8. Non-Apple `*` port 9200 with code 200: both MA-NETWORK-001 and MA-NETWORK-010 (B1).
-- P9. UDP: non-Apple `*` 11211 gives MA-NETWORK-010 HIGH and no MA-NETWORK-009. Non-Apple `*` 69 gives MA-NETWORK-009 only; MA-SHARING-001 covers TFTP (DR14).
+- P8. Non-Apple `*` port 9200 with code 200: both MA-NETWORK-001 and MA-NETWORK-010 (B1). The MA-NETWORK-001 text matches today's text exactly (PR9).
+- P9. UDP: non-Apple `*` 11211 gives MA-NETWORK-010 HIGH and no MA-NETWORK-009. Non-Apple `*` 69 gives MA-NETWORK-009 only; MA-SHARING-001 covers TFTP (DR14). The MA-NETWORK-009 text matches today's text exactly (PR9).
 - P10. A process name holding `$(touch PWNED)` and a newline: one finding row, no `PWNED` file.
 
 ### Check 7: Wi-Fi security type
@@ -101,6 +102,8 @@ The keys are made once with `ssh-keygen` in `$T`: RSA 3072, RSA 1024, ECDSA 256,
 - L4. Label `com.apple.x`, program `/bin/sh`, script `-` (inline code, `-c`): MA-PERSISTENCE-025 (DR3).
 - L5. Label `com.apple.x`, program `/usr/libexec/x` with signer `Apple`: no finding.
 - L6. Label `com.vendor.x` with an unsigned program: no MA-PERSISTENCE-025.
+- L7. Label `com.apple.x`, an Apple-signed program outside the system folders, such as a renamed copy of `/bin/zsh` under `~/Library/Application Support`: MA-PERSISTENCE-025 (PR3).
+- L8. Label `com.apple.x`, program `/bin/tcsh` with inline code, and program `/usr/bin/env`: MA-PERSISTENCE-025 each (PR3).
 
 ### Check 11: password policy
 
@@ -124,15 +127,16 @@ Fixtures are JSON files under `$T`, passed to `AGENTS_JS` by path in one `osascr
 - A9. `~/.claude.json` with a top-level `mcpServers` and two `projects.<path>.mcpServers` entries: all servers are listed with source `claude-json`; no project path appears.
 - A10. A server name and an event name holding a tab, a newline, a backtick, and `$(touch PWNED)`: one row each, the tab and newline replaced, no `PWNED` file afterward.
 - A11. A file that exists but is not valid JSON: one `unreadable` row, and the shell records a skip. A missing file: no row. An empty object `{}`: no row (TR8).
+- A13. An MCP server name and a hook event name holding `\u0000`, each with a `/tmp` program: MA-DEVELOPER-003 for each, and each row intact with all its fields (PR2).
 - A12. A hook of type `http` and one of type `prompt`: rows with that type and program `-`, and the row still has six fields when read with `IFS=$'\t' read` (DR8, TR6).
 
 ### Manual checks
 
 Run in the user's terminal, because the agent's shell has no terminal and no Full Disk Access.
 
-- M1. A full run on the development Mac: each new check prints its evidence; no unexpected finding. Review sections 3, 6, 7, 8, 10, 11, and 12 by eye.
+- M1. A full run on the development Mac: each new check prints its evidence; no unexpected finding. Review sections 3, 6, 7, 8, 10, 11, and 12 by eye, including the section 6 options block, the section 8 Apple-label wiring, and the listener tables (PR8).
 - M2. Verify the design's assumptions on a real install: the user-scope `mcpServers` key in `~/.claude.json`; `~/.cursor/mcp.json` if Cursor is installed (if not, Cursor is dropped, decision B5); the `xprotect status` wording on a Mac with a scan off, if one is available, otherwise recorded as unverified.
-- M3. On a Mac with Remote Login on, with the sudo rules installed: port 22 is owned by `launchd` in the listener table (the assumption under decision C3).
+- M3. On a Mac with Remote Login on, with the sudo rules installed: port 22 is owned by `launchd` in the listener table (the assumption under decision C3). Other accounts' `authorized_keys` give the key findings in section 8 (PR8).
 - M4. Wi-Fi: a run on the MacBook on Wi-Fi shows the security type, and no network name or BSSID.
 - M5. Remote mode: a run against the MacBook from the Mac mini shows the new sections, rendered on the Mac mini.
 - M6. Release only: the two measured side-effect checks in `dev/SKELETON.md`.
@@ -188,5 +192,23 @@ An independent reviewer (Opus, high effort) reviewed both docs against the code.
 - TR8 (no unreadable cases): fixed with DR7.
 - TR9 (watchdog): fixed in the plan. Keys are generated once and `AGENTS_JS` fixtures run in one call per group. A watchdog change would go to the user first. Requirement: development `AGENTS.md` (every test runs under a timeout).
 - TR10 (P1 and K1 restate the tables): fixed. P1 tests a sample and the edges; K1 tests the A2 boundary. Development `AGENTS.md` (no tests that mirror the implementation).
+
+### Plan review (2026-12-02)
+
+An independent reviewer (Opus, high effort, requested by the user) applied the plan's code to a copy of the repo: `bash -n` passes, ShellCheck matches the baseline, and `dev/test.sh` passes 984 cases in 13.5 s. Same triage as above.
+
+- PR1 (Critical; `ak_options` printed private-key lines through a `?` key-type branch): fixed. A line prints only when a key type follows the options, and the `?` key-type branch is removed. `AGENTS.md` (No secrets in the report); trigger: a private key pasted into `authorized_keys` by mistake. Cases O6, O7.
+- PR2 (a NUL byte in a JSON name hides MA-DEVELOPER-003): fixed. The `AGENTS_JS` cleaner strips every control character, as `REPORT_JS` does. Decision C2; trigger: anyone who can write the agent config files. Case A13.
+- PR3 (a renamed Apple shell, or `tcsh` or `env`, escapes check 10): fixed. An Apple-signed program counts only under the system folders, and the shared list adds `csh`, `tcsh`, `env`, and `arch`. The MA-PERSISTENCE-004 loop keeps its own list. Decisions C2, DR3; trigger: an attacker who can write `~/Library/LaunchAgents`. Cases L7, L8.
+- PR4 (`authorized_keys (*)` skip lists no IDs): fixed. It lists MA-CREDENTIALS-005 and -010. The `SKIP_IDS` rule in `docs/CHECKS.md`; trigger: `--compare` across runs with and without the sudo rules.
+- PR5 (the plan still carried the F1 to F6 alternatives; F3 incomplete): fixed in the plan. Decision F3; root `AGENTS.md` (one place per fact).
+- PR6 (docs written before the pre-merge review): fixed in the plan. Development `AGENTS.md` (update docs after code review).
+- PR7 (the PWNED check for the shell path ran in the wrong folder): fixed in the plan. Test plan A10.
+- PR8 (section wiring has no fixture or quick-run coverage): fixed in manual checks M1 and M3. Development `AGENTS.md` (exercise the feature in its real environment).
+- PR9 (no case pins the MA-NETWORK-001 and -009 texts): fixed in P8 and P9. The plan's constraint that existing texts stay unchanged, so `--accepted` entries still match.
+- PR10 (real-run output and test logs in `.scratch/`): fixed in the plan; they go to the session temp folder. Project `AGENTS.md` (Workflow).
+- PR11 ("flag" as a verb in commit subjects): fixed in the plan. Project `AGENTS.md` (Terminology).
+- PR12 (small inaccuracies: an expected-failure list, the case count, a hardcoded hash): dropped as such; the count and hash are corrected under PR5. No requirement; not Critical.
+- Additions with no requirement: the `?` key-type fallback removed (PR1); "(TCP)" and "(UDP)" removed from the MA-NETWORK-010 text; the MA-PERSISTENCE-004 rewrite removed (PR3). The script name in the MA-PERSISTENCE-025 text stays (case L3 asks for it), and so does the Wi-Fi heading in section 7.
 
 ## Results

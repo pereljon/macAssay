@@ -129,6 +129,8 @@ Section 3 prints one line: `- macOS security support: supported (list of 2026-12
 1. It skips blank lines and lines that start with `#`, after leading spaces.
 2. A line whose first word is a key type (`ssh-*`, `ecdsa-sha2-*`, `sk-*`, including `*-cert-v01@openssh.com`) has no options.
 3. Otherwise the options run to the first space outside double quotes. They are separated by commas outside double quotes, and a backslash escapes a quote inside a value. The name of each option is the text before `=`.
+4. It prints the line only when the word after the options is a key type. Any other line prints nothing, so a pasted private key or a note never reaches the report (review PR1).
+5. An option name that does not match `^[A-Za-z][A-Za-z0-9-]*$` prints as `?`.
 
 The existing block in section 6 ("SSH authorized_keys") gains a second block, "SSH authorized_keys options (key type, option names)", only when a line has options. No finding.
 
@@ -145,7 +147,7 @@ It applies to three sources, all already read:
 
 1. `~/.ssh/*.pub` in section 11 (`ssh_pub_summary`). The text names the files: "2 SSH keys are RSA or ECDSA, not Ed25519: id_rsa.pub (RSA 3072), id_ecdsa.pub (ECDSA 256)." This replaces the inline MA-CREDENTIALS-005 judgment there, with the same result.
 2. The user's `authorized_keys` in section 6 (`ssh-keygen -l -f`).
-3. Other accounts' `authorized_keys` in section 8, read through the existing sudo rule (`privblk`), one source per account.
+3. Other accounts' `authorized_keys` in section 8, read through the existing sudo rule (`privblk`), one source per account. Its `SKIP_IDS` row, `authorized_keys (*)`, then lists MA-CREDENTIALS-005 and MA-CREDENTIALS-010, so that `--compare` marks those findings as not checked in a run without the sudo rules, not as resolved (review PR4).
 
 For `authorized_keys`, `NAME` is `-` and the text counts keys by type, such as "authorized_keys has 1 RSA and 1 ECDSA key, not Ed25519", because the comment is the only name a key has. The weak case for `authorized_keys` is decision C1.
 
@@ -157,6 +159,7 @@ The finding texts and guidance lines rate keys by classical strength only. They 
 
 - `/etc/ssh/sshd_config`.
 - The folder `/etc/ssh/sshd_config.d` and each file in it.
+- `/etc/ssh/crypto.conf`, which `sshd_config.d/100-macos.conf` includes on macOS 27 (decision F3).
 - Each private host key, `/etc/ssh/ssh_host_*_key` (not `.pub`).
 
 `ssh_mode_judge PATH OWNER:GROUP MODE` prints `HIGH` or nothing:
@@ -229,9 +232,13 @@ Section 7 shows the list in a block, or `none`. A failed `mount` prints `unreada
 
 ### Check 10: launch items that imitate Apple
 
-`apple_label_judge LABEL PROGRAM SIGNER SCRIPT SCRIPT_SIGNER` prints `MA-PERSISTENCE-025` MEDIUM or nothing. In the launch items loop of section 8, for each plist in `/Library/LaunchDaemons`, `/Library/LaunchAgents`, and the user's `LaunchAgents`, the loop passes the `Label` key, the program, and its signer. When the program is a shell or an interpreter (the list in the MA-PERSISTENCE-004 loop), it also passes `ProgramArguments.1` and that file's signer, or `-` when the argument is not an absolute path.
+`apple_label_judge LABEL PROGRAM SIGNER SCRIPT SCRIPT_SIGNER` prints `MA-PERSISTENCE-025` MEDIUM or nothing. In the launch items loop of section 8, for each plist in `/Library/LaunchDaemons`, `/Library/LaunchAgents`, and the user's `LaunchAgents`, the loop passes the `Label` key, the program, and its signer. When the program is a shell or an interpreter, it also passes `ProgramArguments.1` and that file's signer, or `-` when the argument is not an absolute path.
 
-The rule: when the label starts with `com.apple.`, the finding fires unless the program is Apple-signed and is not a shell or interpreter. So an Apple-labelled item fires when its program is third-party, unsigned, missing, or unreadable, and when it runs a shell or interpreter at all, with a script file or with inline code (`-c`, `-e`). Apple installs its own launch items under `/System/Library`, not in these folders (training knowledge; none on the development Mac). The finding names the plist and the label.
+The rule: when the label starts with `com.apple.`, the finding fires unless the program is Apple-signed, sits under `/System/`, `/usr/`, `/bin/`, `/sbin/`, or `/Library/Apple/`, and is not a shell or interpreter. A copy of an Apple binary in another folder, such as a renamed `/bin/zsh`, therefore fires (review PR3).
+
+The shells and interpreters are one list, `INTERP_NAMES`, which check 10 and `AGENTS_JS` share: the list in the MA-PERSISTENCE-004 loop plus `csh`, `tcsh`, `env`, and `arch`. The MA-PERSISTENCE-004 loop keeps its own list unchanged, because no 1.7 requirement changes that check.
+
+So an Apple-labelled item fires when its program is third-party, unsigned, missing, or unreadable, and when it runs a shell or interpreter at all, with a script file or with inline code (`-c`, `-e`). Apple installs its own launch items under `/System/Library`, not in these folders (training knowledge; none on the development Mac). The finding names the plist and the label.
 
 ### Check 11: password policy
 
@@ -275,7 +282,7 @@ The program word:
 - `temp`: the program word, or for a shell or interpreter program its first argument that is not an option, is a path under `/tmp/`, `/private/tmp/`, `/var/folders/`, `/private/var/folders/`, `/Users/Shared/`, or the Downloads folder, written as the absolute path, `~/Downloads/`, or `$HOME/Downloads/` (B3). Arguments that a program only reads or writes, such as a log file or a folder an MCP server may access, never count.
 - `unpinned`: the program is `npx`, `bunx`, `uvx`, or `pnpm` followed by `dlx`, and the package has no exact version. The package is the value of `-p`, `--package`, or `--from` when present, else the first argument that does not start with `-` and is not the value of `--python` or `--with`. An exact version is `@` and a digit after the name (for a scoped `@scope/name`, after the second `@`), or `==` and a digit for `uvx`. `@latest`, a range (`^`, `~`, `>`, `<`, `*`, `x`), or no version is unpinned. No package found: no flag.
 
-Every string printed passes through the tab and newline cleaner of `BREW_RECEIPTS_JS`, which also turns an empty string into `-`. In the shell, rows reach the report only through `block` and `finding`.
+Every string printed passes through a cleaner that replaces every control character (U+0000 to U+001F, U+007F to U+009F, U+2028, U+2029) with a space, as `c()` in `REPORT_JS` does, and turns an empty string into `-`. The weaker tab and newline cleaner of `BREW_RECEIPTS_JS` is not enough: BSD `awk` cuts a row at a NUL byte, which would hide a finding (review PR2, decision C2). In the shell, rows reach the report only through `block` and `finding`.
 
 Report, section 12:
 
