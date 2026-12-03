@@ -221,7 +221,7 @@ Section 7 prints one line:
 `net_shares` reads `/sbin/mount` and prints `TYPE<TAB>SERVER<TAB>MOUNTPOINT` for each mount of type `smbfs`, `nfs`, or `afpfs`:
 
 1. The type is the first word after the last ` (` on the line. The options after it are never printed.
-2. The source is the text before the first ` on `; the mount point is the text between that and the last ` (`.
+2. The source is the text before the last ` on ` that comes before the last ` (`; the mount point is the text between them (proposed decision I1, awaiting the user; was "the first ` on `"). A source that holds ` on ` then stays whole in the source column, where step 3 strips it, so it never leaks a share path or a `user:password@` part. A mount point that holds ` on ` is shortened, which is cosmetic.
 3. The server is the source without everything up to its last `@`, and without the share path: for `//...` sources, the text up to the next `/`; for NFS `server:/path`, the text before `:`.
 
 Section 7 shows the list in a block, or `none`. A failed `mount` prints `unreadable` and records a skip (`Network shares`). No finding.
