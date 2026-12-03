@@ -2031,6 +2031,11 @@ e17 o6b block "SSH authorized_keys options (key type, option names)" < "$E/o6.ou
 check "1.7 O6 the block keeps it inside one code block" [ "$(grep -c '^```' "$E/o6b/body")" -eq 2 ]
 { cat "$EK/id_ed25519"; echo "please add my key to this server, thanks"; } > "$E/o7"
 check "1.7 O7 a pasted private key and a free-text line print nothing" [ -z "$(ak_options < "$E/o7")" ]
+printf '%s\n' "environment=API_KEY=abc,tokSECRET9 ssh-ed25519 $EDK c" "command=\"a\"b,tok2SECRET ssh-ed25519 $EDK c" \
+  "no-pty,command=\"a\"b,from=\"10.0.0.1\",tok3SECRET ssh-ed25519 $EDK c" > "$E/o8"
+ak_options < "$E/o8" > "$E/o8.out"
+check "1.7 O8 an unquoted or trailing-text value prints ? and stops the names" [ "$(paste -sd'|' - < "$E/o8.out")" = "ssh-ed25519: ?|ssh-ed25519: ?|ssh-ed25519: no-pty, ?" ]
+check "1.7 O8 no text after the bad value reaches the output" [ -z "$(grep -E 'SECRET|10\.0\.0\.1' "$E/o8.out")" ]
 # K: non-Ed25519 and weak SSH keys.
 printf '%s\t%s\t%s\n' a 2048 '(RSA)' b 2047 '(RSA)' c 256 '(ECDSA)' d 256 '(ED25519)' e 256 '(ED25519-SK)' f 256 '(ECDSA-SK)' g 1024 '(DSA)' > "$E/k1"
 key_findings pub < "$E/k1" > "$E/k1.out"
@@ -2161,7 +2166,7 @@ check "1.7 L1 an Apple label with a team-signed program" [ "$(apple_label_judge 
 check "1.7 L2 unsigned, missing, or unreadable program" [ "$(for s in unsigned missing unreadable; do apple_label_judge com.apple.x /x/p "$s" - -; done | grep -c MA-PERSISTENCE-025)" -eq 3 ]
 check "1.7 L3 bash with an unsigned script" [ -n "$(apple_label_judge com.apple.x /bin/bash Apple /tmp/s.sh unsigned)" ]
 check "1.7 L4 sh with inline code" [ -n "$(apple_label_judge com.apple.x /bin/sh Apple - -)" ]
-check "1.7 L5 an Apple-signed program that is not a shell" [ -z "$(apple_label_judge com.apple.x /usr/libexec/x Apple - -)" ]
+check "1.7 L5 an Apple-signed program in a system folder fires (J1)" [ -n "$(apple_label_judge com.apple.x /usr/libexec/x Apple - -)" ]
 check "1.7 L6 a vendor label with an unsigned program" [ -z "$(apple_label_judge com.vendor.x /x/p unsigned - -)" ]
 check "1.7 L7 an Apple-signed copy of a shell outside the system folders" [ -n "$(apple_label_judge com.apple.x /Users/Shared/updater Apple - -)" ]
 check "1.7 L8 tcsh with inline code" [ -n "$(apple_label_judge com.apple.x /bin/tcsh Apple - -)" ]
@@ -2170,7 +2175,8 @@ check "1.7 L9 a versioned perl" [ -n "$(apple_label_judge com.apple.x /usr/bin/p
 check "1.7 L9 a versioned tclsh" [ -n "$(apple_label_judge com.apple.x /usr/bin/tclsh8.5 Apple - -)" ]
 check "1.7 L9 expect" [ -n "$(apple_label_judge com.apple.x /usr/bin/expect Apple - -)" ]
 check "1.7 L9 an Apple-signed program under /usr/local" [ -n "$(apple_label_judge com.apple.x /usr/local/bin/updater Apple - -)" ]
-check "1.7 L9 an Apple-signed program under /usr/libexec still passes" [ -z "$(apple_label_judge com.apple.x /usr/libexec/x Apple - -)" ]
+check "1.7 L9 an Apple-signed program under /usr/libexec fires (J1)" [ -n "$(apple_label_judge com.apple.x /usr/libexec/x Apple - -)" ]
+check "1.7 L9 an Apple-signed launcher fires (J1)" [ -n "$(apple_label_judge com.apple.x /usr/bin/nohup Apple - -)" ]
 mkdir -p "$E/ip"; touch "$E/ip/python3" "$E/ip/perl5"
 check "1.7 L9 a pattern is not expanded against the working folder" [ "$(cd "$E/ip" && interp_prog /x/python3.9 && interp_prog /x/perl5.34 && echo yes)" = yes ]
 
@@ -2211,6 +2217,8 @@ cat > "$A/user.json" <<'EOF'
   "Stop": [{"hooks": [{"type": "command", "command": "/tmp/x.sh"}, {"type": "command", "command": "bash /Users/Shared/y.sh"}, {"type": "command", "command": "~/.claude/hooks/ok.sh"}, {"type": "command", "command": "echo done >> /tmp/hook.log"}]}],
   "SessionStart": [{"hooks": [{"type": "command", "command": "$HOME/Downloads/a.sh"}, {"type": "command", "command": "~/Downloads/b.sh"}, {"type": "command", "command": "HOMEDIR/Downloads/c.sh"}, {"type": "command", "command": "\"/tmp/q.sh\""}]}],
   "PreCompact": [{"hooks": [{"type": "command", "command": "python3 /tmp/x.py"}]}],
+  "SubagentStop": [{"hooks": [{"type": "command", "command": "CREDS=\"user s3cr3tPart extra\" node /x/h.js"}, {"type": "command", "command": "TOKEN=abc\\ secretPart2 run"}, {"type": "command", "command": "K='one s3cr3tSingle two' node /x/h.js"}, {"type": "command", "command": "CREDS=\"a b\" /tmp/n.sh"}, {"type": "command", "command": "A=\"x\" node /x/h.js"}]}],
+  "SessionEnd": [{"hooks": [{"type": "command", "command": "\"/bin/bash\" /tmp/x.sh"}, {"type": "command", "command": "'/bin/bash' /tmp/y.sh"}]}],
   "Notification": [{"hooks": [{"type": "http", "url": "https://h.example/SECRET8"}, {"type": "prompt", "prompt": "SECRET9"}]}],
   "Ev\tx`$(touch PWNED)\nnext": [{"hooks": [{"type": "command", "command": "true"}]}],
   "Nul\u0000ev": [{"hooks": [{"type": "command", "command": "/tmp/w.sh"}]}]
@@ -2253,6 +2261,9 @@ check "1.7 A1 no secret or script name" [ -z "$(grep -E 'SECRET|check\.sh' "$A/r
 check "1.7 A2 environment prefixes are skipped" [ "$(awk -F'\t' '$3 == "PostToolUse" {print $5}' "$A/rows" | paste -sd, -)" = "node,run,?" ]
 check "1.7 A3 /tmp and /Users/Shared hooks get the temp flag" [ "$(awk -F'\t' '$3 == "Stop" {print $5 ":" $6}' "$A/rows" | paste -sd, -)" = "x.sh:temp,bash:temp,ok.sh:-,echo:-" ]
 check "1.7 A3 MA-DEVELOPER-003 for each" [ "$(grep -c $'^MA-DEVELOPER-003\tHIGH\tAn AI agent hook in claude-user (event Stop)' "$A/f")" -eq 2 ]
+check "1.7 A2 an unclosed quote or an escaped space in an environment prefix gives program ? and no flag" [ "$(awk -F'\t' '$3 == "SubagentStop" {print $5 ":" $6}' "$A/rows" | paste -sd, -)" = "?:-,?:-,?:-,?:-,node:-" ]
+check "1.7 A3 a quoted interpreter path gets the temp flag, program ?" [ "$(awk -F'\t' '$3 == "SessionEnd" {print $5 ":" $6}' "$A/rows" | paste -sd, -)" = "?:temp,?:temp" ]
+check "1.7 A3 MA-DEVELOPER-003 for each quoted interpreter hook" [ "$(grep -c $'^MA-DEVELOPER-003\tHIGH\tAn AI agent hook in claude-user (event SessionEnd)' "$A/f")" -eq 2 ]
 check "1.7 A3 the three Downloads forms and a quoted path get the temp flag" [ "$(awk -F'\t' '$3 == "SessionStart" {print $6}' "$A/rows" | paste -sd, -)" = temp,temp,temp,temp ]
 check "1.7 A4 a log file and a served folder are not temp" grep -q $'^mcp\tclaude-desktop\tfs\tstdio\tnpx\t-$' "$A/rows"
 check "1.7 A5 three setting rows for claude-user" [ "$(awk -F'\t' '$1 == "setting" && $2 == "claude-user" {print $3 "=" $4}' "$A/rows" | paste -sd, -)" = "defaultMode=bypassPermissions,allow-all-bash=Bash(*),allow-all-bash=Bash" ]
@@ -2293,6 +2304,7 @@ check "1.7 A12 six fields when read with IFS=tab" [ "$A12T:$A12P:$A12F" = "http:
 check "1.7 A14 a versioned interpreter gets the temp flag in a hook and in a server" [ "$(awk -F'\t' '($1 == "hook" && $3 == "PreCompact") || ($1 == "mcp" && $3 == "pl") {print $5 ":" $6}' "$A/rows" | paste -sd, -)" = "python3:temp,perl5.34:temp" ]
 check "1.7 A osascript printed no error" [ ! -s "$A/rows.err" ]
 check "1.7 A the report holds no secret" [ -z "$(cat "$E/a11/body" "$E/a11/find" | grep -E 'SECRET')" ]
+check "1.7 A2 no part of a quoted or escaped environment value appears in the rows or the report" [ -z "$(cat "$A/rows" "$A/f" "$E/a11/body" "$E/a11/find" | grep -E 's3cr3tPart|secretPart2|s3cr3tSingle')" ]
 
 echo ""
 if [ "$FAILS" -eq 0 ]; then echo "All cases passed."; else echo "$FAILS case(s) failed."; exit 1; fi

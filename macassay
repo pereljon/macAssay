@@ -1615,21 +1615,26 @@ xprotect_report() { local o k v off=""
     say "- XProtect scans: unreadable (xprotect status failed or printed no scan state)"; fi; return 0; }
 # ak_options; stdin: an authorized_keys file. Prints "KEYTYPE: NAME, NAME" for each key line that has options. Never prints an
 # option value or a key comment. Parses like sshd: options end at the first blank outside double quotes, commas outside double
-# quotes separate them, and a backslash escapes a quote inside a value. A line prints only when the word after the options is a key
-# type, so a pasted private key or free text prints nothing. A name that is not letters, digits, and dashes prints as ?.
+# quotes separate them, and a backslash escapes a quote inside a value. A value must be in double quotes, with a comma, a blank,
+# or the end of the line right after the closing quote. An option that breaks this prints as ? and ends the names, because the
+# text after it is a value fragment, not a name. A line prints only when the word after the options is a key type, so a pasted
+# private key or free text prints nothing. A name that is not letters, digits, and dashes prints as ?.
 ak_options() { LC_ALL=C awk '
   function keytype(w) { return w ~ /^(ssh-|ecdsa-sha2-|sk-)/ }
   function nm(s) { return s ~ /^[A-Za-z][A-Za-z0-9-]*$/ ? s : "?" }
+  function add(s) { names = names (names == "" ? "" : ", ") s }
+  function bad() { add("?"); isbad = 1 }
   { sub(/^[ \t]+/, ""); if ($0 == "" || substr($0, 1, 1) == "#" || keytype($1)) next
-    q = 0; n = ""; names = ""; inname = 1; L = length($0)
+    q = 0; n = ""; names = ""; st = 0; isbad = 0; L = length($0)
     for (i = 1; i <= L; i++) { ch = substr($0, i, 1)
-      if (q) { if (ch == "\\" && substr($0, i + 1, 1) == "\"") i++; else if (ch == "\"") q = 0; continue }
-      if (ch == "\"") { q = 1; continue }
+      if (q) { if (ch == "\\" && substr($0, i + 1, 1) == "\"") i++; else if (ch == "\"") { q = 0; if (st == 2) st = 3 } continue }
       if (ch == " " || ch == "\t") break
-      if (ch == ",") { names = names (names == "" ? "" : ", ") nm(n); n = ""; inname = 1; continue }
-      if (ch == "=") { inname = 0; continue }
-      if (inname) n = n ch }
-    names = names (names == "" ? "" : ", ") nm(n)
+      if (ch == "\"") { q = 1; if (!isbad) { if (st == 1) st = 2; else if (st == 3) bad() } continue }
+      if (isbad) continue
+      if (st == 0) { if (ch == ",") { add(nm(n)); n = "" } else if (ch == "=") st = 1; else n = n ch }
+      else if (st == 3 && ch == ",") { add(nm(n)); n = ""; st = 0 }
+      else bad() }
+    if (!isbad) { if (st == 1) bad(); else add(nm(n)) }
     rest = substr($0, i); sub(/^[ \t]+/, "", rest); split(rest, w, /[ \t]+/)
     if (keytype(w[1])) print w[1] ": " names }'; }
 # keygen_rows NAME; stdin: ssh-keygen -l output. Prints NAME<TAB>BITS<TAB>(TYPE) for each key line, without the comment.
@@ -1745,7 +1750,8 @@ shares_report() { local o
     printf '%s\n' "$o" | net_shares | awk -F'\t' '{print $1 "  " $2 "  " $3}' | block "Mounted network shares (type, server, mount point)"
   else skip "Network shares" "mount failed"; say "- Mounted network shares: unreadable (mount failed)"; fi; return 0; }
 # Base-name patterns of the shells, interpreters, and launchers that run a script file, inline code, or another program.
-# Versioned names such as perl5.34 and tclsh8.5 match. MA-PERSISTENCE-025 and AGENTS_JS use it.
+# Versioned names such as perl5.34 and tclsh8.5 match. AGENTS_JS uses it for the temp flag; the launch items loop uses it only to
+# decide whether MA-PERSISTENCE-025 names a script.
 INTERP_NAMES="sh bash zsh dash ksh csh tcsh python* perl* ruby* tclsh* wish* expect osascript node php* swift awk env arch"
 # interp_prog PATH: succeeds when the program's base name matches a pattern in INTERP_NAMES. The loop splits the list by hand,
 # because an unquoted word split would expand each * against the working folder.
@@ -1763,13 +1769,10 @@ helpers_report() { local f
   helper_findings < "$TMP/phs" | while IFS=$'\t' read -r id sv tx; do finding "$id" "$sv" Persistence "$tx"; done
   grep -q $'\tunreadable$' "$TMP/phs" && skip "Privileged helper signatures" "codesign could not read a helper's signature"; return 0; }
 # apple_label_judge LABEL PROGRAM SIGNER SCRIPT SCRIPT_SIGNER: prints MA-PERSISTENCE-025<TAB>MEDIUM for a launch item whose label
-# starts with com.apple., unless its program is Apple-signed, sits in a system folder, and is not a shell or interpreter. A copy
-# of an Apple binary elsewhere fires, and /usr/local is not a system folder. SCRIPT and SCRIPT_SIGNER feed the text only: an
-# Apple-labelled item that runs a shell or interpreter fires with a script file or with inline code.
+# starts with com.apple., whatever its program, signer, or folder (decision J1): Apple installs no launch item in the folders that
+# the caller scans. The other four arguments are not judged; the caller puts them in the finding text.
 apple_label_judge() {
-  case "$1" in com.apple.*) ;; *) return 0 ;; esac
-  case "$2" in /usr/local/*) ;; /System/*|/usr/*|/bin/*|/sbin/*|/Library/Apple/*) [ "$3" = Apple ] && ! interp_prog "$2" && return 0 ;; esac
-  printf 'MA-PERSISTENCE-025\tMEDIUM\n'; }
+  case "$1" in com.apple.*) printf 'MA-PERSISTENCE-025\tMEDIUM\n' ;; esac; return 0; }
 # pw_policy FILE; FILE holds pwpolicy getaccountpolicies output. Prints "minimum length: N" (with "(blank allowed)" when that rule
 # allows ^$) or "not set", and "lockout: after N failed attempts" or "not set". Fails when the text after line 1 is not a plist.
 # Only a policyContent of the form .{N,} sets the minimum length; a complexity rule such as (.*[0-9].*){1,} does not.
@@ -1803,7 +1806,9 @@ pw_report() { local o l
 # characters (tabs, newlines, NUL, C1, U+2028, U+2029) and UTF-16 surrogate code units turned into spaces, and an empty field prints as -:
 #   hook SOURCE EVENT TYPE PROGRAM FLAGS; mcp SOURCE NAME TRANSPORT PROGRAM FLAGS; setting SOURCE KEY VALUE; file PATH unreadable.
 # JSON.parse runs no code. A missing file prints nothing; a file that cannot be read or parsed prints a file row.
-# PROGRAM is the base name of the program word when the word holds only path characters, else ?. A remote server shows its URL
+# PROGRAM is the base name of the program word when the word holds only path characters, else ?. A hook whose NAME=VALUE prefix
+# has a word with an unclosed quote or a trailing backslash has PROGRAM ? and no FLAGS, because the words of its command cannot be
+# told apart. A quote character in the program word is ignored when FLAGS looks up the program name. A remote server shows its URL
 # host only. Command text, arguments, environment values, the rest of a URL, headers, and project paths are never printed.
 # Each INTERP_NAMES pattern becomes an anchored regex: regex metacharacters are escaped, then * matches any run of characters.
 AGENTS_JS='function run(argv) {
@@ -1820,7 +1825,7 @@ AGENTS_JS='function run(argv) {
   var pinned = function (p) { var at = p.indexOf("@", p.charAt(0) === "@" ? 1 : 0), eq = p.indexOf("==");
     return (eq > 0 && exact(p.substring(eq + 2))) || (at > 0 && exact(p.substring(at + 1))); };
   var flags = function (prog, args) {
-    var f = [], n = name(prog), i, a, pkg = "", rest = args;
+    var f = [], n = name(prog.replace(/["\x27]/g, "")), i, a, pkg = "", rest = args;
     if (temp(prog)) f.push("temp");
     else if (shell(n)) { for (i = 0; i < args.length; i++) if (args[i].charAt(0) !== "-") { if (temp(args[i])) f.push("temp"); break; } }
     if (n === "pnpm") rest = args[0] === "dlx" ? args.slice(1) : null;
@@ -1833,15 +1838,20 @@ AGENTS_JS='function run(argv) {
       if (pkg && !pinned(pkg)) f.push("unpinned");
     }
     return f.join(","); };
+  var unclosed = function (s) { var q = "", i, ch;
+    for (i = 0; i < s.length; i++) { ch = s.charAt(i);
+      if (q) { if (ch === q) q = ""; else if (q === "\"" && ch === "\\") i++; }
+      else if (ch === "\"" || ch === "\x27") q = ch; }
+    return q !== "" || /\\$/.test(s); };
   var words = function (cmd) { var w = cmd.split(/\s+/).filter(function (x) { return x !== ""; }), i = 0;
-    while (i < w.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(w[i])) i++;
+    while (i < w.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(w[i])) { if (unclosed(w[i])) return null; i++; }
     return w.slice(i); };
   var hooks = function (src, d) { var h = d && d.hooks;
     if (!h || typeof h !== "object") return;
     Object.keys(h).forEach(function (ev) { if (!Array.isArray(h[ev])) return;
       h[ev].forEach(function (m) { if (!m || !Array.isArray(m.hooks)) return;
         m.hooks.forEach(function (x) { var t = str(x && x.type), p = "", fl = "", w;
-          if (t === "command") { w = words(str(x.command)); if (w.length) { p = base(w[0]); fl = flags(w[0], w.slice(1)); } }
+          if (t === "command") { w = words(str(x.command)); if (w === null) p = "?"; else if (w.length) { p = base(w[0]); fl = flags(w[0], w.slice(1)); } }
           out.push(["hook", src, c(ev), c(t), c(p), c(fl)].join("\t")); }); }); }); };
   var settings = function (src, d) { var p = d && d.permissions;
     if (p && typeof p.defaultMode === "string") out.push(["setting", src, "defaultMode", c(p.defaultMode)].join("\t"));

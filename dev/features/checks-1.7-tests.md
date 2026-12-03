@@ -36,6 +36,7 @@ Run time (TR9): the suite takes 44.3 s today. The cases generate their SSH keys 
 - O5. Comment lines, blank lines, and a key line with leading spaces: nothing for the first two; the third is parsed like O2 (TR7).
 - O6. An unquoted option name with no space, holding a backtick, a pipe, and `$(touch${IFS}PWNED)`: it prints as `?`, no `PWNED` file exists afterward, and the block keeps the line inside one code block (PR1).
 - O7. A pasted OpenSSH private key (all its lines) and a free-text line in `authorized_keys`: nothing printed, and no base64 text in the output (PR1).
+- O8. Lines `environment=API_KEY=abc,tokSECRET9 ssh-ed25519 KEY c` (an unquoted value) and `command="a"b,tok2SECRET ssh-ed25519 KEY c` (text after the closing quote): each prints `ssh-ed25519: ?`, and no `SECRET` text appears. `no-pty,command="a"b,from="10.0.0.1",tok3SECRET ssh-ed25519 KEY c` prints `ssh-ed25519: no-pty, ?`: the names before the bad value stay, and none after it print (CR2).
 
 ### Check 4: non-Ed25519 and weak SSH keys
 
@@ -102,11 +103,11 @@ The keys are made once with `ssh-keygen` in `$T`: RSA 3072, RSA 1024, ECDSA 256,
 - L2. Label `com.apple.x`, program unsigned, missing, or unreadable: MA-PERSISTENCE-025 each.
 - L3. Label `com.apple.x`, program `/bin/bash`, script signer `unsigned`: MA-PERSISTENCE-025.
 - L4. Label `com.apple.x`, program `/bin/sh`, script `-` (inline code, `-c`): MA-PERSISTENCE-025 (DR3).
-- L5. Label `com.apple.x`, program `/usr/libexec/x` with signer `Apple`: no finding.
+- L5. Label `com.apple.x`, program `/usr/libexec/x` with signer `Apple`: MA-PERSISTENCE-025 (J1).
 - L6. Label `com.vendor.x` with an unsigned program: no MA-PERSISTENCE-025.
 - L7. Label `com.apple.x`, an Apple-signed program outside the system folders, such as a renamed copy of `/bin/zsh` under `~/Library/Application Support`: MA-PERSISTENCE-025 (PR3).
 - L8. Label `com.apple.x`, program `/bin/tcsh` with inline code, and program `/usr/bin/env`: MA-PERSISTENCE-025 each (PR3).
-- L9. Label `com.apple.x` with Apple-signed `/usr/bin/perl5.34`, `/usr/bin/tclsh8.5`, `/usr/bin/expect`, or `/usr/local/bin/updater`: MA-PERSISTENCE-025 each; `/usr/libexec/x` with signer `Apple` still gives nothing. `interp_prog` matches patterns with `case`, so a working folder holding files named like the patterns changes nothing (review T7.1, T7.2).
+- L9. Label `com.apple.x` with Apple-signed `/usr/bin/perl5.34`, `/usr/bin/tclsh8.5`, `/usr/bin/expect`, `/usr/local/bin/updater`, `/usr/libexec/x`, or `/usr/bin/nohup`: MA-PERSISTENCE-025 each (J1). `interp_prog` matches patterns with `case`, so a working folder holding files named like the patterns changes nothing (review T7.1, T7.2).
 
 ### Check 11: password policy
 
@@ -120,8 +121,8 @@ The keys are made once with `ssh-keygen` in `$T`: RSA 3072, RSA 1024, ECDSA 256,
 Fixtures are JSON files under `$T`, passed to `AGENTS_JS` by path in one `osascript` call per group (TR9).
 
 - A1. A `PreToolUse` command hook `bash /Users/x/.claude/hooks/check.sh --token SECRET1`: one hook row with program `bash` and flags `-`. `SECRET1` and `check.sh` appear nowhere in the output.
-- A2. Hooks `API_KEY=SECRET5 node hook.js` and `TOKEN=a/SECRET6 run`: programs `node` and `run`; neither `SECRET5` nor `SECRET6` appears (DR1, TR7). A command whose first word is `"$HOME/x y/run.sh"`: program `?`.
-- A3. A hook that runs `/tmp/x.sh`, and one that runs `bash /Users/Shared/y.sh`: `temp` flag, and MA-DEVELOPER-003 HIGH each. A hook under `~/.claude/hooks`: no flag (B3). Hooks that run `$HOME/Downloads/a.sh`, `~/Downloads/b.sh`, `HOME/Downloads/c.sh` with the absolute home folder, and a quoted `"/tmp/q.sh"`: `temp` flag each (B3; F6).
+- A2. Hooks `API_KEY=SECRET5 node hook.js` and `TOKEN=a/SECRET6 run`: programs `node` and `run`; neither `SECRET5` nor `SECRET6` appears (DR1, TR7). A command whose first word is `"$HOME/x y/run.sh"`: program `?`. Hooks `CREDS="user s3cr3tPart extra" node /x/h.js`, `TOKEN=abc\ secretPart2 run`, and `K='one s3cr3tSingle two' node /x/h.js`: program `?`, no flag, and no part of the value appears in the rows or the report. `CREDS="a b" /tmp/n.sh` also has program `?` and no flag; `A="x" node /x/h.js` has program `node` (CR1).
+- A3. A hook that runs `/tmp/x.sh`, and one that runs `bash /Users/Shared/y.sh`: `temp` flag, and MA-DEVELOPER-003 HIGH each. A hook under `~/.claude/hooks`: no flag (B3). Hooks that run `$HOME/Downloads/a.sh`, `~/Downloads/b.sh`, `HOME/Downloads/c.sh` with the absolute home folder, and a quoted `"/tmp/q.sh"`: `temp` flag each (B3; F6). Hooks `"/bin/bash" /tmp/x.sh` and `'/bin/bash' /tmp/y.sh`: program `?`, `temp` flag, and MA-DEVELOPER-003 HIGH each (CR5).
 - A4. A hook `echo done >> /tmp/hook.log`, and an MCP server `npx -y @modelcontextprotocol/server-filesystem@1.0.0 ~/Downloads`: no `temp` flag (DR2, TR7).
 - A5. Settings: `defaultMode` `bypassPermissions`; an allow rule `Bash(*)`; an allow rule `Bash`: a setting row each, and MA-DEVELOPER-002 once for the source. `defaultMode` `auto` or `acceptEdits`, `skipDangerousModePermissionPrompt` true, and an allow rule `Bash(git status)`: rows only, no finding (DR15).
 - A6. Unpinned: `npx -y @scope/pkg`, `npx -y pkg`, `npx pkg@latest`, `npx pkg@^1.2`, `uvx pkg`, `pnpm dlx pkg`. Pinned: `npx -y @scope/pkg@1.2.3`, `npx -y pkg@2`, `uvx pkg==1.0`, `uvx --python 3.12 pkg==1.0`, `uvx --from pkg==1 cmd`, `npx -p pkg@1 cmd`, `node /abs/server.js`. MA-DEVELOPER-004 fires once and names the six unpinned servers (DR10, TR7).
