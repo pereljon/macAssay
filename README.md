@@ -1,6 +1,6 @@
 # macAssay
 
-macAssay checks the health and security of a Mac and writes the results to a report. The report is Markdown by default, or JSON, OCSF (Open Cybersecurity Schema Framework), HTML, or CSV on request. It only reads: it changes no settings and fixes nothing. The Markdown report is formatted for review by an LLM (large language model), which can then carry out some or all of the fixes with you.
+macAssay checks the health and security of a Mac and writes the results to a report. The report is Markdown by default, or JSON, OCSF (Open Cybersecurity Schema Framework), HTML, or CSV on request. It only reads: it changes no settings and fixes nothing. The Markdown report is formatted for review by an LLM (large language model). The LLM can then carry out some or all of the fixes with you.
 
 ## Why
 
