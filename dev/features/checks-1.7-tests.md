@@ -240,6 +240,19 @@ An independent reviewer (Opus, high effort, requested by the user) applied the p
 - T9.2 (duplicate A3 and A11 bullets in this file): fixed in round 1.
 - T9.3 (`defaultMode` and the handler type print any cleaned string): dropped. Claude Code accepts only fixed values for both, and neither is in requirement 4's list; not Critical.
 
+## Pre-merge review
+
+An independent reviewer (Opus, high effort) reviewed the whole branch, `ee79914..b9bf073`. It ran `dev/test.sh` (all pass, 13.6 s) and the T2 size check (102,616 of 200,000), and agreed with every drop in the build task reviews. Triage per the development `AGENTS.md`.
+
+- CR1 (Critical; a hook's environment prefix with a quoted value of three or more words, or an escaped space, printed part of the value as the program): fix. Requirement 4, decisions F1 and DR1; trigger: the user writes such a hook.
+- CR2 (Critical; an unquoted `authorized_keys` option value with a comma printed text after the comma as an option name): fix. `AGENTS.md` (No secrets in the report), design check 3; trigger: a hand-edited, malformed line.
+- CR3 (path tricks such as `/System/Volumes/Data/`, `/../`, and `//` defeated check 10's system-folder test): fixed by decision J1, which removes that test. Decision C2; trigger: an attacker who can write `~/Library/LaunchAgents`.
+- CR4 (Apple launchers such as `nohup`, `nice`, and `xargs` escaped check 10): fixed by decision J1 for check 10. For the `AGENTS_JS` `temp` flag, dropped: a user can avoid that flag by choosing any folder outside the temp list, and no requirement names launchers; not Critical.
+- CR5 (a quoted interpreter path, `"/bin/bash" /tmp/x.sh`, skipped the `temp` test): fix. Decisions F6 and B3; trigger: a hook with a quoted interpreter.
+- CR6 (open merge gates: Cursor under F5, M1 to M5, T5.3, T3.1 and the docs): tracked. Cursor and M1 to M5 wait on the user's manual checks; T5.3 is the user's call at the merge; T3.1 and the docs are Task 11.
+- CR7 (a share name holding `@` can show a fragment as the server): dropped. Stripping to the last `@` keeps a password out, which outweighs a cosmetic server name; not Critical.
+- Additions with no requirement: `policyCategoryPasswordChange` in `pw_policy` and one blank line in section 3, both harmless; kept.
+
 ## Results
 
 - B1 (2026-12-02, `feature/checks-1.7` at `b5b5f8d`): `bash -n` passes; `dev/test.sh` passes 852 cases in 12 s; ShellCheck baseline 2 SC2010 and 3 SC2012.
