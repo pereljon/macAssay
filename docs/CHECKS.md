@@ -64,6 +64,7 @@ Other gates and notes:
 
 | Check | What it reads | Needs or skipped by | Findings |
 |---|---|---|---|
+| macOS security support | the major version from `sw_vers -productVersion`, against the list of releases that get security updates written into the script (`MACOS_SUPPORTED`, dated `MACOS_LIST_DATE`) | none | `MA-UPDATES-012` MEDIUM: the release is older than the list and not in it |
 | Software Update settings | `AutomaticCheckEnabled`, `LastFullSuccessfulDate`, `AutomaticDownload`, `AutomaticallyInstallMacOSUpdates`, `CriticalUpdateInstall`, `ConfigDataInstall` in `/Library/Preferences/com.apple.SoftwareUpdate`; `AutoUpdate` in `com.apple.commerce` | none | `MA-UPDATES-003` MEDIUM: checks are off, or the last full check is over 30 days old; `MA-UPDATES-004` MEDIUM: security responses or XProtect data updates are off; `MA-UPDATES-006` LOW: automatic download or App Store auto-update is off; `MA-UPDATES-007` INFO: macOS updates are not installed automatically |
 | `softwareupdate -l` | `softwareupdate -l` (contacts Apple) | `--offline` skips | `MA-UPDATES-001` MEDIUM: macOS updates are available |
 | Outdated Homebrew formulae and casks | `brew outdated`, plain and `--greedy` (contacts Homebrew); runs only when Homebrew is installed | `--offline` skips | `MA-UPDATES-002` LOW: 20 or more outdated packages |
@@ -72,6 +73,7 @@ Other gates and notes:
 | Homebrew cask apps with no quarantine attribute | `xattr -p com.apple.quarantine` on cask apps in `/Applications` and the user's `Applications`; runs only when Homebrew is installed | none | `MA-UPDATES-011` LOW: at least one cask app has no attribute |
 | XProtect versions | `system_profiler SPInstallHistoryDataType` | none | none |
 | XProtect age | `xprotect version` | none | `MA-UPDATES-005` MEDIUM: last updated over 60 days ago |
+| XProtect scans | `xprotect status`: the launch and background scan lines | none; records a skip when the command fails or prints neither line | `MA-UPDATES-013` MEDIUM: a scan is not `enabled` |
 | Non-Apple installs, last 30 days | `/Library/Receipts/InstallHistory.plist`, `pkgutil --pkgs` | none | `MA-UPDATES-008` INFO: at least one non-Apple install |
 
 ## 4. Platform security (Platform)

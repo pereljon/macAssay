@@ -684,6 +684,7 @@ SKIP_IDS=$(printf '%s\n' \
   $'Find My\tMA-PLATFORM-019' \
   $'Firewall stealth mode\tMA-PLATFORM-004' \
   $'Screen lock\tMA-PLATFORM-010' \
+  $'XProtect scans\tMA-UPDATES-013' \
   $'XProtect log search\tMA-EVENTS-001' \
   $'SSH log search\tMA-EVENTS-002' \
   $'7-day log searches (XProtect, SSH)\tMA-EVENTS-001 MA-EVENTS-002')
@@ -832,7 +833,9 @@ GUIDANCE=$(printf '%s\n' \
   $'MA-UPDATES-008\tReview the non-Apple installs listed in section 3 and confirm that you recognise each one.' \
   $'MA-UPDATES-009\tRemove the tap with brew untap if nothing needs it; brew untap deletes the tap\'s files from Homebrew.' \
   $'MA-UPDATES-010\tConfirm that you trust each third-party tap that supplies installed packages, because the tap owner controls the code that brew installs from it.' \
-  $'MA-UPDATES-011\tCheck that each listed app matches its official download, and reinstall it with brew reinstall --cask NAME, which downloads the app again.')
+  $'MA-UPDATES-011\tCheck that each listed app matches its official download, and reinstall it with brew reinstall --cask NAME, which downloads the app again.' \
+  $'MA-UPDATES-012\tUpgrade to a macOS release that still gets security updates in System Settings, General, Software Update, or plan to replace the Mac.' \
+  $'MA-UPDATES-013\tFind which profile or command turned the XProtect scans off, and turn them back on unless a security tool you trust replaces them.')
 guidance() { printf '%s\n' "$GUIDANCE" | awk -F'\t' -v i="$1" '$1 == i {print $2; exit}'; }
 known_id() { printf '%s\n' "$GUIDANCE" | cut -f1 | grep -qxF -- "$1"; }
 # load_accepted FILE: prints ID<TAB>MATCH<TAB>REASON for each entry in an accepted-risk file. The file is read as text,
@@ -1576,6 +1579,25 @@ tcc_report() {
     say "- Privacy permissions (user database): skipped ($(skip_reason "$ul"))"
   elif o=$(sqlite3 -init /dev/null -readonly "$2" "$TCC_SQL" 2>/dev/null); then printf '%s\n' "$o" | block "Privacy permissions granted (user database)"
   else skip "$ul" "not readable, or the database format changed; $FDA_HINT"; say "- Privacy permissions (user database): skipped ($(skip_reason "$ul"))"; fi; }
+# The macOS releases that get security updates, and the month of the list (decision B4 in dev/features/checks-1.7.md).
+# Update both in the first release after each macOS major ships.
+MACOS_SUPPORTED="27 26 15"; MACOS_LIST_DATE=2026-12
+# macos_supported MAJOR: prints supported, unsupported, newer (above every listed release), or unknown (not all digits).
+macos_supported() { local m top=0
+  case "$1" in ''|*[!0-9]*) echo unknown; return 0 ;; esac
+  for m in $MACOS_SUPPORTED; do [ "$1" = "$m" ] && { echo supported; return 0; }; [ "$m" -gt "$top" ] && top=$m; done
+  if [ "$1" -gt "$top" ]; then echo newer; else echo unsupported; fi; }
+# macos_support_text MAJOR: the MA-UPDATES-012 text, with the list and its date.
+macos_support_text() { printf 'macOS %s is not among the releases that get security updates (macAssay list of %s: %s).\n' "$1" "$MACOS_LIST_DATE" "${MACOS_SUPPORTED// /, }"; }
+# xprotect_scans; stdin: xprotect status. Prints KIND<TAB>VALUE for the launch and background scans; VALUE is the word printed.
+xprotect_scans() { awk '/^XProtect launch scans: / {print "launch\t" $4} /^XProtect background scans: / {print "background\t" $4}'; }
+# xprotect_report: the XProtect scan lines and MA-UPDATES-013. A failed xprotect status, or one with neither line, records a skip.
+xprotect_report() { local o k v off=""
+  if o=$(xprotect status 2>/dev/null) && o=$(printf '%s\n' "$o" | xprotect_scans) && [ -n "$o" ]; then
+    while IFS=$'\t' read -r k v; do say "- XProtect $k scans: $(mdesc "$v")"; [ "$v" = enabled ] || off="${off:+$off and }$k"; done <<< "$o"
+    [ -n "$off" ] && finding MA-UPDATES-013 MEDIUM Updates "XProtect $off scans are not enabled."
+  else skip "XProtect scans" "xprotect status failed or printed no scan state"
+    say "- XProtect scans: unreadable (xprotect status failed or printed no scan state)"; fi; return 0; }
 # shellcheck disable=SC2317  # exit runs when the script is executed, not sourced, with MACASSAY_LIB=1.
 [ "${MACASSAY_LIB:-}" = 1 ] && { return 0 2>/dev/null || exit 0; }
 
@@ -1747,6 +1769,10 @@ fi
 
 # ---------- 3. Updates and installs ----------
 h2 "3. Updates and installs"
+MSUP=$(macos_supported "${OSV%%.*}")
+case "$MSUP" in supported) MSL=supported ;; unsupported) MSL="not supported" ;; newer) MSL="newer than the list" ;; *) MSL=unknown ;; esac
+say "- macOS security support: $MSL (list of $MACOS_LIST_DATE)"; say ""
+[ "$MSUP" = unsupported ] && finding MA-UPDATES-012 MEDIUM Updates "$(macos_support_text "${OSV%%.*}")"
 SUP=/Library/Preferences/com.apple.SoftwareUpdate
 supd() { defaults read "$SUP" "$1" 2>/dev/null; }
 SUD=com.apple.SoftwareUpdate
@@ -1805,6 +1831,7 @@ if [ -n "$XPI" ]; then
   say "- XProtect installed: $XPI ($XPD days ago)"
   [ "$XPD" -gt 60 ] && finding MA-UPDATES-005 MEDIUM Updates "XProtect was last updated $XPD days ago."
 else skip "XProtect version" "xprotect version failed or gave no date (exit $XPRC)"; say "- XProtect installed: unreadable (xprotect version gave no date)"; fi
+xprotect_report
 plutil -p /Library/Receipts/InstallHistory.plist 2>/dev/null | recent_installs "$(date -u -v-30d +%Y-%m-%d)" > "$TMP/inst"
 say "- Non-Apple installer packages recorded: $(pkgutil --pkgs 2>/dev/null | grep -vc '^com\.apple\.')"
 if [ -s "$TMP/inst" ]; then block "Non-Apple installs in the last 30 days (date, name, version)" < "$TMP/inst"

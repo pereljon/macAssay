@@ -1972,5 +1972,37 @@ check "1.6 T1 a version with text is not tested" not macos_tested "x26.1"
 check "1.6 T2 remote mode decompresses on the remote side" grep -qF '/usr/bin/base64 -D | /usr/bin/gunzip)\" macassay"' macassay
 check "1.6 T2 the compressed script fits the 10.14 limit with room" [ "$(/usr/bin/gzip -9c < macassay | /usr/bin/base64 | tr -d '\n' | wc -c)" -lt 200000 ]
 
+# Version 1.7 cases (dev/features/checks-1.7-tests.md). Fixtures live in $E; check names start with "1.7 ".
+E="$T/v17"; mkdir -p "$E"
+# e17 NAME FUNCTION ARGS...: runs FUNCTION in a subshell with fresh BODY, FIND, SKIPS, and TMP under $E/NAME.
+e17() { local d="$E/$1"; shift; mkdir -p "$d/tmp"; : > "$d/body"; : > "$d/find"; : > "$d/skips"
+  ( BODY="$d/body"; FIND="$d/find"; SKIPS="$d/skips"; TMP="$d/tmp"; SECT_N=1; "$@" ); }
+
+# U: supported macOS release.
+check "1.7 U1 27, 26, and 15 are supported" [ "$(macos_supported 27)$(macos_supported 26)$(macos_supported 15)" = supportedsupportedsupported ]
+check "1.7 U1 14 and 11 are unsupported" [ "$(macos_supported 14)$(macos_supported 11)" = unsupportedunsupported ]
+check "1.7 U1 28 is newer than the list" [ "$(macos_supported 28)" = newer ]
+( cd "$E" && for v in "" abc 27a '$(touch PWNED)'; do macos_supported "$v"; done ) > "$E/u2" 2>&1
+check "1.7 U2 empty or non-numeric majors are unknown, with no shell error" [ "$(paste -sd, - < "$E/u2")" = unknown,unknown,unknown,unknown ]
+check "1.7 U2 no PWNED file" [ ! -e "$E/PWNED" ]
+check "1.7 U3 the text names the list date and the list" [ "$(macos_support_text 14)" = "macOS 14 is not among the releases that get security updates (macAssay list of 2026-12: 27, 26, 15)." ]
+# X: XProtect scans.
+xp() { printf 'XProtect launch scans: %s\nXProtect background scans: %s\n' "$1" "$2"; }
+check "1.7 X1 both enabled gives two lines" [ "$(xp enabled enabled | xprotect_scans | paste -sd, -)" = $'launch\tenabled,background\tenabled' ]
+( xprotect() { xp enabled enabled; }; e17 x1 xprotect_report )
+check "1.7 X1 both enabled gives no finding" [ ! -s "$E/x1/find" ]
+( xprotect() { xp disabled enabled; }; e17 x2 xprotect_report )
+check "1.7 X2 launch off names launch only" [ "$(cut -f2,4 "$E/x2/find")" = $'MA-UPDATES-013\tXProtect launch scans are not enabled.' ]
+( xprotect() { xp disabled disabled; }; e17 x3 xprotect_report )
+check "1.7 X3 both off gives one finding naming both" [ "$(cut -f4 "$E/x3/find")" = "XProtect launch and background scans are not enabled." ]
+( xprotect() { echo "XProtect version 5300"; }; e17 x4a xprotect_report )
+( xprotect() { return 1; }; e17 x4b xprotect_report )
+check "1.7 X4 neither line records a skip" [ "$(cut -f2,4 "$E/x4a/skips")" = $'XProtect scans\tMA-UPDATES-013' ]
+check "1.7 X4 a failed command records a skip" [ "$(cut -f2 "$E/x4b/skips")" = "XProtect scans" ]
+check "1.7 X4 the line reads unreadable" grep -q '^- XProtect scans: unreadable (' "$E/x4b/body"
+( xprotect() { xp paused enabled; }; e17 x5 xprotect_report )
+check "1.7 X5 an unknown word is printed" grep -qx -- '- XProtect launch scans: paused' "$E/x5/body"
+check "1.7 X5 an unknown word fires the finding" grep -q $'\tMA-UPDATES-013\t' "$E/x5/find"
+
 echo ""
 if [ "$FAILS" -eq 0 ]; then echo "All cases passed."; else echo "$FAILS case(s) failed."; exit 1; fi
