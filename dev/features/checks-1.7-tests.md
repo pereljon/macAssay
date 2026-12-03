@@ -251,6 +251,8 @@ An independent reviewer (Opus, high effort) reviewed the whole branch, `ee79914.
 - CR4 (Apple launchers such as `nohup`, `nice`, and `xargs` escaped check 10): fixed by decision J1 for check 10. For the `AGENTS_JS` `temp` flag, dropped: a user can avoid that flag by choosing any folder outside the temp list, and no requirement names launchers; not Critical.
 - CR5 (a quoted interpreter path, `"/bin/bash" /tmp/x.sh`, skipped the `temp` test): fix. Decisions F6 and B3; trigger: a hook with a quoted interpreter.
 - CR6 (open merge gates: Cursor under F5, M1 to M5, T5.3, T3.1 and the docs): tracked. Cursor and M1 to M5 wait on the user's manual checks; T5.3 is the user's call at the merge; T3.1 and the docs are Task 11.
+- CR1-R (Critical; re-review of the fix wave: seven more prefix shapes, such as `${...}`, `$'...'`, escaped quotes, and a non-breaking space, still printed part of a value as the program, and two hid MA-DEVELOPER-003): fix by decision K1, approved by the user. Requirement 4, decision C2; trigger: a hook with such a prefix.
+- CR2-R (Critical by definition, weak trigger; `\"` in an option-name position of a malformed `authorized_keys` line let a quoted region's text print as names): fix by decision K1, approved by the user. `AGENTS.md` (No secrets in the report).
 - CR7 (a share name holding `@` can show a fragment as the server): dropped. Stripping to the last `@` keeps a password out, which outweighs a cosmetic server name; not Critical.
 - Additions with no requirement: `policyCategoryPasswordChange` in `pw_policy` and one blank line in section 3, both harmless; kept.
 

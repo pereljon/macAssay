@@ -48,6 +48,7 @@ Each requirement traces to `docs/ISSUES.md` (Version 1.7), a user decision of 20
 - 2026-12-02 (F6, approved by the user): `AGENTS_JS` strips quote characters from a word before the temp-folder test, so a quoted path still gives MA-DEVELOPER-003 (C2). Section 12 records a skip when `osascript` fails (requirement 8). Rejected: leaving out either.
 - 2026-12-03 (I1, approved by the user): `net_shares` splits a mount line at the last ` on ` before the last ` (`, not the first. A source that holds ` on ` then stays whole in the source column, where the server step strips it, so no share path or `user:password@` part can leak. A mount point that holds ` on ` is shortened, which is cosmetic. Found by the Task 6 review (T6.1). Rejected: the first ` on `, which leaks an NFS path fragment, and an SMB `user:password@` part unless macOS percent-encodes spaces (unverified).
 - 2026-12-03 (J1, approved by the user): check 10 fires for every `com.apple.*` label in `/Library/LaunchDaemons`, `/Library/LaunchAgents`, and the user's `LaunchAgents`, whatever the program. The pre-merge review showed that the system-folder exemption could be defeated by path tricks and by Apple launchers such as `nohup` (CR3, CR4). Assumption: Apple installs no launch item in these folders (training knowledge; none on the development Mac); the accepted risk is a false MEDIUM where Apple software does. Rejected: adding launchers to the interpreter patterns and normalizing paths, which leaves the list open-ended.
+- 2026-12-03 (K1, approved by the user): a hook command whose first word has the form `NAME=VALUE` prints program `?`, and its `temp` flag checks every quote-stripped word; words split on spaces, tabs, and newlines only. In `ak_options`, a `"` where an option name is expected prints `?` and ends the names. The re-review of the pre-merge fixes found seven more prefix shapes (`${...}`, `$'...'`, escaped quotes, a non-breaking space) that printed part of a value as the program (CR1-R), and an escaped quote in a name position of a malformed line (CR2-R). Rejected: hardening the prefix parser case by case, which stays a parser of shell syntax that the next shape can defeat.
 
 ## Verified facts
 
@@ -133,7 +134,7 @@ Section 3 prints one line: `- macOS security support: supported (list of 2026-12
 3. Otherwise the options run to the first space outside double quotes. They are separated by commas outside double quotes, and a backslash escapes a quote inside a value. The name of each option is the text before `=`.
 4. It prints the line only when the word after the options is a key type. Any other line prints nothing, so a pasted private key or a note never reaches the report (review PR1).
 5. An option name that does not match `^[A-Za-z][A-Za-z0-9-]*$` prints as `?`.
-6. An option value that does not start with `"`, or that has text after its closing quote before a `,` or a blank, prints as `?` and ends the names on that line, so no part of a value is read as a name (pre-merge review CR2).
+6. An option value that does not start with `"`, or that has text after its closing quote before a `,` or a blank, prints as `?` and ends the names on that line, so no part of a value is read as a name (pre-merge review CR2). A `"` where an option name is expected does the same (decision K1).
 
 The existing block in section 6 ("SSH authorized_keys") gains a second block, "SSH authorized_keys options (key type, option names)", only when a line has options. No finding.
 
@@ -276,7 +277,7 @@ Rows, with every empty field printed as `-`:
 
 The program word:
 - For an MCP server, it is `command`.
-- For a command hook, the script splits `command` on spaces, skips leading words of the form `NAME=VALUE`, and takes the next word. A skipped word that opens a quote it does not close, ends in a backslash, or holds `$(` or a backtick makes the prefix ambiguous: the program prints `?`, and the `temp` flag is set if any word of the command, with quotes stripped, is a temp path (pre-merge review CR1; C2 lets the over-flag add a finding but never hide one).
+- For a command hook, the script splits `command` on spaces, tabs, and newlines only. When the first word has the form `NAME=VALUE`, the prefix is never parsed: the program prints `?`, and the `temp` flag is set if any word of the command, with quotes stripped, is a temp path (decision K1; C2 lets the over-flag add a finding but never hide one). Otherwise the program word is the first word.
 
 `PROGRAM` is the base name of that word, printed only when it matches `^[A-Za-z0-9._+-]+$`, otherwise `?`. A handler of another type has `PROGRAM` `-`. No other part of the command, its arguments, or its environment is printed.
 
