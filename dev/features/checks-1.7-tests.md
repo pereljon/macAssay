@@ -66,7 +66,7 @@ The keys are made once with `ssh-keygen` in `$T`: RSA 3072, RSA 1024, ECDSA 256,
 - P4. Signer `Apple`, program `/usr/sbin/nfsd`, port 2049: nothing (B2).
 - P5. No program (empty path), signer `missing`, port 2049 and port 111: nothing. No program on port 6379: MA-NETWORK-010 HIGH (C3, DR4).
 - P6. Program `/sbin/launchd`, signer `Apple`, port 23: MA-NETWORK-010 HIGH. The same on port 111: nothing (C3).
-- P6. A program named `launchd` outside `/sbin`, on port 111: MA-NETWORK-010 MEDIUM, because only `/sbin/launchd` counts as launchd (decision C2).
+- P6b. A program named `launchd` outside `/sbin`, on port 111: MA-NETWORK-010 MEDIUM, because only `/sbin/launchd` counts as launchd (decision C2).
 - P7. Non-Apple `*` port 8080: MA-NETWORK-002, as before.
 - P8. Non-Apple `*` port 9200 with code 200: both MA-NETWORK-001 and MA-NETWORK-010 (B1). The MA-NETWORK-001 text matches today's text exactly (PR9).
 - P9. UDP: non-Apple `*` 11211 gives MA-NETWORK-010 HIGH and no MA-NETWORK-009. Non-Apple `*` 69 gives MA-NETWORK-009 only; MA-SHARING-001 covers TFTP (DR14). The MA-NETWORK-009 text matches today's text exactly (PR9).
@@ -223,6 +223,9 @@ An independent reviewer (Opus, high effort, requested by the user) applied the p
 - T3.4 (`awk -v` interprets backslashes in an account name): dropped. The text stays data through `finding`, and no severity changes; not Critical.
 - T4.1 (a file named like a host key inside `sshd_config.d` is judged by the host-key rule, which ignores write bits): dropped. No trigger: creating it needs root or a folder that others can write, and that folder already gives MA-SHARING-027 HIGH, so no finding is hidden (decision C2); not Critical.
 - T4.2 (a host key that group or others can write but not read gives no finding): dropped. The design names read access only, and no trigger is known; not Critical.
+- T5.1 (the `listener_findings` comment claims a process name cannot pose as launchd, but `ps` reports argv[0], which any process sets): fixed, comment corrected in fix round 1. The pre-existing gap is recorded in `docs/ISSUES.md` (Bugs), per development `AGENTS.md` (Linters: report historical findings in changed code); not Critical.
+- T5.2 (two bullets labelled P6 in this file): fixed by the controller; the second is P6b.
+- T5.3 (commit bodies of `4ffca8a` and `7026794` exceed 72 columns): open until the merge. Development `AGENTS.md` (Commit messages: wrap at 72). Rewording needs a history rewrite on the branch, which the user decides at the merge; later implementers are told the wrap rule.
 
 ## Results
 
