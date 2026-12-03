@@ -2271,6 +2271,17 @@ check "1.7 A10 tabs and newlines replaced" [ "$(awk -F'\t' '/touch PWNED/ {print
 check "1.7 A10 no PWNED file" [ ! -e "$E/PWNED" ]
 check "1.7 A13 a NUL in an event name or a server name gives one intact row" [ "$(grep -cE $'^(hook\tclaude-user\tNul ev\tcommand\tw\.sh|mcp\tclaude-desktop\tnul srv\tstdio\tz)\ttemp$' "$A/rows")" -eq 2 ]
 check "1.7 A13 the NUL rows still give MA-DEVELOPER-003" [ "$(grep -cE 'event Nul ev|server nul srv' "$A/f")" -eq 2 ]
+iconv_ok() { local f; for f in "$@"; do iconv -f UTF-8 -t UTF-8 "$f" > /dev/null 2>&1 || return 1; done; }
+printf '{"hooks": {"E\\u%sv": [{"hooks": [{"type": "command", "command": "/tmp/s.sh"}]}], "AfterSur": [{"hooks": [{"type": "command", "command": "/tmp/after.sh"}]}]}}' d800 > "$A/sur-u.json"
+printf '{"mcpServers": {"k\\u%sk": {"command": "/tmp/k"}, "after-srv": {"command": "/tmp/after"}}}' d800 > "$A/sur-d.json"
+( cd "$E" && LC_ALL=en_US.UTF-8 osascript -l JavaScript -e "$AGENTS_JS" "$A/home" "$INTERP_NAMES" claude-user "$A/sur-u.json" claude-desktop "$A/sur-d.json" ) > "$A/sur-rows" 2>"$A/sur-rows.err"
+( cd "$E" && LC_ALL=en_US.UTF-8 e17 a13s agent_report "$A/sur-rows" ) 2> "$A/sur.err"
+check "1.7 A13 a lone surrogate leaves rows that are valid UTF-8" iconv_ok "$A/sur-rows"
+check "1.7 A13 a lone surrogate: the hooks block lists every row" [ "$(grep -cE '^claude-user  (E v  command  s\.sh|AfterSur  command  after\.sh)$' "$E/a13s/body")" -eq 2 ]
+check "1.7 A13 a lone surrogate: the MCP block lists every row" [ "$(grep -cE '^claude-desktop  (k k  stdio  k|after-srv  stdio  after)$' "$E/a13s/body")" -eq 2 ]
+check "1.7 A13 a lone surrogate: both rows give MA-DEVELOPER-003" [ "$(grep -cE 'event E v\)|server k k ' "$E/a13s/find")" -eq 2 ]
+check "1.7 A13 a lone surrogate: the report step output is valid UTF-8" iconv_ok "$E/a13s/body" "$E/a13s/find"
+check "1.7 A13 a lone surrogate: no illegal byte sequence error" [ -z "$(cat "$A/sur.err" "$A/sur-rows.err" "$E/a13s/body" "$E/a13s/find" | grep 'illegal byte sequence')" ]
 check "1.7 A11 one unreadable row, for the bad file" [ "$(grep '^file' "$A/rows")" = "file	$A/bad.json	unreadable" ]
 check "1.7 A11 no row for the missing or empty file" [ -z "$(grep -E 'missing\.json|empty\.json' "$A/rows")" ]
 ( cd "$E" && e17 a11 agent_report "$A/rows" )

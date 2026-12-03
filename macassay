@@ -1800,7 +1800,7 @@ pw_report() { local o l
     say "- Password policy, minimum length: unreadable (pwpolicy failed or printed no plist)"
     say "- Password policy, lockout: unreadable (pwpolicy failed or printed no plist)"; fi; return 0; }
 # A fixed JXA script. Arguments: HOME, INTERP_NAMES, then LABEL PATH pairs. Prints tab-separated rows; every field has its control
-# characters (tabs, newlines, NUL, C1, U+2028, U+2029) turned into spaces, as c() in REPORT_JS does, and an empty field prints as -:
+# characters (tabs, newlines, NUL, C1, U+2028, U+2029) and UTF-16 surrogate code units turned into spaces, and an empty field prints as -:
 #   hook SOURCE EVENT TYPE PROGRAM FLAGS; mcp SOURCE NAME TRANSPORT PROGRAM FLAGS; setting SOURCE KEY VALUE; file PATH unreadable.
 # JSON.parse runs no code. A missing file prints nothing; a file that cannot be read or parsed prints a file row.
 # PROGRAM is the base name of the program word when the word holds only path characters, else ?. A remote server shows its URL
@@ -1810,7 +1810,7 @@ AGENTS_JS='function run(argv) {
   var home = argv[0], pats = [], out = [], fm = $.NSFileManager.defaultManager;
   argv[1].split(" ").forEach(function (s) { if (s) pats.push(new RegExp("^" + s.replace(/[.+?^\x24{}()|[\]\\]/g, function (m) { return "\\" + m; }).replace(/\*/g, ".*") + "\x24")); });
   var shell = function (n) { return pats.some(function (r) { return r.test(n); }); };
-  var c = function (s) { return String(s === undefined || s === null ? "" : s).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ") || "-"; };
+  var c = function (s) { return String(s === undefined || s === null ? "" : s).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\ud800-\udfff]/g, " ") || "-"; };
   var str = function (s) { return typeof s === "string" ? s : ""; };
   var name = function (w) { return w.substring(w.lastIndexOf("/") + 1); };
   var base = function (w) { var b = name(w); return /^[A-Za-z0-9._+\/~-]+$/.test(w) && /^[A-Za-z0-9._+-]+$/.test(b) ? b : "?"; };
