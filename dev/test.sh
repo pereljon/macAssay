@@ -2038,6 +2038,20 @@ ak_options < "$E/o8" > "$E/o8.out"
 check "1.7 O8 a bad value or a quote in a name position prints ? and stops the names" [ "$(paste -sd'|' - < "$E/o8.out")" = "ssh-ed25519: ?|ssh-ed25519: ?|ssh-ed25519: no-pty, ?|ssh-ed25519: ?|ssh-ed25519: no-pty, ?" ]
 check "1.7 O8 no text after the bad value reaches the output" [ -z "$(grep -E 'SECRET|10\.0\.0\.1' "$E/o8.out")" ]
 check "1.7 O8 the escaped-quote lines print one line each" [ "$(grep -c . "$E/o8.out")" -eq 5 ]
+# O9: the word after the options must be exactly an OpenSSH key type, so an API key never prints as the type.
+printf '%s\n' "OPENAI_API_KEY: sk-proj-SECRET4" "ANTHROPIC_API_KEY=x sk-ant-api03-SECRET5" "a\\\"b\" sk-ant-SECRET3\" ssh-ed25519 $EDK c" \
+  "no-pty ssh-SECRET6 $EDK" "from=\"a\" ecdsa-sha2-SECRETI $EDK" > "$E/o9"
+check "1.7 O9 a word that only starts like a key type prints nothing, and no SECRET text" [ -z "$(ak_options < "$E/o9")" ]
+O9T="ssh-ed25519 ssh-rsa ssh-dss ecdsa-sha2-nistp256 ecdsa-sha2-nistp384 ecdsa-sha2-nistp521 sk-ssh-ed25519@openssh.com sk-ecdsa-sha2-nistp256@openssh.com
+ssh-ed25519-cert-v01@openssh.com ssh-rsa-cert-v01@openssh.com ssh-dss-cert-v01@openssh.com ecdsa-sha2-nistp256-cert-v01@openssh.com
+ecdsa-sha2-nistp384-cert-v01@openssh.com ecdsa-sha2-nistp521-cert-v01@openssh.com sk-ssh-ed25519-cert-v01@openssh.com
+sk-ecdsa-sha2-nistp256-cert-v01@openssh.com"
+o9_after() { local t n=0; for t in $O9T; do [ "$(printf 'no-pty %s %s c\n' "$t" "$EDK" | ak_options)" = "$t: no-pty" ] && n=$((n + 1)); done; echo "$n"; }
+o9_first() { local t; for t in $O9T; do printf '%s %s c\n' "$t" "$EDK"; done | ak_options; }
+o9_near() { local t; for t in ssh-ed25519x ssh-rsa-cert-v01@openssh.com.x sk-ssh-ed25519 ecdsa-sha2-nistp999 ssh-; do printf 'no-pty %s %s c\n' "$t" "$EDK"; done | ak_options; }
+check "1.7 O9 each of the sixteen OpenSSH key types is accepted after the options" [ "$(o9_after)" -eq 16 ]
+check "1.7 O9 a line that starts with any of them has no options" [ -z "$(o9_first)" ]
+check "1.7 O9 a near miss of a key type prints nothing" [ -z "$(o9_near)" ]
 # K: non-Ed25519 and weak SSH keys.
 printf '%s\t%s\t%s\n' a 2048 '(RSA)' b 2047 '(RSA)' c 256 '(ECDSA)' d 256 '(ED25519)' e 256 '(ED25519-SK)' f 256 '(ECDSA-SK)' g 1024 '(DSA)' > "$E/k1"
 key_findings pub < "$E/k1" > "$E/k1.out"
@@ -2221,6 +2235,7 @@ cat > "$A/user.json" <<'EOF'
   "PreCompact": [{"hooks": [{"type": "command", "command": "python3 /tmp/x.py"}]}],
   "SubagentStop": [{"hooks": [{"type": "command", "command": "CREDS=\"user s3cr3tPart extra\" node /x/h.js"}, {"type": "command", "command": "TOKEN=abc\\ secretPart2 run"}, {"type": "command", "command": "K='one s3cr3tSingle two' node /x/h.js"}, {"type": "command", "command": "CREDS=\"a b\" /tmp/n.sh"}, {"type": "command", "command": "A=\"x\" node /x/h.js"}, {"type": "command", "command": "A=$(echo tok ) node /x/h.js"}, {"type": "command", "command": "B=`echo tok2 ` run"}, {"type": "command", "command": "A=$(x y) /Users/Shared/z.sh"}]}],
   "PrefixShapes": [{"hooks": [{"type": "command", "command": "A=\\\"x\" SECRETa \"y node"}, {"type": "command", "command": "A=\\'x' SECRETb 'y node"}, {"type": "command", "command": "A=${T:-a SECRETc b} node"}, {"type": "command", "command": "A=$'x\\' SECRETd ' node"}, {"type": "command", "command": "A=\"${X:-\"a SECRETk b\"}\" node"}, {"type": "command", "command": "A=abc SECRETe node"}, {"type": "command", "command": "A=abc\u000bSECRETf node"}, {"type": "command", "command": "A=abc\u000cSECRETg node"}, {"type": "command", "command": "A=$[ SECRETh ] node"}, {"type": "command", "command": "A=\\\"x\" y \"z /tmp/evil.sh"}, {"type": "command", "command": "A=${T:-a b} /tmp/evil2.sh"}, {"type": "command", "command": "FOO=bar node /x/h.js"}, {"type": "command", "command": "node /x/h.js"}]}],
+  "ShellForms": [{"hooks": [{"type": "command", "command": "A+=x /tmp/evil.sh"}, {"type": "command", "command": "A[0]=x /tmp/evil.sh"}, {"type": "command", "command": "2>&1 /tmp/evil.sh"}, {"type": "command", "command": ">/dev/null /tmp/evil.sh"}, {"type": "command", "command": "</dev/null A=x /tmp/evil.sh"}, {"type": "command", "command": "env A=x /tmp/evil.sh"}, {"type": "command", "command": "env A=x /x/h.js"}]}],
   "SessionEnd": [{"hooks": [{"type": "command", "command": "\"/bin/bash\" /tmp/x.sh"}, {"type": "command", "command": "'/bin/bash' /tmp/y.sh"}]}],
   "Notification": [{"hooks": [{"type": "http", "url": "https://h.example/SECRET8"}, {"type": "prompt", "prompt": "SECRET9"}]}],
   "Ev\tx`$(touch PWNED)\nnext": [{"hooks": [{"type": "command", "command": "true"}]}],
@@ -2267,6 +2282,8 @@ check "1.7 A3 MA-DEVELOPER-003 for each" [ "$(grep -c $'^MA-DEVELOPER-003\tHIGH\
 check "1.7 A2 an ambiguous environment prefix gives program ?, and the temp flag only when a word is a temp path" [ "$(awk -F'\t' '$3 == "SubagentStop" {print $5 ":" $6}' "$A/rows" | paste -sd, -)" = "?:-,?:-,?:-,?:temp,?:-,?:-,?:-,?:temp" ]
 check "1.7 A2 every prefix shape gives program ?; a temp word adds the flag, and FOO=bar node has none" [ "$(awk -F'\t' '$3 == "PrefixShapes" {print $5 ":" $6}' "$A/rows" | paste -sd, -)" = "?:-,?:-,?:-,?:-,?:-,?:-,?:-,?:-,?:-,?:temp,?:temp,?:-,node:-" ]
 check "1.7 A2 MA-DEVELOPER-003 for the two prefix shapes with a temp path" [ "$(grep -c $'^MA-DEVELOPER-003\tHIGH\tAn AI agent hook in claude-user (event PrefixShapes)' "$A/f")" -eq 2 ]
+check "1.7 A2 a program ? or env before a /tmp script gets the temp flag; env with a safe script does not" [ "$(awk -F'\t' '$3 == "ShellForms" {print $5 ":" $6}' "$A/rows" | paste -sd, -)" = "?:temp,?:temp,?:temp,?:temp,?:temp,env:temp,env:-" ]
+check "1.7 A2 MA-DEVELOPER-003 for each of those six hooks" [ "$(grep -c $'^MA-DEVELOPER-003\tHIGH\tAn AI agent hook in claude-user (event ShellForms)' "$A/f")" -eq 6 ]
 check "1.7 A2 MA-DEVELOPER-003 for each ambiguous hook with a temp path" [ "$(grep -c $'^MA-DEVELOPER-003\tHIGH\tAn AI agent hook in claude-user (event SubagentStop)' "$A/f")" -eq 2 ]
 check "1.7 A3 a quoted interpreter path gets the temp flag, program ?" [ "$(awk -F'\t' '$3 == "SessionEnd" {print $5 ":" $6}' "$A/rows" | paste -sd, -)" = "?:temp,?:temp" ]
 check "1.7 A3 MA-DEVELOPER-003 for each quoted interpreter hook" [ "$(grep -c $'^MA-DEVELOPER-003\tHIGH\tAn AI agent hook in claude-user (event SessionEnd)' "$A/f")" -eq 2 ]

@@ -1618,10 +1618,10 @@ xprotect_report() { local o k v off=""
 # quotes separate them, and a backslash escapes a quote inside a value. A value must be in double quotes, with a comma, a blank,
 # or the end of the line right after the closing quote. A double quote where a name is expected breaks the same rule. An option
 # that breaks it prints as ? and ends the names, because the text after it is a value fragment, not a name. A line prints only
-# when the word after the options is a key type, so a pasted private key or free text prints nothing. A name that is not letters,
-# digits, and dashes prints as ?.
+# when the word after the options is exactly an OpenSSH key type (a prefix test would print an API key that starts with sk-), so
+# a pasted private key or free text prints nothing. A name that is not letters, digits, and dashes prints as ?.
 ak_options() { LC_ALL=C awk '
-  function keytype(w) { return w ~ /^(ssh-|ecdsa-sha2-|sk-)/ }
+  function keytype(w) { return w ~ /^(ssh-ed25519|ssh-rsa|ssh-dss|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com)$/ || w ~ /^(ssh-ed25519|ssh-rsa|ssh-dss|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519|sk-ecdsa-sha2-nistp256)-cert-v01@openssh\.com$/ }
   function nm(s) { return s ~ /^[A-Za-z][A-Za-z0-9-]*$/ ? s : "?" }
   function add(s) { names = names (names == "" ? "" : ", ") s }
   function bad() { add("?"); isbad = 1 }
@@ -1808,11 +1808,11 @@ pw_report() { local o l
 #   hook SOURCE EVENT TYPE PROGRAM FLAGS; mcp SOURCE NAME TRANSPORT PROGRAM FLAGS; setting SOURCE KEY VALUE; file PATH unreadable.
 # JSON.parse runs no code. A missing file prints nothing; a file that cannot be read or parsed prints a file row.
 # PROGRAM is the base name of the program word when the word holds only path characters, else ?. A hook command splits on spaces,
-# tabs, and newlines only. When its first word has the form NAME=VALUE, the script does not parse the prefix (decision K1):
-# PROGRAM is ? and FLAGS is temp when any word of the command, quotes removed, is a temp path, so the ambiguity can add a
-# finding and never hides one. A quote character in the program word is ignored when FLAGS looks up the program name. A remote
-# server shows its URL host only. Command text, arguments, environment values, the rest of a URL, headers, and project paths are
-# never printed.
+# tabs, and newlines only. When its first word has the form NAME=VALUE, the script does not parse the prefix (decision K1).
+# Whenever PROGRAM is ?, FLAGS is temp when any word of the command, quotes removed, is a temp path, so an odd command form can
+# add a finding and never hides one. When the program is env, its NAME=VALUE arguments are skipped before the script argument is
+# tested. A quote character in the program word is ignored when FLAGS looks up the program name. A remote server shows its URL
+# host only. Command text, arguments, environment values, the rest of a URL, headers, and project paths are never printed.
 # Each INTERP_NAMES pattern becomes an anchored regex: regex metacharacters are escaped, then * matches any run of characters.
 AGENTS_JS='function run(argv) {
   var home = argv[0], pats = [], out = [], fm = $.NSFileManager.defaultManager;
@@ -1827,10 +1827,11 @@ AGENTS_JS='function run(argv) {
   var exact = function (v) { return /^[0-9]/.test(v) && !/[\^~><*xX| ]/.test(v); };
   var pinned = function (p) { var at = p.indexOf("@", p.charAt(0) === "@" ? 1 : 0), eq = p.indexOf("==");
     return (eq > 0 && exact(p.substring(eq + 2))) || (at > 0 && exact(p.substring(at + 1))); };
+  var assign = /^[A-Za-z_][A-Za-z0-9_]*=/;
   var flags = function (prog, args) {
     var f = [], n = name(prog.replace(/["\x27]/g, "")), i, a, pkg = "", rest = args;
     if (temp(prog)) f.push("temp");
-    else if (shell(n)) { for (i = 0; i < args.length; i++) if (args[i].charAt(0) !== "-") { if (temp(args[i])) f.push("temp"); break; } }
+    else if (shell(n)) { for (i = 0; i < args.length; i++) if (args[i].charAt(0) !== "-" && !(n === "env" && assign.test(args[i]))) { if (temp(args[i])) f.push("temp"); break; } }
     if (n === "pnpm") rest = args[0] === "dlx" ? args.slice(1) : null;
     else if (n !== "npx" && n !== "bunx" && n !== "uvx") rest = null;
     if (rest) {
@@ -1847,8 +1848,9 @@ AGENTS_JS='function run(argv) {
       h[ev].forEach(function (m) { if (!m || !Array.isArray(m.hooks)) return;
         m.hooks.forEach(function (x) { var t = str(x && x.type), p = "", fl = "", w;
           if (t === "command") { w = str(x.command).split(/[ \t\n]+/).filter(function (a) { return a !== ""; });
-            if (w.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(w[0])) { p = "?"; if (w.some(function (a) { return temp(a.replace(/["\x27]/g, "")); })) fl = "temp"; }
-            else if (w.length) { p = base(w[0]); fl = flags(w[0], w.slice(1)); } }
+            if (w.length) { p = assign.test(w[0]) ? "?" : base(w[0]);
+              if (p !== "?") fl = flags(w[0], w.slice(1));
+              else if (w.some(function (a) { return temp(a.replace(/["\x27]/g, "")); })) fl = "temp"; } }
           out.push(["hook", src, c(ev), c(t), c(p), c(fl)].join("\t")); }); }); }); };
   var settings = function (src, d) { var p = d && d.permissions;
     if (p && typeof p.defaultMode === "string") out.push(["setting", src, "defaultMode", c(p.defaultMode)].join("\t"));
