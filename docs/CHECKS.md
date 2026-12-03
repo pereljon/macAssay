@@ -226,6 +226,7 @@ This section gives evidence only; no finding uses its label yet.
 | Check | What it reads | Needs or skipped by | Findings |
 |---|---|---|---|
 | Git global `hooksPath` | `core.hooksPath` in `~/.gitconfig` and `~/.config/git/config`; `git` is never run | none | `MA-DEVELOPER-001` LOW: set |
+| AI agent hooks, MCP servers, and permission settings | `~/.claude/settings.json`, `/Library/Application Support/ClaudeCode/managed-settings.json`, `~/.claude.json`, `~/Library/Application Support/Claude/claude_desktop_config.json`, and `~/.cursor/mcp.json`, parsed with `JSON.parse` in JXA; shows the source, the event or server name, the transport, and the program name or URL host only | none; records a skip for a file that exists but cannot be read or parsed | `MA-DEVELOPER-002` MEDIUM: `defaultMode` is `bypassPermissions`, or an allow rule allows every shell command; `MA-DEVELOPER-003` HIGH: a hook or server runs a program, or a shell runs a script, from a temporary folder, `/Users/Shared`, or Downloads; `MA-DEVELOPER-004` LOW: an MCP server runs `npx`, `bunx`, `uvx`, or `pnpm dlx` with a package that has no exact version |
 
 ## 13. Trust and privacy (Trust)
 

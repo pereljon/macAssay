@@ -122,6 +122,7 @@ Fixtures are JSON files under `$T`, passed to `AGENTS_JS` by path in one `osascr
 - A1. A `PreToolUse` command hook `bash /Users/x/.claude/hooks/check.sh --token SECRET1`: one hook row with program `bash` and flags `-`. `SECRET1` and `check.sh` appear nowhere in the output.
 - A2. Hooks `API_KEY=SECRET5 node hook.js` and `TOKEN=a/SECRET6 run`: programs `node` and `run`; neither `SECRET5` nor `SECRET6` appears (DR1, TR7). A command whose first word is `"$HOME/x y/run.sh"`: program `?`.
 - A3. A hook that runs `/tmp/x.sh`, and one that runs `bash /Users/Shared/y.sh`: `temp` flag, and MA-DEVELOPER-003 HIGH each. A hook under `~/.claude/hooks`: no flag (B3).
+- A3. Hooks that run `$HOME/Downloads/a.sh`, `~/Downloads/b.sh`, `HOME/Downloads/c.sh` with the absolute home folder, and a quoted `"/tmp/q.sh"`: `temp` flag each (B3; F6).
 - A4. A hook `echo done >> /tmp/hook.log`, and an MCP server `npx -y @modelcontextprotocol/server-filesystem@1.0.0 ~/Downloads`: no `temp` flag (DR2, TR7).
 - A5. Settings: `defaultMode` `bypassPermissions`; an allow rule `Bash(*)`; an allow rule `Bash`: a setting row each, and MA-DEVELOPER-002 once for the source. `defaultMode` `auto` or `acceptEdits`, `skipDangerousModePermissionPrompt` true, and an allow rule `Bash(git status)`: rows only, no finding (DR15).
 - A6. Unpinned: `npx -y @scope/pkg`, `npx -y pkg`, `npx pkg@latest`, `npx pkg@^1.2`, `uvx pkg`, `pnpm dlx pkg`. Pinned: `npx -y @scope/pkg@1.2.3`, `npx -y pkg@2`, `uvx pkg==1.0`, `uvx --python 3.12 pkg==1.0`, `uvx --from pkg==1 cmd`, `npx -p pkg@1 cmd`, `node /abs/server.js`. MA-DEVELOPER-004 fires once and names the six unpinned servers (DR10, TR7).
@@ -130,8 +131,10 @@ Fixtures are JSON files under `$T`, passed to `AGENTS_JS` by path in one `osascr
 - A9. `~/.claude.json` with a top-level `mcpServers` and two `projects.<path>.mcpServers` entries: all servers are listed with source `claude-json`; no project path appears.
 - A10. A server name and an event name holding a tab, a newline, a backtick, and `$(touch PWNED)`: one row each, the tab and newline replaced, no `PWNED` file afterward.
 - A11. A file that exists but is not valid JSON: one `unreadable` row, and the shell records a skip. A missing file: no row. An empty object `{}`: no row (TR8).
+- A11. The report step runs inside `$E`, and no `PWNED` file exists afterward.
 - A13. An MCP server name and a hook event name holding `\u0000`, each with a `/tmp` program: MA-DEVELOPER-003 for each, and each row intact with all its fields (PR2).
 - A12. A hook of type `http` and one of type `prompt`: rows with that type and program `-`, and the row still has six fields when read with `IFS=$'\t' read` (DR8, TR6).
+- A14. A hook `python3 /tmp/x.py` and an MCP server with command `perl5.34` and a `/tmp` script argument: `temp` flag each, because `INTERP_NAMES` holds base-name patterns such as `python*` and `perl*` (T7.1).
 
 ### Manual checks
 
@@ -240,3 +243,5 @@ An independent reviewer (Opus, high effort, requested by the user) applied the p
 
 - B1 (2026-12-02, `feature/checks-1.7` at `b5b5f8d`): `bash -n` passes; `dev/test.sh` passes 852 cases in 12 s; ShellCheck baseline 2 SC2010 and 3 SC2012.
 - K4 assumption (2026-12-02): ssh-keygen -l in OpenSSH 10.5 skips a hand-built DSA line in authorized_keys and exits 0, so the check cannot see a DSA key there or in ~/.ssh/*.pub.
+- T9 Claude path assumption (2026-12-03, `feature/checks-1.7`): `https://code.claude.com/docs/en/mcp.md` says user-scope servers are stored in `~/.claude.json` and shows local-scope servers at `projects.<project path>.mcpServers` in that file. It shows no JSON for user scope, so the top-level `mcpServers` key for user scope is not confirmed; M2 decides. `~/.claude.json` was not read.
+- T9 Cursor path assumption (2026-12-03): not confirmed from Cursor's own documentation; M2 decides. `https://cursor.com/docs/context/mcp`, `https://cursor.com/docs/mcp`, `https://cursor.com/docs/mcp.md`, and `https://cursor.com/help/customization/mcp.md` each answer 308 and redirect to `docs.grok.com`; `https://docs.cursor.com/context/mcp` redirects to `https://cursor.com/docs`. The `docs.grok.com` page (`https://docs.grok.com/build/agents-window/mcp`) documents another product. It says to create `~/.cursor/mcp.json` in the home folder, shows a top-level `mcpServers` object, and says it also reads `.cursor/mcp.json` for compatibility. A web search summary also states `~/.cursor/mcp.json` with a project `.cursor/mcp.json`. The Cursor entry stays (decision F5).

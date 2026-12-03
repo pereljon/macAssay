@@ -690,6 +690,7 @@ SKIP_IDS=$(printf '%s\n' \
   $'Network shares\t' \
   $'Privileged helper signatures\tMA-PERSISTENCE-024' \
   $'Password policy\t' \
+  $'AI agent settings\tMA-DEVELOPER-002 MA-DEVELOPER-003 MA-DEVELOPER-004' \
   $'XProtect log search\tMA-EVENTS-001' \
   $'SSH log search\tMA-EVENTS-002' \
   $'7-day log searches (XProtect, SSH)\tMA-EVENTS-001 MA-EVENTS-002')
@@ -742,6 +743,9 @@ GUIDANCE=$(printf '%s\n' \
   $'MA-CREDENTIALS-009\tFind the hosts with StrictHostKeyChecking no in your ssh config, and remove it unless the host is a throwaway test machine.' \
   $'MA-CREDENTIALS-010\tReplace each listed RSA or ECDSA key with an Ed25519 key from ssh-keygen -t ed25519, and update the authorized_keys files that list the old key.' \
   $'MA-DEVELOPER-001\tRead the scripts in the global core.hooksPath folder named in your git config, because Git runs them in every repository.' \
+  $'MA-DEVELOPER-002\tSet defaultMode back to default or acceptEdits and replace allow rules for all of Bash with rules for exact commands in the Claude Code settings.' \
+  $'MA-DEVELOPER-003\tRead the program in the temporary, shared, or Downloads folder, then move it to a folder only you can write, or remove it.' \
+  $'MA-DEVELOPER-004\tPin each listed MCP server package to an exact version, such as pkg@1.2.3, so a server start cannot fetch new code.' \
   $'MA-EVENTS-001\tRead the XProtect messages in section 14, identify the file or app that they name, and remove it if it is still present.' \
   $'MA-EVENTS-002\tCheck the SSH sign-in sources in the logs, and limit SSH to known users or turn Remote Login off.' \
   $'MA-HEALTH-001\tCheck which processes use the most memory in Activity Monitor, and close apps or add memory if swap stays high.' \
@@ -1795,6 +1799,101 @@ pw_report() { local o l
   else skip "Password policy" "pwpolicy getaccountpolicies failed or printed no plist"
     say "- Password policy, minimum length: unreadable (pwpolicy failed or printed no plist)"
     say "- Password policy, lockout: unreadable (pwpolicy failed or printed no plist)"; fi; return 0; }
+# A fixed JXA script. Arguments: HOME, INTERP_NAMES, then LABEL PATH pairs. Prints tab-separated rows; every field has its control
+# characters (tabs, newlines, NUL, C1, U+2028, U+2029) turned into spaces, as c() in REPORT_JS does, and an empty field prints as -:
+#   hook SOURCE EVENT TYPE PROGRAM FLAGS; mcp SOURCE NAME TRANSPORT PROGRAM FLAGS; setting SOURCE KEY VALUE; file PATH unreadable.
+# JSON.parse runs no code. A missing file prints nothing; a file that cannot be read or parsed prints a file row.
+# PROGRAM is the base name of the program word when the word holds only path characters, else ?. A remote server shows its URL
+# host only. Command text, arguments, environment values, the rest of a URL, headers, and project paths are never printed.
+# Each INTERP_NAMES pattern becomes an anchored regex: regex metacharacters are escaped, then * matches any run of characters.
+AGENTS_JS='function run(argv) {
+  var home = argv[0], pats = [], out = [], fm = $.NSFileManager.defaultManager;
+  argv[1].split(" ").forEach(function (s) { if (s) pats.push(new RegExp("^" + s.replace(/[.+?^\x24{}()|[\]\\]/g, function (m) { return "\\" + m; }).replace(/\*/g, ".*") + "\x24")); });
+  var shell = function (n) { return pats.some(function (r) { return r.test(n); }); };
+  var c = function (s) { return String(s === undefined || s === null ? "" : s).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ") || "-"; };
+  var str = function (s) { return typeof s === "string" ? s : ""; };
+  var name = function (w) { return w.substring(w.lastIndexOf("/") + 1); };
+  var base = function (w) { var b = name(w); return /^[A-Za-z0-9._+\/~-]+$/.test(w) && /^[A-Za-z0-9._+-]+$/.test(b) ? b : "?"; };
+  var tmp = /^(\/tmp\/|\/private\/tmp\/|\/var\/folders\/|\/private\/var\/folders\/|\/Users\/Shared\/|~\/Downloads\/|\x24HOME\/Downloads\/)/;
+  var temp = function (w) { w = w.replace(/^["\x27]+|["\x27]+$/g, ""); return tmp.test(w) || w.indexOf(home + "/Downloads/") === 0; };
+  var exact = function (v) { return /^[0-9]/.test(v) && !/[\^~><*xX| ]/.test(v); };
+  var pinned = function (p) { var at = p.indexOf("@", p.charAt(0) === "@" ? 1 : 0), eq = p.indexOf("==");
+    return (eq > 0 && exact(p.substring(eq + 2))) || (at > 0 && exact(p.substring(at + 1))); };
+  var flags = function (prog, args) {
+    var f = [], n = name(prog), i, a, pkg = "", rest = args;
+    if (temp(prog)) f.push("temp");
+    else if (shell(n)) { for (i = 0; i < args.length; i++) if (args[i].charAt(0) !== "-") { if (temp(args[i])) f.push("temp"); break; } }
+    if (n === "pnpm") rest = args[0] === "dlx" ? args.slice(1) : null;
+    else if (n !== "npx" && n !== "bunx" && n !== "uvx") rest = null;
+    if (rest) {
+      for (i = 0; i < rest.length; i++) if (rest[i] === "-p" || rest[i] === "--package" || rest[i] === "--from") { pkg = str(rest[i + 1]); break; }
+      if (!pkg) for (i = 0; i < rest.length; i++) { a = rest[i];
+        if (a === "--python" || a === "--with") { i++; continue; }
+        if (a.charAt(0) !== "-") { pkg = a; break; } }
+      if (pkg && !pinned(pkg)) f.push("unpinned");
+    }
+    return f.join(","); };
+  var words = function (cmd) { var w = cmd.split(/\s+/).filter(function (x) { return x !== ""; }), i = 0;
+    while (i < w.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(w[i])) i++;
+    return w.slice(i); };
+  var hooks = function (src, d) { var h = d && d.hooks;
+    if (!h || typeof h !== "object") return;
+    Object.keys(h).forEach(function (ev) { if (!Array.isArray(h[ev])) return;
+      h[ev].forEach(function (m) { if (!m || !Array.isArray(m.hooks)) return;
+        m.hooks.forEach(function (x) { var t = str(x && x.type), p = "", fl = "", w;
+          if (t === "command") { w = words(str(x.command)); if (w.length) { p = base(w[0]); fl = flags(w[0], w.slice(1)); } }
+          out.push(["hook", src, c(ev), c(t), c(p), c(fl)].join("\t")); }); }); }); };
+  var settings = function (src, d) { var p = d && d.permissions;
+    if (p && typeof p.defaultMode === "string") out.push(["setting", src, "defaultMode", c(p.defaultMode)].join("\t"));
+    if (d && d.skipDangerousModePermissionPrompt === true) out.push(["setting", src, "skipDangerousModePermissionPrompt", "true"].join("\t"));
+    if (p && Array.isArray(p.allow)) p.allow.forEach(function (r) { if (r === "Bash" || r === "Bash(*)") out.push(["setting", src, "allow-all-bash", r].join("\t")); }); };
+  var servers = function (src, m) {
+    if (!m || typeof m !== "object" || Array.isArray(m)) return;
+    Object.keys(m).forEach(function (k) { var s = m[k] || {}, t = str(s.type), cmd = str(s.command), p = "", fl = "", u;
+      if (typeof s.url === "string") { u = $.NSURL.URLWithString(s.url); p = (u.isNil() || u.host.isNil()) ? "" : u.host.js; }
+      else if (cmd) { p = base(cmd); fl = flags(cmd, Array.isArray(s.args) ? s.args.map(str) : []); }
+      out.push(["mcp", src, c(k), c(t || (cmd ? "stdio" : "")), c(p), c(fl)].join("\t")); }); };
+  for (var i = 2; i + 1 < argv.length; i += 2) {
+    var src = argv[i], f = argv[i + 1];
+    if (!fm.fileExistsAtPath(f)) continue;
+    try {
+      var t = $.NSString.stringWithContentsOfFileEncodingError(f, $.NSUTF8StringEncoding, null);
+      if (t.isNil()) throw new Error("read");
+      var d = JSON.parse(t.js);
+      if (src === "claude-user" || src === "claude-managed") { hooks(src, d); settings(src, d); }
+      else { servers(src, d && d.mcpServers);
+        if (src === "claude-json" && d && d.projects && typeof d.projects === "object")
+          Object.keys(d.projects).forEach(function (k) { servers(src, d.projects[k] && d.projects[k].mcpServers); }); }
+    } catch (e) { out.push(["file", c(f), "unreadable"].join("\t")); }
+  }
+  return out.join("\n");
+}'
+# agent_rows HOME: AGENTS_JS rows for the five fixed AI agent files. Fails when osascript fails.
+agent_rows() { osascript -l JavaScript -e "$AGENTS_JS" "$1" "$INTERP_NAMES" claude-user "$1/.claude/settings.json" \
+  claude-managed "/Library/Application Support/ClaudeCode/managed-settings.json" claude-json "$1/.claude.json" \
+  claude-desktop "$1/Library/Application Support/Claude/claude_desktop_config.json" cursor "$1/.cursor/mcp.json" 2>/dev/null; }
+# agent_findings; stdin: AGENTS_JS rows. Prints ID<TAB>SEVERITY<TAB>TEXT: MA-DEVELOPER-002 once per source with bypassPermissions or
+# an allow rule for every shell command; MA-DEVELOPER-003 per hook or server with the temp flag; MA-DEVELOPER-004 once per source
+# that has servers with the unpinned flag. auto mode and skipDangerousModePermissionPrompt give no finding.
+agent_findings() { LC_ALL=C awk -F'\t' '
+  function add(a, s, v) { if (!(s in seen)) { seen[s] = 1; o[++no] = s }; a[s] = a[s] (a[s] == "" ? "" : ", ") v }
+  function flag(f, w) { return ("," f ",") ~ ("," w ",") }
+  $1 == "setting" && $3 == "defaultMode" && $4 == "bypassPermissions" { add(byp, $2, "defaultMode bypassPermissions") }
+  $1 == "setting" && $3 == "allow-all-bash" { add(byp, $2, "allow rule " $4) }
+  $1 == "hook" && flag($6, "temp") { print "MA-DEVELOPER-003\tHIGH\tAn AI agent hook in " $2 " (event " $3 ") runs a program or script from a temporary, shared, or Downloads folder: " $5 "." }
+  $1 == "mcp" && flag($6, "temp") { print "MA-DEVELOPER-003\tHIGH\tThe MCP server " $3 " in " $2 " runs a program or script from a temporary, shared, or Downloads folder: " $5 "." }
+  $1 == "mcp" && flag($6, "unpinned") { add(unp, $2, $3) }
+  END { for (i = 1; i <= no; i++) { s = o[i]
+      if (s in byp) print "MA-DEVELOPER-002\tMEDIUM\tAI agent settings in " s " let the agent act without asking: " byp[s] "."
+      if (s in unp) print "MA-DEVELOPER-004\tLOW\tMCP servers in " s " run a package with no exact version, so a start can fetch new code: " unp[s] "." } }'; }
+# agent_report FILE: the AI agent blocks, setting lines, and findings from AGENTS_JS rows in FILE; a skip for each unreadable file.
+agent_report() { local s k v p
+  awk -F'\t' '$1 == "hook" {print $2 "  " $3 "  " $4 "  " $5}' "$1" | block "AI agent hooks (source, event, type, program)"
+  awk -F'\t' '$1 == "mcp" {print $2 "  " $3 "  " $4 "  " $5}' "$1" | block "MCP servers (source, name, transport, program or host)"
+  while IFS=$'\t' read -r s k v; do say "- AI agent setting in $(mdesc "$s"): $(mdesc "$k") = $(mdesc "$v")"; done < <(awk -F'\t' '$1 == "setting" {print $2 "\t" $3 "\t" $4}' "$1")
+  agent_findings < "$1" | while IFS=$'\t' read -r id sv tx; do finding "$id" "$sv" Developer "$tx"; done
+  while IFS= read -r p; do skip "AI agent settings" "$p could not be read or parsed"; say "- AI agent settings file $(mdesc "$p"): unreadable (could not be read or parsed)"
+  done < <(awk -F'\t' '$1 == "file" && $3 == "unreadable" {print $2}' "$1"); return 0; }
 # shellcheck disable=SC2317  # exit runs when the script is executed, not sourced, with MACASSAY_LIB=1.
 [ "${MACASSAY_LIB:-}" = 1 ] && { return 0 2>/dev/null || exit 0; }
 
@@ -2652,6 +2751,8 @@ h2 "12. Shell, developer and AI tools"
 HP=$(for f in "$THOME/.gitconfig" "$THOME/.config/git/config"; do [ -f "$f" ] && git_hooks_path "$f"; done | paste -sd, -)
 say "- Git global hooksPath: $(mdesc "${HP:-not set}")"
 [ -n "$HP" ] && finding MA-DEVELOPER-001 LOW Developer "Git runs hooks from a global hooksPath for every repository: $HP"
+if agent_rows "$THOME" > "$TMP/agents"; then agent_report "$TMP/agents"
+else skip "AI agent settings" "osascript failed"; say "- AI agent settings: unreadable (osascript failed)"; fi
 
 # ---------- 13. Trust and privacy ----------
 h2 "13. Trust and privacy"

@@ -2202,5 +2202,86 @@ check "1.7 Y4 output that is not a plist fails" not pw_policy "$E/y4"
 check "1.7 Y4 empty output records a skip and two unreadable lines" [ "$(cut -f2 "$E/y4a/skips")$(grep -c ': unreadable (' "$E/y4a/body")" = "Password policy2" ]
 check "1.7 Y4 a non-plist records a skip" [ "$(cut -f2 "$E/y4b/skips")" = "Password policy" ]
 
+# A: AI-agent hooks, MCP servers, and confirmation settings. Every fixture goes to one osascript call (TR9).
+A="$E/agents"; mkdir -p "$A/home"
+cat > "$A/user.json" <<'EOF'
+{"hooks": {
+  "PreToolUse": [{"hooks": [{"type": "command", "command": "bash /Users/x/.claude/hooks/check.sh --token SECRET1"}]}],
+  "PostToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "API_KEY=SECRET5 node hook.js"}, {"type": "command", "command": "TOKEN=a/SECRET6 run"}, {"type": "command", "command": "\"$HOME/x y/run.sh\" go"}]}],
+  "Stop": [{"hooks": [{"type": "command", "command": "/tmp/x.sh"}, {"type": "command", "command": "bash /Users/Shared/y.sh"}, {"type": "command", "command": "~/.claude/hooks/ok.sh"}, {"type": "command", "command": "echo done >> /tmp/hook.log"}]}],
+  "SessionStart": [{"hooks": [{"type": "command", "command": "$HOME/Downloads/a.sh"}, {"type": "command", "command": "~/Downloads/b.sh"}, {"type": "command", "command": "HOMEDIR/Downloads/c.sh"}, {"type": "command", "command": "\"/tmp/q.sh\""}]}],
+  "PreCompact": [{"hooks": [{"type": "command", "command": "python3 /tmp/x.py"}]}],
+  "Notification": [{"hooks": [{"type": "http", "url": "https://h.example/SECRET8"}, {"type": "prompt", "prompt": "SECRET9"}]}],
+  "Ev\tx`$(touch PWNED)\nnext": [{"hooks": [{"type": "command", "command": "true"}]}],
+  "Nul\u0000ev": [{"hooks": [{"type": "command", "command": "/tmp/w.sh"}]}]
+ },
+ "permissions": {"defaultMode": "bypassPermissions", "allow": ["Bash(*)", "Bash", "Bash(git status)"]}}
+EOF
+sed -i "" "s#HOMEDIR#$A/home#" "$A/user.json"
+cat > "$A/managed.json" <<'EOF'
+{"permissions": {"defaultMode": "auto", "allow": ["Bash(git status)"]}, "skipDangerousModePermissionPrompt": true}
+EOF
+cat > "$A/claude.json" <<'EOF'
+{"mcpServers": {"top": {"command": "node", "args": ["/abs/top.js"]},
+  "envy": {"command": "/opt/bin/srv", "args": ["--key", "SECRET3"], "env": {"API_KEY": "SECRET2"}},
+  "r1": {"type": "http", "url": "https://mcp.example.com/path?token=SECRET4", "headers": {"Authorization": "Bearer SECRET10"}},
+  "r2": {"type": "sse", "url": "https://user:SECRET7@mcp2.example.com/", "headers": {"X": "SECRET11"}},
+  "r3": {"type": "http", "url": "http://exa mple.com/"},
+  "S\tx`$(touch PWNED)\nnext": {"command": "/tmp/evil"}},
+ "projects": {"/Users/x/SECRETPROJ1": {"mcpServers": {"p1": {"command": "uvx", "args": ["pkg==1.0"]}}},
+              "/Users/x/SECRETPROJ2": {"mcpServers": {"p2": {"command": "node", "args": ["/abs/p2.js"]}}}}}
+EOF
+cat > "$A/desktop.json" <<'EOF'
+{"mcpServers": {
+  "u1": {"command": "npx", "args": ["-y", "@scope/pkg"]}, "u2": {"command": "npx", "args": ["-y", "pkg"]},
+  "u3": {"command": "npx", "args": ["pkg@latest"]}, "u4": {"command": "npx", "args": ["pkg@^1.2"]},
+  "u5": {"command": "uvx", "args": ["pkg"]}, "u6": {"command": "pnpm", "args": ["dlx", "pkg"]},
+  "k1": {"command": "npx", "args": ["-y", "@scope/pkg@1.2.3"]}, "k2": {"command": "npx", "args": ["-y", "pkg@2"]},
+  "k3": {"command": "uvx", "args": ["pkg==1.0"]}, "k4": {"command": "uvx", "args": ["--python", "3.12", "pkg==1.0"]},
+  "k5": {"command": "uvx", "args": ["--from", "pkg==1", "cmd"]}, "k6": {"command": "npx", "args": ["-p", "pkg@1", "cmd"]},
+  "k7": {"command": "node", "args": ["/abs/server.js"]},
+  "fs": {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem@1.0.0", "~/Downloads"]},
+  "pl": {"command": "perl5.34", "args": ["/tmp/s.pl"]},
+  "nul\u0000srv": {"command": "/tmp/z"}}}
+EOF
+printf '{"mcpServers": {' > "$A/bad.json"; printf '{}' > "$A/empty.json"
+( cd "$E" && osascript -l JavaScript -e "$AGENTS_JS" "$A/home" "$INTERP_NAMES" claude-user "$A/user.json" claude-managed "$A/managed.json" \
+  claude-json "$A/claude.json" claude-desktop "$A/desktop.json" cursor "$A/bad.json" cursor "$A/missing.json" cursor "$A/empty.json" ) > "$A/rows" 2>"$A/rows.err"
+agent_findings < "$A/rows" > "$A/f"
+check "1.7 A1 the PreToolUse hook names bash only" grep -q $'^hook\tclaude-user\tPreToolUse\tcommand\tbash\t-$' "$A/rows"
+check "1.7 A1 no secret or script name" [ -z "$(grep -E 'SECRET|check\.sh' "$A/rows" "$A/f")" ]
+check "1.7 A2 environment prefixes are skipped" [ "$(awk -F'\t' '$3 == "PostToolUse" {print $5}' "$A/rows" | paste -sd, -)" = "node,run,?" ]
+check "1.7 A3 /tmp and /Users/Shared hooks get the temp flag" [ "$(awk -F'\t' '$3 == "Stop" {print $5 ":" $6}' "$A/rows" | paste -sd, -)" = "x.sh:temp,bash:temp,ok.sh:-,echo:-" ]
+check "1.7 A3 MA-DEVELOPER-003 for each" [ "$(grep -c $'^MA-DEVELOPER-003\tHIGH\tAn AI agent hook in claude-user (event Stop)' "$A/f")" -eq 2 ]
+check "1.7 A3 the three Downloads forms and a quoted path get the temp flag" [ "$(awk -F'\t' '$3 == "SessionStart" {print $6}' "$A/rows" | paste -sd, -)" = temp,temp,temp,temp ]
+check "1.7 A4 a log file and a served folder are not temp" grep -q $'^mcp\tclaude-desktop\tfs\tstdio\tnpx\t-$' "$A/rows"
+check "1.7 A5 three setting rows for claude-user" [ "$(awk -F'\t' '$1 == "setting" && $2 == "claude-user" {print $3 "=" $4}' "$A/rows" | paste -sd, -)" = "defaultMode=bypassPermissions,allow-all-bash=Bash(*),allow-all-bash=Bash" ]
+check "1.7 A5 MA-DEVELOPER-002 once for claude-user" [ "$(grep '^MA-DEVELOPER-002' "$A/f" | cut -f3)" = "AI agent settings in claude-user let the agent act without asking: defaultMode bypassPermissions, allow rule Bash(*), allow rule Bash." ]
+check "1.7 A5 auto and the prompt setting are rows only" [ "$(awk -F'\t' '$1 == "setting" && $2 == "claude-managed" {print $3 "=" $4}' "$A/rows" | paste -sd, -)" = "defaultMode=auto,skipDangerousModePermissionPrompt=true" ]
+check "1.7 A5 acceptEdits gives no finding" [ -z "$(printf 'setting\tclaude-user\tdefaultMode\tacceptEdits\n' | agent_findings)" ]
+check "1.7 A6 MA-DEVELOPER-004 once, naming the six unpinned servers" [ "$(grep '^MA-DEVELOPER-004' "$A/f" | cut -f3)" = "MCP servers in claude-desktop run a package with no exact version, so a start can fetch new code: u1, u2, u3, u4, u5, u6." ]
+check "1.7 A6 one MA-DEVELOPER-004 row" [ "$(grep -c '^MA-DEVELOPER-004' "$A/f")" -eq 1 ]
+check "1.7 A7 no env or argument secret" [ -z "$(grep -E 'SECRET[23]' "$A/rows")" ]
+check "1.7 A8 remote servers show the host only" [ "$(awk -F'\t' '$3 ~ /^r[123]$/ {print $3 ":" $4 ":" $5}' "$A/rows" | paste -sd, -)" = "r1:http:mcp.example.com,r2:sse:mcp2.example.com,r3:http:-" ]
+check "1.7 A8 no token, password, path, or header" [ -z "$(grep -E 'SECRET|/path|user:' "$A/rows")" ]
+check "1.7 A9 every claude.json server is listed" [ "$(awk -F'\t' '$1 == "mcp" && $2 == "claude-json" {print $3}' "$A/rows" | grep -c .)" -eq 8 ]
+check "1.7 A9 no project path" hasnt "$A/rows" SECRETPROJ
+check "1.7 A10 one hook row and one server row for the hostile names" [ "$(grep -c 'touch PWNED' "$A/rows")" -eq 2 ]
+check "1.7 A10 tabs and newlines replaced" [ "$(awk -F'\t' '/touch PWNED/ {print NF}' "$A/rows" | paste -sd, -)" = 6,6 ]
+check "1.7 A10 no PWNED file" [ ! -e "$E/PWNED" ]
+check "1.7 A13 a NUL in an event name or a server name gives one intact row" [ "$(grep -cE $'^(hook\tclaude-user\tNul ev\tcommand\tw\.sh|mcp\tclaude-desktop\tnul srv\tstdio\tz)\ttemp$' "$A/rows")" -eq 2 ]
+check "1.7 A13 the NUL rows still give MA-DEVELOPER-003" [ "$(grep -cE 'event Nul ev|server nul srv' "$A/f")" -eq 2 ]
+check "1.7 A11 one unreadable row, for the bad file" [ "$(grep '^file' "$A/rows")" = "file	$A/bad.json	unreadable" ]
+check "1.7 A11 no row for the missing or empty file" [ -z "$(grep -E 'missing\.json|empty\.json' "$A/rows")" ]
+( cd "$E" && e17 a11 agent_report "$A/rows" )
+check "1.7 A11 the shell records a skip" [ "$(cut -f2 "$E/a11/skips")" = "AI agent settings" ]
+check "1.7 A11 the report step runs no text from the files" [ ! -e "$E/PWNED" ]
+check "1.7 A12 http and prompt hooks have type and program -" [ "$(awk -F'\t' '$3 == "Notification" {print $4 ":" $5 ":" $6}' "$A/rows" | paste -sd, -)" = "http:-:-,prompt:-:-" ]
+IFS=$'\t' read -r _ _ _ A12T A12P A12F <<< "$(grep $'\tNotification\thttp\t' "$A/rows")"
+check "1.7 A12 six fields when read with IFS=tab" [ "$A12T:$A12P:$A12F" = "http:-:-" ]
+check "1.7 A14 a versioned interpreter gets the temp flag in a hook and in a server" [ "$(awk -F'\t' '($1 == "hook" && $3 == "PreCompact") || ($1 == "mcp" && $3 == "pl") {print $5 ":" $6}' "$A/rows" | paste -sd, -)" = "python3:temp,perl5.34:temp" ]
+check "1.7 A osascript printed no error" [ ! -s "$A/rows.err" ]
+check "1.7 A the report holds no secret" [ -z "$(cat "$E/a11/body" "$E/a11/find" | grep -E 'SECRET')" ]
+
 echo ""
 if [ "$FAILS" -eq 0 ]; then echo "All cases passed."; else echo "$FAILS case(s) failed."; exit 1; fi
