@@ -1678,8 +1678,9 @@ port_risk() {
   esac; return 0; }
 # listener_findings PROTO HOST PORT PATH SIGNER CODE: prints ID<TAB>SEVERITY<TAB>TEXT rows for one listener that other devices reach.
 # An Apple program other than launchd gives nothing (B2). launchd, or no program, on 111 or 2049 gives nothing: macOS serves those
-# itself (C3). Only /sbin/launchd counts as launchd, so a program name cannot hide a finding (C2). A port in port_risk gives
-# MA-NETWORK-010 in place of MA-NETWORK-002 or MA-NETWORK-009 (B1). MA-NETWORK-001 keeps its own rule. CODE is the HTTP code, or - for UDP.
+# itself (C3). launchd means the path /sbin/launchd, not a base name. The path comes from ps, which a process can set (see
+# docs/ISSUES.md). A port in port_risk gives MA-NETWORK-010 in place of MA-NETWORK-002 or MA-NETWORK-009 (B1). MA-NETWORK-001
+# keeps its own rule. CODE is the HTTP code, or - for UDP.
 listener_findings() { local proto="$1" host="$2" port="$3" path="$4" s="$5" code="$6" r prog p
   [ "$s" = Apple ] && [ "$path" != /sbin/launchd ] && return 0
   { [ "$path" = /sbin/launchd ] || [ -z "$path" ]; } && { [ "$port" = 111 ] || [ "$port" = 2049 ]; } && return 0
