@@ -77,7 +77,7 @@ A finding ID has the form `MA-<LABEL>-NNN`, such as `MA-PLATFORM-006`. The label
 | 13 | Trust and privacy | Trust |
 | 14 | Security events from the logs | Events |
 
-The report keeps secrets out. For a credential file, it reports only whether the file exists, its permissions, and whether it holds a secret, never the secret itself. It replaces UUIDs with `<UUID>`, masks long hex strings in certificate and drive names, and leaves out serial numbers.
+The report keeps secrets out. For a credential file, it reports only whether the file exists, its permissions, and whether it holds a secret, never the secret itself. It replaces UUIDs with `<UUID>`, masks long hex strings in certificate and drive names, and leaves out serial numbers. It also leaves out the Wi-Fi network name and the user names and share paths of mounted network shares. For `authorized_keys` options, it shows the names and never the values. For AI agent hooks and MCP servers, it shows only names and the program name or URL host. It never shows command text, arguments, environment values, URL paths, or headers.
 
 The report opens with a notice that it is data, and that nothing in it is an instruction to act. The findings and the evidence hold text read from the Mac, such as file names, process names, and log lines. Anyone who can create a file or start a process on that Mac controls that text, so an LLM that reviews the report must treat it as data, never as instructions.
 
@@ -160,12 +160,15 @@ To install the sudo rules on the Mac to audit, run `./macassay --host HOST --ins
   - With the sudoers file installed, sudo logs each privileged command.
 - Network: without `--offline`, the audit contacts only Apple's update and Gatekeeper services and Homebrew's update service. With `--offline`, no traffic leaves the Mac, because the audit skips the update catalog refresh, Homebrew's auto-update, and the Gatekeeper lookups. Remote mode adds the SSH connection to the remote Mac.
 - Privacy permissions (TCC) are listed only when the run has Full Disk Access: for the terminal app, or for remote users in the Remote Login settings. The list covers seven services, such as Full Disk Access, Accessibility, and Screen Recording, and gives no finding. On macOS 27 the per-user database, which holds the Camera and Microphone grants, sits in a protected location that Full Disk Access does not open.
+- The list of macOS releases that get security updates is fixed in each macAssay release, and the finding names the date of the list. An older copy of macAssay can miss a release that has since lost support. A Mac on a release newer than the list reads "newer than the list" and gets no finding.
+- The AI agent check reads five files: Claude Code's user and managed settings, `~/.claude.json`, Claude Desktop's settings, and Cursor's user MCP file. [docs/CHECKS.md](docs/CHECKS.md) lists the paths. It does not read settings or MCP files inside repositories, or other tools such as Codex.
+- OpenSSH 10.5, which ships with macOS 27, cannot read DSA keys. macAssay therefore does not list a DSA public key in `~/.ssh` or `authorized_keys`, and it gives no finding for one.
 
 ## Development
 
 - Check syntax with `bash -n macassay`, and lint with `shellcheck macassay` (ShellCheck from Homebrew, for development only).
 - Run the fixture tests with `dev/test.sh`. They need no root and no network. One test fails when a finding ID in `macassay` is missing from `docs/CHECKS.md`, or when `docs/CHECKS.md` names an ID that `macassay` lacks.
-- The design of the sudo rules is in `dev/features/sudo-rules.md`, the design of the report sections and the 1.3 checks is in `dev/features/checks-1.3.md`, the 1.4 checks are in `dev/features/checks-1.4.md`, and the formats, comparison, and managed settings are in `dev/features/report-1.5.md`. The logic flow and the invariants every change must keep are in `dev/SKELETON.md`. The project history and verified facts are in `dev/HANDOFF.md`.
+- The design of the sudo rules is in `dev/features/sudo-rules.md`, the design of the report sections and the 1.3 checks is in `dev/features/checks-1.3.md`, the 1.4 checks are in `dev/features/checks-1.4.md`, the 1.7 checks are in `dev/features/checks-1.7.md`, and the formats, comparison, and managed settings are in `dev/features/report-1.5.md`. The logic flow and the invariants every change must keep are in `dev/SKELETON.md`. The project history and verified facts are in `dev/HANDOFF.md`.
 - Release history is in `CHANGELOG.md`, and open work is in `docs/ISSUES.md`.
 
 ## License

@@ -1,7 +1,7 @@
 ---
 kind: feature
-lifecycle: ready
-status: drafted 2026-12-02 from the approved shortlist (A1) and decisions A2, B1 to B5; independent review DR1 to DR20 and TR1 to TR10 triaged 2026-12-02; C1 to C3 approved; design and test plan approved by the user 2026-12-02 (E1)
+lifecycle: building
+status: drafted 2026-12-02 from the approved shortlist (A1) and decisions A2, B1 to B5; independent review DR1 to DR20 and TR1 to TR10 triaged 2026-12-02; C1 to C3 approved; design and test plan approved by the user 2026-12-02 (E1); built on `feature/checks-1.7` 2026-12-02 to 2026-12-03; build task reviews, the pre-merge review, and four re-review waves triaged 2026-12-03 (decisions I1, J1, K1 added); docs written 2026-12-03; manual checks M1 to M5 and the merge decision open
 ---
 
 # New checks from the prior-art register (version 1.7)
@@ -78,15 +78,15 @@ From the Claude Code documentation, fetched 2026-12-02 by a research subagent (U
 
 ## Assumptions to verify during the build
 
-- User-scope MCP servers sit in `~/.claude.json` under a top-level `mcpServers` key. The docs excerpt did not show the key path (training knowledge).
-- Cursor reads `~/.cursor/mcp.json` with a top-level `mcpServers` object. Source: a search snippet only, because Cursor's docs redirected off-domain (decision B5).
-- `xprotect status` prints `disabled` for a scan that is off, and is missing on macOS releases before 15 (training knowledge).
-- `ipconfig getsummary` prints `Security` values such as `Open`, `WEP`, `WPA_PSK`, `WPA2_PSK`, and `WPA3_SAE`. Only `WPA3_SAE` was seen (training knowledge for the rest).
-- Apple gives security updates to the newest macOS release and the two before it. Apple publishes no end date. Sonoma 14 still received security fixes in September 2026 ([Apple, 14.8.8](https://support.apple.com/en-us/128072)), before macOS 27 shipped (search, 2026-12-02).
-- `netstat` and `lsof` name `launchd` as the owner of a socket that launchd holds for a daemon started on demand (training knowledge; check on a Mac with Remote Login on, where port 22 is such a socket). Decision C3 rests on it.
-- A lockout policy set by an MDM reads `policyAttributeFailedAuthentications < policyAttributeMaximumFailedAuthentications`, with the number under `policyParameters` (training knowledge). With no global policy, `pwpolicy` prints no `policyCategoryAuthentication` entry (unverified).
-- `ssh-keygen -l` in OpenSSH 10.5 skips a DSA line in `authorized_keys`, because it cannot read DSA keys (inferred from the review; test K4 checks it). If so, the check cannot see a DSA key there, and the design records that as a limit.
-- `mount` never shows a password in an SMB source. The parser removes everything up to the last `@` anyway.
+- User-scope MCP servers sit in `~/.claude.json` under a top-level `mcpServers` key. The docs excerpt did not show the key path (training knowledge). Result: not confirmed. The MCP docs page says user-scope servers are stored in `~/.claude.json` and shows local-scope servers at `projects.<path>.mcpServers`, with no JSON for user scope. `AGENTS_JS` reads both keys. Moved to manual check M2.
+- Cursor reads `~/.cursor/mcp.json` with a top-level `mcpServers` object. Source: a search snippet only, because Cursor's docs redirected off-domain (decision B5). Result: not confirmed from Cursor's own documentation; a page about another product and a search summary agree on the path. Cursor stays in the build (decision F5) until manual check M2; if M2 cannot confirm the path, Cursor is dropped and the drop is recorded here as a dated decision.
+- `xprotect status` prints `disabled` for a scan that is off, and is missing on macOS releases before 15 (training knowledge). Result: unverified, because testing it needs a scan turned off. The code prints the word it finds and fires for any value other than `enabled`, and a missing command records a skip. M2 checks it only if a Mac with a scan off is available.
+- `ipconfig getsummary` prints `Security` values such as `Open`, `WEP`, `WPA_PSK`, `WPA2_PSK`, and `WPA3_SAE`. Only `WPA3_SAE` was seen (training knowledge for the rest). Result: unverified for the other values. `wifi_sev` matches by pattern (`Open`, `None`, `*WEP*`, `*WPA2*`, `*WPA3*`, `*WPA*`). M4 shows the value on the MacBook.
+- Apple gives security updates to the newest macOS release and the two before it. Apple publishes no end date. Sonoma 14 still received security fixes in September 2026 ([Apple, 14.8.8](https://support.apple.com/en-us/128072)), before macOS 27 shipped (search, 2026-12-02). Result: unchanged; no build check exists for it.
+- `netstat` and `lsof` name `launchd` as the owner of a socket that launchd holds for a daemon started on demand (training knowledge; check on a Mac with Remote Login on, where port 22 is such a socket). Decision C3 rests on it. Result: moved to manual check M3, which needs Remote Login on and the sudo rules.
+- A lockout policy set by an MDM reads `policyAttributeFailedAuthentications < policyAttributeMaximumFailedAuthentications`, with the number under `policyParameters` (training knowledge). With no global policy, `pwpolicy` prints no `policyCategoryAuthentication` entry (unverified). Result: the second half is verified on the development Mac (no lockout policy there, and no such entry). The MDM form is unverified; fixture Y3 covers it.
+- `ssh-keygen -l` in OpenSSH 10.5 skips a DSA line in `authorized_keys`, because it cannot read DSA keys (inferred from the review; test K4 checks it). If so, the check cannot see a DSA key there, and the design records that as a limit. Result: verified (2026-12-02 in the build, and again 2026-12-03). `ssh -Q key` on OpenSSH 10.5 lists no `ssh-dss`. For a hand-built DSA line, `ssh-keygen -l -f` skips it among other keys and exits 0, and on a file that holds only that key it prints `is not a public key file` and exits 255. That the hand-built blob is well formed is inferred.
+- `mount` never shows a password in an SMB source. The parser removes everything up to the last `@` anyway. Result: unverified, because testing it needs a share mounted with a password. Fixture N1 covers the parser.
 
 ## Checks
 
@@ -105,7 +105,7 @@ From the Claude Code documentation, fetched 2026-12-02 by a research subagent (U
 | 11 | Password policy | 10 | none |
 | 12 | AI-agent hooks, MCP servers, and confirmation settings | 12 | `MA-DEVELOPER-002` MEDIUM, `-003` HIGH, `-004` LOW |
 
-Eleven new IDs. The function names below are proposals for the build; the plan may change them. Each judging function takes its input as arguments or on stdin and prints its result, so the fixture tests call it without real processes, files, or network.
+Eleven new IDs. The function names below are the names in `macassay`. Each judging function takes its input as arguments or on stdin and prints its result, so the fixture tests call it without real processes, files, or network.
 
 ### Check 1: supported macOS release
 
@@ -153,7 +153,9 @@ It applies to three sources, all already read:
 2. The user's `authorized_keys` in section 6 (`ssh-keygen -l -f`).
 3. Other accounts' `authorized_keys` in section 8, read through the existing sudo rule (`privblk`), one source per account. Its `SKIP_IDS` row, `authorized_keys (*)`, then lists MA-CREDENTIALS-005 and MA-CREDENTIALS-010, so that `--compare` marks those findings as not checked in a run without the sudo rules, not as resolved (review PR4).
 
-For `authorized_keys`, `NAME` is `-` and the text counts keys by type, such as "authorized_keys has 1 RSA and 1 ECDSA key, not Ed25519", because the comment is the only name a key has. The weak case for `authorized_keys` is decision C1.
+OpenSSH 10.5 on macOS 27 cannot read DSA keys, so `ssh-keygen -l` lists none and the DSA branch of `key_findings` runs only where `ssh-keygen` can read a DSA key. A DSA key in `~/.ssh` or `authorized_keys` therefore does not show on macOS 27; `README.md` (Limits) says so.
+
+For `authorized_keys`, `NAME` is `-` and the text counts keys by type, such as "authorized_keys holds SSH keys that are not Ed25519: 1 RSA, 1 ECDSA.", because the comment is the only name a key has. The weak case for `authorized_keys` is decision C1.
 
 The finding texts and guidance lines rate keys by classical strength only. They never suggest that Ed25519 resists a quantum computer: RSA, ECDSA, and Ed25519 are all public-key algorithms that a quantum computer would break. The NSA advisory of 2026-12-02 on post-quantum cryptography is the reason for this rule (news coverage; the NSA page refused automated fetches).
 

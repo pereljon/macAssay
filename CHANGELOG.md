@@ -2,6 +2,26 @@
 
 Released versions of macassay and what changed in each, in the Keep a Changelog format. Current behavior is in `README.md`; open work is in `docs/ISSUES.md`.
 
+## Unreleased
+
+The sudo rules are the same as in 1.6.0; an upgrade needs no new install of them.
+
+### Added
+
+- Section 3 reports whether the macOS release still gets security updates, from a list written into the script. The report and the finding name the date of the list. MA-UPDATES-012 fires for a release that the list leaves out and that is older than its newest entry. A release newer than the list gives no finding.
+- Section 3 reports the XProtect launch and background scans. MA-UPDATES-013 fires when either is not enabled.
+- Section 6 shows the owner and mode of the SSH server's config files, including `/etc/ssh/crypto.conf`, and of its private host keys, whether or not Remote Login is on. MA-SHARING-027 fires for a risky owner or mode.
+- Section 6 lists the option names of each `authorized_keys` line that has options, never the values or the comment. A name that is not one of sshd's option names prints as `?`.
+- MA-CREDENTIALS-010 fires for RSA keys of 2048 bits or more and for ECDSA keys, in `~/.ssh/*.pub`, in the user's `authorized_keys`, and, with the sudo rules, in the other accounts' `authorized_keys`. Ed25519 keys and hardware-backed keys never fire it. A weak key in `authorized_keys` now gives MA-CREDENTIALS-005, as in `~/.ssh`.
+- MA-NETWORK-010 rates a listener that other devices can reach on a risky port, such as Telnet or Redis, in place of MA-NETWORK-002 or MA-NETWORK-009. Apple's own listeners are not rated.
+- Section 7 reports the Wi-Fi security type, never the network name or the BSSID. MA-NETWORK-011 fires for an open or WEP network (MEDIUM) and for WPA without WPA2 or WPA3 (LOW).
+- Section 7 lists mounted SMB, NFS, and AFP shares by server and mount point, without user names, share paths, or mount options.
+- MA-PERSISTENCE-024 fires for an unsigned or ad hoc privileged helper.
+- MA-PERSISTENCE-025 fires for a launch item whose label starts with `com.apple.` in `/Library/LaunchDaemons`, `/Library/LaunchAgents`, or the user's `LaunchAgents`, whatever its program. It assumes that Apple installs no launch item in these folders.
+- Section 10 reports the global password policy: the minimum length and the lockout threshold.
+- Section 12 lists AI agent hooks, MCP servers, and permission settings from Claude Code, Claude Desktop, and Cursor, by source, event or server name, and program name or URL host only.
+- MA-DEVELOPER-002 fires for bypass mode or an allow rule for every shell command. MA-DEVELOPER-003 fires for a program or script in a temporary, shared, or Downloads folder. MA-DEVELOPER-004 fires for an MCP server package without an exact version.
+
 ## [1.6.0] - 2026-12-02
 
 The sudo rules gain a rule for UDP listeners: install them again on each Mac (`sudo ./macassay --install-sudoers`) to use it.
