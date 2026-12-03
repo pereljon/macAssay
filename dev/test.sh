@@ -2045,13 +2045,25 @@ check "1.7 O9 a word that only starts like a key type prints nothing, and no SEC
 O9T="ssh-ed25519 ssh-rsa ssh-dss ecdsa-sha2-nistp256 ecdsa-sha2-nistp384 ecdsa-sha2-nistp521 sk-ssh-ed25519@openssh.com sk-ecdsa-sha2-nistp256@openssh.com
 ssh-ed25519-cert-v01@openssh.com ssh-rsa-cert-v01@openssh.com ssh-dss-cert-v01@openssh.com ecdsa-sha2-nistp256-cert-v01@openssh.com
 ecdsa-sha2-nistp384-cert-v01@openssh.com ecdsa-sha2-nistp521-cert-v01@openssh.com sk-ssh-ed25519-cert-v01@openssh.com
-sk-ecdsa-sha2-nistp256-cert-v01@openssh.com"
+sk-ecdsa-sha2-nistp256-cert-v01@openssh.com ssh-mldsa44-ed25519@openssh.com ssh-mldsa44-ed25519-cert-v01@openssh.com"
 o9_after() { local t n=0; for t in $O9T; do [ "$(printf 'no-pty %s %s c\n' "$t" "$EDK" | ak_options)" = "$t: no-pty" ] && n=$((n + 1)); done; echo "$n"; }
-o9_first() { local t; for t in $O9T; do printf '%s %s c\n' "$t" "$EDK"; done | ak_options; }
+o9_first() { local t; for t in $O9T; do printf '%s ssh-ed25519 %s c\n' "$t" "$EDK"; done | ak_options; }
 o9_near() { local t; for t in ssh-ed25519x ssh-rsa-cert-v01@openssh.com.x sk-ssh-ed25519 ecdsa-sha2-nistp999 ssh-; do printf 'no-pty %s %s c\n' "$t" "$EDK"; done | ak_options; }
-check "1.7 O9 each of the sixteen OpenSSH key types is accepted after the options" [ "$(o9_after)" -eq 16 ]
-check "1.7 O9 a line that starts with any of them has no options" [ -z "$(o9_first)" ]
+check "1.7 O9 each of the eighteen OpenSSH key types is accepted after the options" [ "$(o9_after)" -eq 18 ]
+check "1.7 O9 a line that starts with a key type has no options, even when the next word is a key type" [ -z "$(o9_first)" ]
+check "1.7 O9 an ML-DSA hybrid key prints with its options" [ "$(printf 'no-pty ssh-mldsa44-ed25519@openssh.com %s c\n' "$EDK" | ak_options)" = "ssh-mldsa44-ed25519@openssh.com: no-pty" ]
 check "1.7 O9 a near miss of a key type prints nothing" [ -z "$(o9_near)" ]
+# O10: an option name prints only when it is one of sshd's authorized_keys options.
+printf '%s\n' "sk-proj-SECRETA ssh-ed25519 $EDK c" "ssh-SECRETB ssh-ed25519 $EDK c" "sk-ant-api03-SECRETC,no-pty ssh-ed25519 $EDK c" \
+  "no-pty,sk-proj-SECRETD ssh-ed25519 $EDK" "ecdsa-sha2-SECRETE ssh-rsa $EDK c" > "$E/o10"
+ak_options < "$E/o10" > "$E/o10.out"
+check "1.7 O10 a token before a key type prints ? in its name position" [ "$(paste -sd'|' - < "$E/o10.out")" = "ssh-ed25519: ?|ssh-ed25519: ?|ssh-ed25519: ?, no-pty|ssh-ed25519: no-pty, ?|ssh-rsa: ?" ]
+check "1.7 O10 no SECRET text" [ -z "$(grep SECRET "$E/o10.out")" ]
+O10N="agent-forwarding cert-authority command environment expiry-time from no-agent-forwarding no-port-forwarding no-pty no-touch-required no-user-rc
+no-X11-forwarding permitlisten permitopen port-forwarding principals pty restrict tunnel user-rc verify-required X11-forwarding"
+o10_names() { local n c=0; for n in $O10N; do [ "$(printf '%s ssh-ed25519 %s c\n' "$n" "$EDK" | ak_options)" = "ssh-ed25519: $n" ] && c=$((c + 1)); done; echo "$c"; }
+check "1.7 O10 each of the 22 sshd option names prints" [ "$(o10_names)" -eq 22 ]
+check "1.7 O10 names compare without case and print in the spelling of the list" [ "$(printf 'NO-PTY,From,x11-forwarding,NO-X11-FORWARDING ssh-ed25519 %s c\n' "$EDK" | ak_options)" = "ssh-ed25519: no-pty, from, X11-forwarding, no-X11-forwarding" ]
 # K: non-Ed25519 and weak SSH keys.
 printf '%s\t%s\t%s\n' a 2048 '(RSA)' b 2047 '(RSA)' c 256 '(ECDSA)' d 256 '(ED25519)' e 256 '(ED25519-SK)' f 256 '(ECDSA-SK)' g 1024 '(DSA)' > "$E/k1"
 key_findings pub < "$E/k1" > "$E/k1.out"
@@ -2236,6 +2248,7 @@ cat > "$A/user.json" <<'EOF'
   "SubagentStop": [{"hooks": [{"type": "command", "command": "CREDS=\"user s3cr3tPart extra\" node /x/h.js"}, {"type": "command", "command": "TOKEN=abc\\ secretPart2 run"}, {"type": "command", "command": "K='one s3cr3tSingle two' node /x/h.js"}, {"type": "command", "command": "CREDS=\"a b\" /tmp/n.sh"}, {"type": "command", "command": "A=\"x\" node /x/h.js"}, {"type": "command", "command": "A=$(echo tok ) node /x/h.js"}, {"type": "command", "command": "B=`echo tok2 ` run"}, {"type": "command", "command": "A=$(x y) /Users/Shared/z.sh"}]}],
   "PrefixShapes": [{"hooks": [{"type": "command", "command": "A=\\\"x\" SECRETa \"y node"}, {"type": "command", "command": "A=\\'x' SECRETb 'y node"}, {"type": "command", "command": "A=${T:-a SECRETc b} node"}, {"type": "command", "command": "A=$'x\\' SECRETd ' node"}, {"type": "command", "command": "A=\"${X:-\"a SECRETk b\"}\" node"}, {"type": "command", "command": "A=abc SECRETe node"}, {"type": "command", "command": "A=abc\u000bSECRETf node"}, {"type": "command", "command": "A=abc\u000cSECRETg node"}, {"type": "command", "command": "A=$[ SECRETh ] node"}, {"type": "command", "command": "A=\\\"x\" y \"z /tmp/evil.sh"}, {"type": "command", "command": "A=${T:-a b} /tmp/evil2.sh"}, {"type": "command", "command": "FOO=bar node /x/h.js"}, {"type": "command", "command": "node /x/h.js"}]}],
   "ShellForms": [{"hooks": [{"type": "command", "command": "A+=x /tmp/evil.sh"}, {"type": "command", "command": "A[0]=x /tmp/evil.sh"}, {"type": "command", "command": "2>&1 /tmp/evil.sh"}, {"type": "command", "command": ">/dev/null /tmp/evil.sh"}, {"type": "command", "command": "</dev/null A=x /tmp/evil.sh"}, {"type": "command", "command": "env A=x /tmp/evil.sh"}, {"type": "command", "command": "env A=x /x/h.js"}]}],
+  "EnvForms": [{"hooks": [{"type": "command", "command": "env A=\"x y\" /tmp/evil.sh"}, {"type": "command", "command": "env \"A=x y\" /tmp/evil.sh"}, {"type": "command", "command": "env A=x node /tmp/x.js"}]}],
   "SessionEnd": [{"hooks": [{"type": "command", "command": "\"/bin/bash\" /tmp/x.sh"}, {"type": "command", "command": "'/bin/bash' /tmp/y.sh"}]}],
   "Notification": [{"hooks": [{"type": "http", "url": "https://h.example/SECRET8"}, {"type": "prompt", "prompt": "SECRET9"}]}],
   "Ev\tx`$(touch PWNED)\nnext": [{"hooks": [{"type": "command", "command": "true"}]}],
@@ -2267,7 +2280,7 @@ cat > "$A/desktop.json" <<'EOF'
   "k5": {"command": "uvx", "args": ["--from", "pkg==1", "cmd"]}, "k6": {"command": "npx", "args": ["-p", "pkg@1", "cmd"]},
   "k7": {"command": "node", "args": ["/abs/server.js"]},
   "fs": {"command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem@1.0.0", "~/Downloads"]},
-  "pl": {"command": "perl5.34", "args": ["/tmp/s.pl"]},
+  "pl": {"command": "perl5.34", "args": ["/tmp/s.pl"]}, "ev": {"command": "env", "args": ["A=x", "/tmp/s.sh"]},
   "nul\u0000srv": {"command": "/tmp/z"}}}
 EOF
 printf '{"mcpServers": {' > "$A/bad.json"; printf '{}' > "$A/empty.json"
@@ -2283,6 +2296,8 @@ check "1.7 A2 an ambiguous environment prefix gives program ?, and the temp flag
 check "1.7 A2 every prefix shape gives program ?; a temp word adds the flag, and FOO=bar node has none" [ "$(awk -F'\t' '$3 == "PrefixShapes" {print $5 ":" $6}' "$A/rows" | paste -sd, -)" = "?:-,?:-,?:-,?:-,?:-,?:-,?:-,?:-,?:-,?:temp,?:temp,?:-,node:-" ]
 check "1.7 A2 MA-DEVELOPER-003 for the two prefix shapes with a temp path" [ "$(grep -c $'^MA-DEVELOPER-003\tHIGH\tAn AI agent hook in claude-user (event PrefixShapes)' "$A/f")" -eq 2 ]
 check "1.7 A2 a program ? or env before a /tmp script gets the temp flag; env with a safe script does not" [ "$(awk -F'\t' '$3 == "ShellForms" {print $5 ":" $6}' "$A/rows" | paste -sd, -)" = "?:temp,?:temp,?:temp,?:temp,?:temp,env:temp,env:-" ]
+check "1.7 A2 env with a quoted assignment or an interpreter before a /tmp script gets the temp flag" [ "$(awk -F'\t' '$3 == "EnvForms" {print $5 ":" $6}' "$A/rows" | paste -sd, -)" = "env:temp,env:temp,env:temp" ]
+check "1.7 A2 MA-DEVELOPER-003 for each env hook" [ "$(grep -c $'^MA-DEVELOPER-003\tHIGH\tAn AI agent hook in claude-user (event EnvForms)' "$A/f")" -eq 3 ]
 check "1.7 A2 MA-DEVELOPER-003 for each of those six hooks" [ "$(grep -c $'^MA-DEVELOPER-003\tHIGH\tAn AI agent hook in claude-user (event ShellForms)' "$A/f")" -eq 6 ]
 check "1.7 A2 MA-DEVELOPER-003 for each ambiguous hook with a temp path" [ "$(grep -c $'^MA-DEVELOPER-003\tHIGH\tAn AI agent hook in claude-user (event SubagentStop)' "$A/f")" -eq 2 ]
 check "1.7 A3 a quoted interpreter path gets the temp flag, program ?" [ "$(awk -F'\t' '$3 == "SessionEnd" {print $5 ":" $6}' "$A/rows" | paste -sd, -)" = "?:temp,?:temp" ]
@@ -2324,6 +2339,7 @@ check "1.7 A11 the report step runs no text from the files" [ ! -e "$E/PWNED" ]
 check "1.7 A12 http and prompt hooks have type and program -" [ "$(awk -F'\t' '$3 == "Notification" {print $4 ":" $5 ":" $6}' "$A/rows" | paste -sd, -)" = "http:-:-,prompt:-:-" ]
 IFS=$'\t' read -r _ _ _ A12T A12P A12F <<< "$(grep $'\tNotification\thttp\t' "$A/rows")"
 check "1.7 A12 six fields when read with IFS=tab" [ "$A12T:$A12P:$A12F" = "http:-:-" ]
+check "1.7 A2 an MCP server that runs env with an assignment before a /tmp script gets the temp flag" [ "$(awk -F'\t' '$1 == "mcp" && $3 == "ev" {print $5 ":" $6}' "$A/rows")" = "env:temp" ]
 check "1.7 A14 a versioned interpreter gets the temp flag in a hook and in a server" [ "$(awk -F'\t' '($1 == "hook" && $3 == "PreCompact") || ($1 == "mcp" && $3 == "pl") {print $5 ":" $6}' "$A/rows" | paste -sd, -)" = "python3:temp,perl5.34:temp" ]
 check "1.7 A osascript printed no error" [ ! -s "$A/rows.err" ]
 check "1.7 A the report holds no secret" [ -z "$(cat "$E/a11/body" "$E/a11/find" | grep -E 'SECRET')" ]
