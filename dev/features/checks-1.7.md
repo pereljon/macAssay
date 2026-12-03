@@ -1,7 +1,7 @@
 ---
 kind: feature
-lifecycle: designing
-status: drafted 2026-12-02 from the approved shortlist (A1) and decisions A2, B1 to B5; independent review DR1 to DR20 and TR1 to TR10 triaged 2026-12-02; C1 to C3 approved; the design and test plan await the user's approval
+lifecycle: ready
+status: drafted 2026-12-02 from the approved shortlist (A1) and decisions A2, B1 to B5; independent review DR1 to DR20 and TR1 to TR10 triaged 2026-12-02; C1 to C3 approved; design and test plan approved by the user 2026-12-02 (E1)
 ---
 
 # New checks from the prior-art register (version 1.7)
