@@ -214,6 +214,8 @@ An independent reviewer (Opus, high effort, requested by the user) applied the p
 ### Build task reviews
 
 - T0-1.1 (`dev/features/disk-usage.md:25` still quotes the old SKELETON rule): dropped. A shipped design doc may describe history, and no rule or trigger applies; not Critical.
+- T2.1 (one missing `xprotect status` line is dropped without a skip): dropped. No trigger: both lines print on macOS 27, and the design asks for a skip only when neither prints; not Critical.
+- T2.2 (U2's no-PWNED assertion cannot fail, because the argument is never evaluated): dropped. The case's main assertion, `unknown` for hostile input, is valid; no rule broken; not Critical.
 
 ## Results
 
