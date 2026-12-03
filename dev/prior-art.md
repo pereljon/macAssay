@@ -2,7 +2,7 @@
 
 This file is the repo log: the GitHub projects that audit or harden macOS, what each one checks, and the search state for finding more. It does not hold the ideas to adopt; `dev/prior-art-ideas.md` lists each idea with its sources, date added, and status. Neither file is macassay's plan of record; planned checks move to `docs/ISSUES.md` and a feature design doc. The `prior-art-scout` agent (`.claude/agents/prior-art-scout.md`) maintains both files.
 
-Last full review: 2026-11-24.
+Last full review: 2026-11-24. Review run: 2026-12-02 (15 queue entries).
 
 ## Summary
 
@@ -19,6 +19,7 @@ Rows are sorted by value as a source for macassay. "Last commit" is the newest c
 | Repo | Type | Language | Runs as | Changes the Mac | Network | Last commit | Reviewed | Verdict |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [demirelo/mac-posture-audit](https://github.com/demirelo/mac-posture-audit) | One-shot audit | Bash 3.2 | User; `sudo -n` when cached | No (CI tripwire) | Only with `--network` | `a0dbf6e` 2026-10-15 (v1.7.0) | 2026-11-24 | Borrow checks and the tripwire |
+| [flombois/mac-security-audit](https://github.com/flombois/mac-security-audit) | One-shot audit for developer Macs | Bash 3.2, jq | User; `sudo -n` for 4 checks, then `sudo -k` | No (one cache file) | Optional end-of-life lookup; `softwareupdate -l` | `faeae4b` 2026-10-14 | 2026-12-02 | Borrow checks and design ideas; GPL-3.0, ideas only |
 | [ParetoSecurity/pareto-mac](https://github.com/ParetoSecurity/pareto-mac) | Scheduled checker, menu-bar app | Swift | User; root XPC helper | No (auto-updates itself) | Vendor cloud, version feeds | `2851e86` 2026-11-24 | 2026-11-24 | Borrow checks |
 | [usnistgov/macos_security](https://github.com/usnistgov/macos_security) (mSCP) | Compliance rule catalog | YAML, zsh, Python | Root, for managed fleets | Fixes separate from checks | No | `fd08e55` 2026-11-23 (macOS 27) | 2026-11-24 | Borrow commands; cite rule IDs |
 | [CISOfy/lynis](https://github.com/CISOfy/lynis) | One-shot Unix audit | Shell | User or root | No (own logs) | DNS version check by default | `a9527dc` 2026-11-20 (3.1.8) | 2026-11-24 | Borrow 2 to 4 checks and report ideas |
@@ -26,11 +27,16 @@ Rows are sorted by value as a source for macassay. "Last commit" is the newest c
 | [jimididit/mac-compass](https://github.com/jimididit/mac-compass) | One-shot triage, baseline, monitor | Go | User; whole run under `sudo` for 14 checks | No | `softwareupdate -l` only | `b0eba7a` 2026-10-16 | 2026-11-24 | Borrow signing checks, ATT&CK tags, baseline design |
 | [Harvester57/sudo-check](https://github.com/Harvester57/sudo-check) | Sudoers policy auditor | Go | User | No (patch mode writes a diff) | Optional database download (uncertain) | `deee229` 2026-11-23 | 2026-11-24 | Borrow sudoers rules |
 | [ilyamk/agentic-macos-security-toolkit](https://github.com/ilyamk/agentic-macos-security-toolkit) | Read-only assessment, workstation audit, playbooks | POSIX sh, jq | User; `--deep` through sudo | No | Optional, behind flags | `bf405eb` 2026-11-22 | 2026-11-24 | Borrow Homebrew and MCP checks |
+| [vipulgupta2048/mac-security-audit](https://github.com/vipulgupta2048/mac-security-audit) | Claude skill with 14 read-only scripts | Bash, JavaScript | User; no sudo | No | endoflife.date and OSV lookups unless `--no-network` | `11ef1d8` 2026-10-22 | 2026-12-02 | Borrow ideas |
 | [sametsazak/mergen](https://github.com/sametsazak/mergen) | CIS checker with fixes | Swift, Go | User; fixes as admin | Yes (Fix All) | No | `7684791` 2026-04-22 (v2.3) | 2026-11-24 | Borrow CIS keys; never run fixes |
 | [navjotk8690/macaudit](https://github.com/navjotk8690/macaudit) | Continuous monitor | Bash, Python | Root daemons every 60 s | Installs daemons; logs file activity | No | `1056bc4` 2026-08-18 (v3.5.3) | 2026-11-24 | Borrow the remote-support tool list |
 | [fuzzlove/macOS-Security-Audit-Agent](https://github.com/fuzzlove/macOS-Security-Audit-Agent) | Commercial GUI platform | Python | User; optional root daemon | Installs daemons and packages | Feeds, licensing | `b812b4d` 2026-08-28 | 2026-11-24 | Borrow 4 checks from its registry |
 | [Sn0wAlice/macabre](https://github.com/Sn0wAlice/macabre) | One-shot audit with report diff | Rust | User; some checks need root | No | None found | `90b88d3` 2026-06-17 | 2026-11-24 | Borrow firewall and sharing keys; diff design |
 | [N4M3Z/check-mac](https://github.com/N4M3Z/check-mac) | One-shot smoke test | Shell | User | No | None found | `e5bdf83` 2026-05-21 | 2026-11-24 | Borrow hibernate mode and DNS checks |
+| [thatswhatworks/hardenmac-scan](https://github.com/thatswhatworks/hardenmac-scan) | Infostealer indicator scanner | POSIX sh | User; no sudo | No | None | `69e2d5a` 2026-07-24 | 2026-12-02 | Borrow 2 ideas |
+| [TPOALOS/hostguard](https://github.com/TPOALOS/hostguard) | One-shot audit, Linux and macOS | Python, stdlib only | User or root | No | None found | `2b595e1` 2026-12-02 (v1.1.0) | 2026-12-02 | Borrow 2 checks |
+| [bhavyavashisth/macaudit](https://github.com/bhavyavashisth/macaudit) | One-shot audit with terminal menu | Go | User | No | None found | `6fe2b2d` 2026-05-20 | 2026-12-02 | Borrow 1 check; ships prebuilt binaries |
+| [star7js/macos-fingerprint](https://github.com/star7js/macos-fingerprint) | Baseline and drift tool with a CIS subset | Python | User; `sudo -n` for 2 checks | Optional launch agent | None found | `41c8a05` 2026-07-06 | 2026-12-02 | Borrow nothing new; baseline design only |
 | [haasonsaas/macos-persist-scan](https://github.com/haasonsaas/macos-persist-scan) | Persistence scanner | Go | User | No | None found | `96d6223` 2025-06-03 | 2026-11-24 | Borrow launch item heuristics |
 | [zavora-ai/mcp-macos-security](https://github.com/zavora-ai/mcp-macos-security) | Read-only MCP server | Rust | User | No | None found | `28c28d6` 2026-08-22 | 2026-11-24 | Borrow quarantine and key option checks |
 | [texasbe2trill/macos-trust](https://github.com/texasbe2trill/macos-trust) | App and persistence scanner | Python | User | No | None found | `fdb4e7c` 2026-02-08 | 2026-11-24 | Borrow the entitlement list |
@@ -39,12 +45,20 @@ Rows are sorted by value as a source for macassay. "Last commit" is the newest c
 | [Di-kairos/macos-security-audit](https://github.com/Di-kairos/macos-security-audit) | One-shot audit with HTML report | Bash | User; `sudo -v` keep-alive | No (prints fix commands) | README download link names another account | `d5bc527` 2026-03-17 | 2026-11-24 | Skip; one idea |
 | [canerfilibeli/armazi](https://github.com/canerfilibeli/armazi) | CIS checker, app and CLI | Swift | User | Self-updates; fixes by command | GitHub API for checks and updates | `2e620c0` 2026-04-16 | 2026-11-24 | Skip |
 | [hackerman-jpeg/macOS-13-Automated-CIS-Benchmark](https://github.com/hackerman-jpeg/macOS-13-Automated-CIS-Benchmark) | CIS check script, macOS 13 | Bash | Root | No | None found | `5cdf6be` 2025-06-03 | 2026-11-24 | Skip; one idea |
+| [namtao/macguard](https://github.com/namtao/macguard) | Hardening audit with prompted fixes | Rust | User; `sudo` for fixes | Yes (fix mode, after a prompt) | `macguard update` only | `f3beda6` 2026-11-18 | 2026-12-02 | Skip; applies settings; 5 checks noted |
+| [hemp-dev/quietscope](https://github.com/hemp-dev/quietscope) | Audit, AI-agent inventory, and cleanup | Go, Wails app | User | Yes (cleanup deletes, AI actions edit files, with backups) | None found | `58ebc4e` 2026-05-25 (v0.6.1) | 2026-12-02 | Skip; one idea |
+| [Nebyular/macos-baseline-auditor](https://github.com/Nebyular/macos-baseline-auditor) | Baseline audit app with fixes | Swift | User; admin prompt per run | Yes (Fix and Revert actions) | None found | `477ce46` 2026-07-04 | 2026-12-02 | Skip; one idea |
+| [Dominic-Ferri/mactriage](https://github.com/Dominic-Ferri/mactriage) | Crash and health triage with a security audit | Rust | User; `sudo` for full coverage | Optional watch launch agent | None found | `59e723d` 2026-11-24 (v0.15.2) | 2026-12-02 | Borrow little; one health item |
+| [IAmLegionVaal/macOS-Gatekeeper-SIP-and-XProtect-Auditor](https://github.com/IAmLegionVaal/macOS-Gatekeeper-SIP-and-XProtect-Auditor) | Platform-security audit with repair mode | Bash | Root | Yes (`--repair`) | None found | `37662a9` 2026-06-21 | 2026-12-02 | Skip; nothing new |
+| [anand1996aditya/MacSec](https://github.com/anand1996aditya/MacSec) | One-shot audit, 24 checks | Python | User; `sudo -n` fallback | No | `softwareupdate -l` opt-in | `a3f7c6d` 2026-11-20 | 2026-12-02 | Skip; nothing new |
+| [Dominic-Ferri/JamfSecurityAudit](https://github.com/Dominic-Ferri/JamfSecurityAudit) | Audit of a Jamf-managed Mac | JavaScript for Automation | User; root for full coverage | No | SOFA feed | `fdc05a2` 2026-11-09 | 2026-12-02 | Skip; MDM-specific, nothing new |
+| [afterdarksys/stigit](https://github.com/afterdarksys/stigit) | STIG compliance scanner and remediation | Swift | User; remediation service | Yes (remediation, waivers, backups) | Fleet reporting | `e181935` 2026-09-02 | 2026-12-02 | Skip; remediation tool, no license |
+| [boberito/mscp_scripts](https://github.com/boberito/mscp_scripts) | Report scripts for mSCP output | Python | User | No | Tenable and framework mapping scripts | `aee0b0b` 2026-09-04 | 2026-12-02 | Not an audit tool |
 | [alichtman/stronghold](https://github.com/alichtman/stronghold) | Settings wizard | Python | User; `sudo` | Yes (applies settings) | None found | `62f12a0` 2026-11-10 | 2026-11-24 | Skip; changes settings |
 | [jgamblin/MacOS-Maid](https://github.com/jgamblin/MacOS-Maid) | Cleanup tool | Python | User; `sudo` for cleanup | Yes (`maid clean` deletes) | No | `ab0bb78` 2026-11-02 (v1.0.0) | 2026-11-24 | Skip |
 | [0xmachos/mOSL](https://github.com/0xmachos/mOSL) | Audit and lockdown | Bash | User; `sudo` | Yes (fix mode) | No | `e45649e` 2020-06-19 | 2026-11-24 | Skip; unmaintained |
 | [ConradSun/NuwaStone](https://github.com/ConradSun/NuwaStone) | Event monitor (Endpoint Security) | Swift | Root daemon, system extension | Yes (can block apps) | Update check | `81f9587` 2026-09-15 (v2.5) | 2026-11-24 | Skip; not an audit tool |
 | [alibaba/loongsuite-pilot](https://github.com/alibaba/loongsuite-pilot) | Telemetry for AI coding agents | TypeScript | User launch agent | Yes (edits agents' settings) | Sends serial and MAC to Alibaba Cloud | `eb622a2` 2026-11-24 (v1.9.0) | 2026-11-24 | Skip; not an audit tool |
-
 | [jankesec/macharden](https://github.com/jankesec/macharden) | Hardening audit with fixes and scoring | zsh | User; `sudo -n sshd -T` when cached; root not refused | Yes (`--fix` through `eval`; daemon mode) | No | `9958b4e` 2026-11-11 (v1.5.0) | 2026-11-24 (deep) | Borrow checks and CIS, NIST, MITRE mappings |
 | [fexxdev/macos_security_audit](https://github.com/fexxdev/macos_security_audit) | One-shot audit with grade | Bash | User | No (fix text only) | Only with `--online` | `eb30866` 2026-07-26 | 2026-11-24 | Borrow ideas only; no license |
 | [ianheil/macwatchdog-cli](https://github.com/ianheil/macwatchdog-cli) | Auditor with management commands | Python | User; `sudo -n` | Yes (kills ports, edits login items, quarantines kexts, removes profiles) | No | `0478461` 2026-06-06 (v2.2.0) | 2026-11-24 | Borrow ideas |
@@ -352,6 +366,94 @@ Each review lists what the tool does, how it works, the tests it runs, its safet
 - **Safety:** do not download the zip. The script claims to change nothing, but `--fix` disables services, edits shell files, deletes Docker LaunchDaemons, and changes permissions.
 - **Adopt:** nothing beyond ideas already taken from fullstacksushil.
 
+### flombois/mac-security-audit
+
+- **What it is:** a read-only audit of a macOS developer workstation, close to macAssay in design. GPL-3.0, so ideas only. Created 2026-10; no releases; Bash tests with fixtures in CI.
+- **How it works:** Bash 3.2 and the system `jq`, about 2,900 lines. `audit.sh` fixes `PATH` to system tools, runs each check in a background subshell, and writes a terminal table or JSON. Each check has an ID such as `secrets.ssh-key-strength`, a severity, and a risk and impact text that a test requires. Checks that need root are queued first, and a test fails if sudo runs after `sudo -k`.
+- **Tests:** about 90 checks in seven sections: platform (updates, FileVault, SIP, Gatekeeper, startup security, XProtect, MDM, profiles, app signatures), accounts, network (firewall, sharing, listeners, tunnels, proxy tools, trusted roots, Docker ports), persistence (launch items, login items, privacy permissions, extensions, browsers), secrets (dotfiles, cloud and registry credentials, SSH, GnuPG), backup, and developer tooling (Homebrew taps, Docker, Kubernetes, Claude Code permissions and MCP, JetBrains and VS Code trust, npm settings, runtime end of life).
+- **Safety:** read-only by its own rule; it writes one end-of-life cache file. Network calls go through one curl wrapper that allows HTTPS only and ignores `~/.curlrc` (`lib/https.sh:12`), to endoflife.date (`lib/endoflife.sh:5`), plus `softwareupdate -l` (`checks/10-platform.sh:38`). Secret findings name the file and line, never the value. SSH key strength flags only DSA and RSA below a minimum (`checks/50-secrets.sh:269`); `authorized_keys` gets a key count only (`:305`).
+- **Adopt:** container mounts of home or the Docker socket (I103), Claude Code permission bypass settings (I105), SSH key type and `authorized_keys` handling (I125), GnuPG and `~/.ssh` folder modes (I113), more credential file names (I114), commit signing (I115), package-manager settings (I116), runtime end of life (I117), JetBrains trusted locations (I118), proxy tools (I119). Design ideas for the 1.5 list: a risk and impact text per finding enforced by a test (I080), and ERROR for a check that reports nothing (I079).
+
+### vipulgupta2048/mac-security-audit
+
+- **What it is:** a Claude skill with read-only collector scripts and a fix guide. MIT, Shell, one star.
+- **How it works:** `run-all.sh` runs 14 scripts that print rows of id, status, and detail; the skill tells the agent to read them and never run the fixes.
+- **Tests:** posture, persistence (launch items with risky arguments, authorization plugins, login hooks, periodic scripts), credentials (SSH, npm, git, Docker, cloud files), trusted certificates, listeners, extensions, package inventories, AI-agent hooks and MCP servers, and package-manager settings.
+- **Safety:** scripts say read-only and no sudo (`posture.sh:2`). `eol.sh:19` fetches endoflife.date; OSV lookups sit behind a network switch. Hook and MCP rows print names and executables, not arguments (`devchain.sh:4`).
+- **Adopt:** SSH type policy (I125), folder modes (I113), package-manager settings (I116), runtime end of life (I117), AI-agent hooks (I020), browser extension permissions (I108).
+
+### thatswhatworks/hardenmac-scan
+
+- **What it is:** a 218-line infostealer indicator scanner written after an infection. MIT per its README; GitHub shows no license name.
+- **How it works:** POSIX `sh`; static lists under `iocs/`; exit codes 0, 1, and 2.
+- **Tests:** launchd labels that imitate Apple, a shell run against a hidden home file with `KeepAlive`, dropped files, known hosts in `/etc/hosts` and live connections, wallet app signatures, and `curl` piped to a shell in shell history.
+- **Safety:** read-only, no sudo, no network (`scan.sh:13`).
+- **Adopt:** Apple-imitating labels (I107), history delivery patterns (I106), and the hidden-file loop pattern as a source for I014. The IOC lists age, so they stay under I093.
+
+### TPOALOS/hostguard
+
+- **What it is:** a stdlib-only Python audit for Linux and macOS with 76 checks, a score, and a diff. MIT, v1.1.0.
+- **How it works:** a read-only environment class with an allow-listed command runner (`hostguard/env.py:16`).
+- **Tests:** 11 macOS checks that macAssay already has, plus generic SSH, account, and port checks.
+- **Safety:** no network found; reads only.
+- **Adopt:** listener port classes (I104), and `sshd_config` and host key file modes (I126, `ssh.py:191`).
+
+### bhavyavashisth/macaudit
+
+- **What it is:** a Go audit with a terminal menu. MIT, version 0.1.0.
+- **How it works:** one `main.go`; fixed commands with a 6 s timeout (`main.go:913`). The repo commits built binaries in `dist/` and `bin/`; I did not open them.
+- **Tests:** core settings, persistence, listeners, browser extension manifests, a secrets scan, and quick incident triage.
+- **Safety:** reads state; the secrets scan walks a folder you name.
+- **Adopt:** extension manifest permissions (I108, `main.go:715`).
+
+### star7js/macos-fingerprint
+
+- **What it is:** a baseline and drift tool with 23 CIS items. MIT.
+- **How it works:** Python collectors, hashed or encrypted baselines, and an optional launch agent (`audit/agent.py:99`).
+- **Tests:** apps, extensions, network, accounts, developer packages, and CIS items.
+- **Safety:** the audit reads; CIS fix text is printed. The agent install writes a plist.
+- **Adopt:** nothing new. A hash-chained history is rejected (I124).
+
+### namtao/macguard
+
+- **What it is:** a drduh-based hardening tool with 55 checks and prompted fixes. MIT, Rust.
+- **How it works:** a menu runs fix scripts through `bash` after a `y` (`src/commands.rs:129`). `macguard update` downloads a release with a checksum (`src/update.rs`).
+- **Tests:** the usual settings plus Wi-Fi security type, Hardened Runtime, Lockdown Mode, SSH key passphrase and strength, and sudo `HOME`.
+- **Safety:** fixes change settings and write sudoers and sshd files, so I skipped it. The audit alone is read-only.
+- **Adopt:** Wi-Fi type (I109), Hardened Runtime (I111), Lockdown Mode (I112), SSH key policy (I125). Not its fixes.
+
+### hemp-dev/quietscope
+
+- **What it is:** an audit, AI-agent inventory, and cleanup tool for macOS, Linux, and Windows. MIT.
+- **How it works:** Go with a Wails desktop app; commands run as argument arrays (README).
+- **Tests:** system settings and AI-agent settings, local model servers, and storage.
+- **Safety:** cleanup deletes after a typed phrase (`internal/safety/allowlist.go`), and AI actions edit files with backups. Skipped for that reason.
+- **Adopt:** auto-approve and bypass keys in AI-agent settings (I105, `ai_security.go:682`).
+
+### Nebyular/macos-baseline-auditor
+
+- **What it is:** a SwiftUI baseline audit with about 60 checks mapped to Five Eyes guidance. Apache-2.0.
+- **How it works:** one admin prompt per run (`Shell.swift:104`); Fix and Revert actions (`AuditRunner.swift:344`).
+- **Tests:** broad settings, audit configuration, home folder permissions.
+- **Safety:** fixes change the Mac, so I skipped it.
+- **Adopt:** BSM audit settings (I110). Standards mapping supports I076.
+
+### Dominic-Ferri/mactriage
+
+- **What it is:** a crash, log, and hardware triage tool with a read-only security section. MIT, v0.15.2.
+- **How it works:** Rust; reads reports and the unified log; `watch install` adds a launch agent.
+- **Tests:** panics, vitals, hardware, power, launch items, and the security items macAssay already covers.
+- **Safety:** reads only, except its own baseline, reports, and the optional agent.
+- **Adopt:** apps that prevent sleep (I120). Its correlation of findings supports I082.
+
+### Skipped after a short look
+
+- **anand1996aditya/MacSec:** 24 basic checks, all in macAssay (`docs/CHECKS.md`). MIT.
+- **IAmLegionVaal/macOS-Gatekeeper-SIP-and-XProtect-Auditor:** a 197-line script run as root, with a `--repair` mode; macAssay already reads the XProtect log (`macassay:2429`).
+- **Dominic-Ferri/JamfSecurityAudit:** 30 checks for a Jamf-managed Mac, fetches the SOFA feed.
+- **afterdarksys/stigit:** a STIG scanner with remediation and waivers; no license.
+- **boberito/mscp_scripts:** report scripts for mSCP output; not an audit tool.
+
 ## Search terms
 
 The scout runs each term with `gh search repos` and records what it found. Add a term when a reviewed repo's topics or README suggest one; drop a term after two runs that find nothing new.
@@ -374,6 +476,9 @@ Run on 2026-11-24 with `--updated ">=2025-05-24"` and `--limit 1000`, terms unqu
 | `macos audit security` | Query | Caller's variants | 2026-11-24 | 276 |
 | `mac security audit` | Query | Caller's variants | 2026-11-24 | 140 |
 | `macos-security-audit` | Topic | Caller's variants | 2026-11-24 | 0 |
+| `macos developer workstation audit` | Query | flombois | not yet run | 0 |
+| `macos infostealer indicators` | Query | hardenmac-scan | not yet run | 0 |
+| `infostealer` | Topic | hardenmac-scan | not yet run | 0 |
 
 ## Review queue
 
@@ -381,22 +486,7 @@ Candidates that passed the discovery filter but are not reviewed yet, most promi
 
 | Repo | Last push | Stars | Why it may help | Found by |
 | --- | --- | --- | --- | --- |
-| [hemp-dev/quietscope](https://github.com/hemp-dev/quietscope) | 2026-05-25 | 4 | Defensive local security audit tool for macOS, Linux, and Windows. Zero telemetry, zero ne | `macos auditing security`, `macos audit security` |
-| [namtao/macguard](https://github.com/namtao/macguard) | 2026-11-18 | 1 | Audit and harden macOS from the command line, following drduh's macOS Security and Privacy | `macos auditing security`, `macos audit security` |
-| [Dominic-Ferri/mactriage](https://github.com/Dominic-Ferri/mactriage) | 2026-11-24 | 0 | Read-only Mac triage and security audit with an HTML report and a double-click MacSecurity | `macos auditing security`, `macos audit security` |
-| [afterdarksys/stigit](https://github.com/afterdarksys/stigit) | 2026-09-02 | 0 | macOS compliance scanner and remediation tool: audits an endpoint against STIG and other s | `macos auditing security`, `macos audit security` |
-| [anand1996aditya/MacSec](https://github.com/anand1996aditya/MacSec) | 2026-11-20 | 0 | Deterministic, read-only macOS security and health posture audit | `macos auditing security`, `macos audit security` |
-| [bhavyavashisth/macaudit](https://github.com/bhavyavashisth/macaudit) | 2026-05-20 | 2 | A powerful, local-first macOS security audit CLI with an interactive Terminal UI. | `macos auditing security`, `macos audit security` |
-| [Nebyular/macos-baseline-auditor](https://github.com/Nebyular/macos-baseline-auditor) | 2026-07-04 | 0 | SwiftUI macOS hardening posture auditor mapped to Five Eyes guidance. | `macos hardening` |
-| [star7js/macos-fingerprint](https://github.com/star7js/macos-fingerprint) | 2026-07-24 | 2 | macOS config drift & tamper detection with CIS benchmark auditing | `macos auditing security`, `macos audit security` |
-| [boberito/mscp_scripts](https://github.com/boberito/mscp_scripts) | 2026-11-21 | 22 | Scripts to use with the macOS Security Compliance Project | `macos compliance script` |
-| [TPOALOS/hostguard](https://github.com/TPOALOS/hostguard) | 2026-11-14 | 0 | Read-only hardening auditor for Linux and macOS: 76 checks, score, HTML report, drift dete | `macos hardening`, `cis-benchmark (topic)` |
-| [IAmLegionVaal/macOS-Gatekeeper-SIP-and-XProtect-Auditor](https://github.com/IAmLegionVaal/macOS-Gatekeeper-SIP-and-XProtect-Auditor) | 2026-06-21 | 0 | Read-only macOS security toolkit for auditing Gatekeeper, SIP, XProtect, MRT, notarisation | `macos auditing security`, `macos audit security` |
-| [thatswhatworks/hardenmac-scan](https://github.com/thatswhatworks/hardenmac-scan) | 2026-07-24 | 1 | Read-only scanner that checks a Mac for AMOS / Atomic / SHAMOS infostealer indicators, la | `macos-security (topic)` |
-| [Dominic-Ferri/JamfSecurityAudit](https://github.com/Dominic-Ferri/JamfSecurityAudit) | 2026-11-09 | 0 | Read-only security audit of a Jamf-managed Mac: double-click app, 30 checks, private HTML  | `macos auditing security`, `macos audit security` |
 | [Kristofers/little-brother](https://github.com/Kristofers/little-brother) | 2026-06-28 | 0 | Read-only security-and-privacy audit of an Intune/MDM-managed macOS machine: what's protec | `macos auditing security`, `macos audit security` |
-| [vipulgupta2048/mac-security-audit](https://github.com/vipulgupta2048/mac-security-audit) | 2026-10-22 | 1 | Read-only macOS security audit skill for Claude Code: posture, persistence, credentials, e | `macos auditing security`, `macos audit security` |
-| [flombois/mac-security-audit](https://github.com/flombois/mac-security-audit) | 2026-10-14 | 0 | Read-only security audit for a macOS development workstation | `macos auditing security`, `macos audit security` |
 | [marlyngiselle/macos-security-audit](https://github.com/marlyngiselle/macos-security-audit) | 2026-11-23 | 0 | Read-only macOS security audit: 35 checks, privacy-safe reports and SARIF output for GitHu | `macos auditing security`, `macos audit security` |
 | [Worldtraveler247/macos-hardening-audit](https://github.com/Worldtraveler247/macos-hardening-audit) | 2026-11-05 | 0 | Read-only macOS security audit script, checks firewall, FileVault, SIP, Gatekeeper, and m | `macos auditing security`, `macos audit security` |
 | [ponzofonzo/macos-security-audit](https://github.com/ponzofonzo/macos-security-audit) | 2026-11-05 | 0 | Read-only macOS security audit (FileVault, SIP, Gatekeeper, firewall, access control) with | `macos auditing security`, `macos audit security` |
