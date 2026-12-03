@@ -2217,7 +2217,7 @@ cat > "$A/user.json" <<'EOF'
   "Stop": [{"hooks": [{"type": "command", "command": "/tmp/x.sh"}, {"type": "command", "command": "bash /Users/Shared/y.sh"}, {"type": "command", "command": "~/.claude/hooks/ok.sh"}, {"type": "command", "command": "echo done >> /tmp/hook.log"}]}],
   "SessionStart": [{"hooks": [{"type": "command", "command": "$HOME/Downloads/a.sh"}, {"type": "command", "command": "~/Downloads/b.sh"}, {"type": "command", "command": "HOMEDIR/Downloads/c.sh"}, {"type": "command", "command": "\"/tmp/q.sh\""}]}],
   "PreCompact": [{"hooks": [{"type": "command", "command": "python3 /tmp/x.py"}]}],
-  "SubagentStop": [{"hooks": [{"type": "command", "command": "CREDS=\"user s3cr3tPart extra\" node /x/h.js"}, {"type": "command", "command": "TOKEN=abc\\ secretPart2 run"}, {"type": "command", "command": "K='one s3cr3tSingle two' node /x/h.js"}, {"type": "command", "command": "CREDS=\"a b\" /tmp/n.sh"}, {"type": "command", "command": "A=\"x\" node /x/h.js"}]}],
+  "SubagentStop": [{"hooks": [{"type": "command", "command": "CREDS=\"user s3cr3tPart extra\" node /x/h.js"}, {"type": "command", "command": "TOKEN=abc\\ secretPart2 run"}, {"type": "command", "command": "K='one s3cr3tSingle two' node /x/h.js"}, {"type": "command", "command": "CREDS=\"a b\" /tmp/n.sh"}, {"type": "command", "command": "A=\"x\" node /x/h.js"}, {"type": "command", "command": "A=$(echo tok ) node /x/h.js"}, {"type": "command", "command": "B=`echo tok2 ` run"}, {"type": "command", "command": "A=$(x y) /Users/Shared/z.sh"}]}],
   "SessionEnd": [{"hooks": [{"type": "command", "command": "\"/bin/bash\" /tmp/x.sh"}, {"type": "command", "command": "'/bin/bash' /tmp/y.sh"}]}],
   "Notification": [{"hooks": [{"type": "http", "url": "https://h.example/SECRET8"}, {"type": "prompt", "prompt": "SECRET9"}]}],
   "Ev\tx`$(touch PWNED)\nnext": [{"hooks": [{"type": "command", "command": "true"}]}],
@@ -2261,7 +2261,8 @@ check "1.7 A1 no secret or script name" [ -z "$(grep -E 'SECRET|check\.sh' "$A/r
 check "1.7 A2 environment prefixes are skipped" [ "$(awk -F'\t' '$3 == "PostToolUse" {print $5}' "$A/rows" | paste -sd, -)" = "node,run,?" ]
 check "1.7 A3 /tmp and /Users/Shared hooks get the temp flag" [ "$(awk -F'\t' '$3 == "Stop" {print $5 ":" $6}' "$A/rows" | paste -sd, -)" = "x.sh:temp,bash:temp,ok.sh:-,echo:-" ]
 check "1.7 A3 MA-DEVELOPER-003 for each" [ "$(grep -c $'^MA-DEVELOPER-003\tHIGH\tAn AI agent hook in claude-user (event Stop)' "$A/f")" -eq 2 ]
-check "1.7 A2 an unclosed quote or an escaped space in an environment prefix gives program ? and no flag" [ "$(awk -F'\t' '$3 == "SubagentStop" {print $5 ":" $6}' "$A/rows" | paste -sd, -)" = "?:-,?:-,?:-,?:-,node:-" ]
+check "1.7 A2 an ambiguous environment prefix gives program ?, and the temp flag only when a word is a temp path" [ "$(awk -F'\t' '$3 == "SubagentStop" {print $5 ":" $6}' "$A/rows" | paste -sd, -)" = "?:-,?:-,?:-,?:temp,node:-,?:-,?:-,?:temp" ]
+check "1.7 A2 MA-DEVELOPER-003 for each ambiguous hook with a temp path" [ "$(grep -c $'^MA-DEVELOPER-003\tHIGH\tAn AI agent hook in claude-user (event SubagentStop)' "$A/f")" -eq 2 ]
 check "1.7 A3 a quoted interpreter path gets the temp flag, program ?" [ "$(awk -F'\t' '$3 == "SessionEnd" {print $5 ":" $6}' "$A/rows" | paste -sd, -)" = "?:temp,?:temp" ]
 check "1.7 A3 MA-DEVELOPER-003 for each quoted interpreter hook" [ "$(grep -c $'^MA-DEVELOPER-003\tHIGH\tAn AI agent hook in claude-user (event SessionEnd)' "$A/f")" -eq 2 ]
 check "1.7 A3 the three Downloads forms and a quoted path get the temp flag" [ "$(awk -F'\t' '$3 == "SessionStart" {print $6}' "$A/rows" | paste -sd, -)" = temp,temp,temp,temp ]
@@ -2305,6 +2306,7 @@ check "1.7 A14 a versioned interpreter gets the temp flag in a hook and in a ser
 check "1.7 A osascript printed no error" [ ! -s "$A/rows.err" ]
 check "1.7 A the report holds no secret" [ -z "$(cat "$E/a11/body" "$E/a11/find" | grep -E 'SECRET')" ]
 check "1.7 A2 no part of a quoted or escaped environment value appears in the rows or the report" [ -z "$(cat "$A/rows" "$A/f" "$E/a11/body" "$E/a11/find" | grep -E 's3cr3tPart|secretPart2|s3cr3tSingle')" ]
+check "1.7 A2 no word inside a substitution in an environment prefix appears in the rows or the report" [ -z "$(cat "$A/rows" "$A/f" "$E/a11/body" "$E/a11/find" | grep -wE 'tok|tok2')" ]
 
 echo ""
 if [ "$FAILS" -eq 0 ]; then echo "All cases passed."; else echo "$FAILS case(s) failed."; exit 1; fi

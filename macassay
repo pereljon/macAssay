@@ -1807,9 +1807,10 @@ pw_report() { local o l
 #   hook SOURCE EVENT TYPE PROGRAM FLAGS; mcp SOURCE NAME TRANSPORT PROGRAM FLAGS; setting SOURCE KEY VALUE; file PATH unreadable.
 # JSON.parse runs no code. A missing file prints nothing; a file that cannot be read or parsed prints a file row.
 # PROGRAM is the base name of the program word when the word holds only path characters, else ?. A hook whose NAME=VALUE prefix
-# has a word with an unclosed quote or a trailing backslash has PROGRAM ? and no FLAGS, because the words of its command cannot be
-# told apart. A quote character in the program word is ignored when FLAGS looks up the program name. A remote server shows its URL
-# host only. Command text, arguments, environment values, the rest of a URL, headers, and project paths are never printed.
+# has a word with an unclosed quote, a trailing backslash, $(, or a backtick has PROGRAM ?, because the words of its command
+# cannot be told apart. Its FLAGS is temp when any word of the command is a temp path, so the ambiguity can add a finding and
+# never hides one. A quote character in the program word is ignored when FLAGS looks up the program name. A remote server shows
+# its URL host only. Command text, arguments, environment values, the rest of a URL, headers, and project paths are never printed.
 # Each INTERP_NAMES pattern becomes an anchored regex: regex metacharacters are escaped, then * matches any run of characters.
 AGENTS_JS='function run(argv) {
   var home = argv[0], pats = [], out = [], fm = $.NSFileManager.defaultManager;
@@ -1838,20 +1839,23 @@ AGENTS_JS='function run(argv) {
       if (pkg && !pinned(pkg)) f.push("unpinned");
     }
     return f.join(","); };
-  var unclosed = function (s) { var q = "", i, ch;
+  var ambiguous = function (s) { var q = "", i, ch;
+    if (s.indexOf("\x24(") >= 0 || s.indexOf("\x60") >= 0) return true;
     for (i = 0; i < s.length; i++) { ch = s.charAt(i);
       if (q) { if (ch === q) q = ""; else if (q === "\"" && ch === "\\") i++; }
       else if (ch === "\"" || ch === "\x27") q = ch; }
     return q !== "" || /\\$/.test(s); };
   var words = function (cmd) { var w = cmd.split(/\s+/).filter(function (x) { return x !== ""; }), i = 0;
-    while (i < w.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(w[i])) { if (unclosed(w[i])) return null; i++; }
+    while (i < w.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(w[i])) { if (ambiguous(w[i])) return null; i++; }
     return w.slice(i); };
   var hooks = function (src, d) { var h = d && d.hooks;
     if (!h || typeof h !== "object") return;
     Object.keys(h).forEach(function (ev) { if (!Array.isArray(h[ev])) return;
       h[ev].forEach(function (m) { if (!m || !Array.isArray(m.hooks)) return;
         m.hooks.forEach(function (x) { var t = str(x && x.type), p = "", fl = "", w;
-          if (t === "command") { w = words(str(x.command)); if (w === null) p = "?"; else if (w.length) { p = base(w[0]); fl = flags(w[0], w.slice(1)); } }
+          if (t === "command") { w = words(str(x.command));
+            if (w === null) { p = "?"; if (str(x.command).split(/\s+/).some(function (a) { return temp(a.replace(/["\x27]/g, "")); })) fl = "temp"; }
+            else if (w.length) { p = base(w[0]); fl = flags(w[0], w.slice(1)); } }
           out.push(["hook", src, c(ev), c(t), c(p), c(fl)].join("\t")); }); }); }); };
   var settings = function (src, d) { var p = d && d.permissions;
     if (p && typeof p.defaultMode === "string") out.push(["setting", src, "defaultMode", c(p.defaultMode)].join("\t"));
