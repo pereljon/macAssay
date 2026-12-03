@@ -1719,11 +1719,15 @@ wifi_report() { local dev o v sv
   sv=$(wifi_sev "$v"); [ -n "$sv" ] && finding MA-NETWORK-011 "$sv" Network "The connected Wi-Fi network uses $v security, which is weaker than WPA2 or WPA3."
   return 0; }
 # net_shares; stdin: mount output. Prints TYPE<TAB>SERVER<TAB>MOUNTPOINT for each smbfs, nfs, or afpfs mount. The type is the
-# first word after the last " ("; the options after it are never printed. SERVER drops everything up to the last @ (user
-# names, domains, passwords) and the share path.
+# first word after the last " ("; the options after it are never printed. The source ends at the last " on " before that " (",
+# so a source that holds " on " stays whole and the SERVER step removes it; a mount point that holds " on " is shortened.
+# SERVER drops everything up to the last @ (user names, domains, passwords) and the share path.
 net_shares() { LC_ALL=C awk '
   { line = $0; s = line; last = 0; while ((j = index(s, " (")) > 0) { last += j + 1; s = substr(s, j + 2) }
-    on = index(line, " on "); if (!last || !on || on > last) next
+    if (!last) next
+    t = substr(line, 1, last - 2); on = 0; off = 0
+    while ((j = index(t, " on ")) > 0) { on = off + j; off += j; t = substr(t, j + 1) }
+    if (!on) next
     ty = substr(line, last + 1); sub(/[,)].*/, "", ty)
     if (ty != "smbfs" && ty != "nfs" && ty != "afpfs") next
     src = substr(line, 1, on - 1); mp = substr(line, on + 4, last - on - 5)

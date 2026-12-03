@@ -2141,6 +2141,9 @@ check "1.7 N2 a mount point with spaces and a parenthesis stays whole" grep -q $
 check "1.7 N3 no network mounts reads none" grep -qx -- '- Mounted network shares (type, server, mount point): none' "$E/n3a/body"
 ( mount() { return 1; }; e17 n3b shares_report )
 check "1.7 N3 a failed mount reads unreadable and records a skip" [ "$(grep -c 'shares: unreadable' "$E/n3b/body")$(cut -f2 "$E/n3b/skips")" = "1Network shares" ]
+printf '%s\n' '//a on bob:pw@host/x on /Volumes/x (smbfs)' 'nas:/e on f on /mnt (nfs)' | net_shares > "$E/n4"
+check "1.7 N4 a source that holds ' on ' gives the host and the last mount point" [ "$(paste -sd, - < "$E/n4")" = $'smbfs\thost\t/Volumes/x,nfs\tnas\t/mnt' ]
+check "1.7 N4 no user, password, or source path fragment in the output" [ -z "$(grep -E 'bob|pw|/e|f on' "$E/n4")" ]
 
 # H: unsigned privileged helpers.
 printf '%s\t%s\n' /L/a unsigned /L/b 'ad hoc' /L/c 'Team ABCDE12345' /L/d Apple > "$E/h1"

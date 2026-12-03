@@ -86,6 +86,7 @@ The keys are made once with `ssh-keygen` in `$T`: RSA 3072, RSA 1024, ECDSA 256,
 - N1. `net_shares` on fixture `mount` output with an APFS line and these four: `//alice@nas.local/share on /Volumes/share (smbfs, nodev, mounted by alice)`, `//WORK;bob:pw@srv/x on /Volumes/x (smbfs)`, `nas:/export on /private/nfs (nfs)`, and an `afpfs` line. Four rows; no `alice`, `bob`, `pw`, `WORK`, `share` path, or `mounted by` text in the output; no APFS row.
 - N2. A mount point with spaces and ` (`, `/Volumes/My Share (old)`: kept whole, and the type still reads `smbfs` (TR7).
 - N3. No network mounts: the block reads `none`. A stub `mount` that exits 1: `unreadable` and a skip record (TR8).
+- N4. A source that holds ` on `: `//a on bob:pw@host/x on /Volumes/x (smbfs)` gives server `host` and mount point `/Volumes/x`, with no `bob` or `pw` in the output; `nas:/e on f on /mnt (nfs)` gives server `nas` and mount point `/mnt`, with no `/e` or `f on` in the output (I1).
 
 ### Check 9: unsigned privileged helpers
 
