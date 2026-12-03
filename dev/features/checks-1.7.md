@@ -46,6 +46,7 @@ Each requirement traces to `docs/ISSUES.md` (Version 1.7), a user decision of 20
 - 2026-12-02 (F1, approved by the user): a hook's program prints `?` unless the whole first word holds only path characters (`^[A-Za-z0-9._+/~-]+$`). A quoted word such as `"$HOME/x y/run.sh"` would otherwise print a fragment, which can be part of a secret. Rejected: the base name of any first word.
 - 2026-12-02 (F2, approved by the user): a listener with no known process, or owned by `launchd`, on port 111 or 2049 gives no finding at all, not even MA-NETWORK-002 or MA-NETWORK-009. It is almost always Apple's NFS, which B2 exempts and the NFS sharing check reports. Rejected: MA-NETWORK-002 for such a listener on all interfaces.
 - 2026-12-02 (F6, approved by the user): `AGENTS_JS` strips quote characters from a word before the temp-folder test, so a quoted path still gives MA-DEVELOPER-003 (C2). Section 12 records a skip when `osascript` fails (requirement 8). Rejected: leaving out either.
+- 2026-12-03 (I1, approved by the user): `net_shares` splits a mount line at the last ` on ` before the last ` (`, not the first. A source that holds ` on ` then stays whole in the source column, where the server step strips it, so no share path or `user:password@` part can leak. A mount point that holds ` on ` is shortened, which is cosmetic. Found by the Task 6 review (T6.1). Rejected: the first ` on `, which leaks an NFS path fragment, and an SMB `user:password@` part unless macOS percent-encodes spaces (unverified).
 
 ## Verified facts
 
@@ -221,7 +222,7 @@ Section 7 prints one line:
 `net_shares` reads `/sbin/mount` and prints `TYPE<TAB>SERVER<TAB>MOUNTPOINT` for each mount of type `smbfs`, `nfs`, or `afpfs`:
 
 1. The type is the first word after the last ` (` on the line. The options after it are never printed.
-2. The source is the text before the last ` on ` that comes before the last ` (`; the mount point is the text between them (proposed decision I1, awaiting the user; was "the first ` on `"). A source that holds ` on ` then stays whole in the source column, where step 3 strips it, so it never leaks a share path or a `user:password@` part. A mount point that holds ` on ` is shortened, which is cosmetic.
+2. The source is the text before the last ` on ` that comes before the last ` (`; the mount point is the text between them (decision I1). A source that holds ` on ` then stays whole in the source column, where step 3 strips it, so it never leaks a share path or a `user:password@` part. A mount point that holds ` on ` is shortened, which is cosmetic.
 3. The server is the source without everything up to its last `@`, and without the share path: for `//...` sources, the text up to the next `/`; for NFS `server:/path`, the text before `:`.
 
 Section 7 shows the list in a block, or `none`. A failed `mount` prints `unreadable` and records a skip (`Network shares`). No finding.

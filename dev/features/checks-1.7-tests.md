@@ -226,7 +226,7 @@ An independent reviewer (Opus, high effort, requested by the user) applied the p
 - T5.1 (the `listener_findings` comment claims a process name cannot pose as launchd, but `ps` reports argv[0], which any process sets): fixed, comment corrected in fix round 1. The pre-existing gap is recorded in `docs/ISSUES.md` (Bugs), per development `AGENTS.md` (Linters: report historical findings in changed code); not Critical.
 - T5.2 (two bullets labelled P6 in this file): fixed by the controller; the second is P6b.
 - T5.3 (commit bodies of `4ffca8a` and `7026794` exceed 72 columns): open until the merge. Development `AGENTS.md` (Commit messages: wrap at 72). Rewording needs a history rewrite on the branch, which the user decides at the merge; later implementers are told the wrap rule.
-- T6.1 (`net_shares` splits at the first ` on `, so an NFS export path with ` on ` leaks a path fragment, and an SMB source would leak `user:password@` unless macOS percent-encodes spaces, which is unverified): fix, by proposed decision I1 (split at the last ` on ` before the last ` (`), awaiting the user. Requirement 4; trigger: an NFS export whose path holds ` on `.
+- T6.1 (`net_shares` splits at the first ` on `, so an NFS export path with ` on ` leaks a path fragment, and an SMB source would leak `user:password@` unless macOS percent-encodes spaces, which is unverified): fix, by decision I1 (split at the last ` on ` before the last ` (`), approved by the user 2026-12-03. Requirement 4; trigger: an NFS export whose path holds ` on `.
 - T6.2 (a failed `networksetup` reads as `no Wi-Fi device`, not `unreadable`): dropped. No known trigger, since it runs without root; not Critical.
 
 ## Results
