@@ -133,6 +133,7 @@ Section 3 prints one line: `- macOS security support: supported (list of 2026-12
 3. Otherwise the options run to the first space outside double quotes. They are separated by commas outside double quotes, and a backslash escapes a quote inside a value. The name of each option is the text before `=`.
 4. It prints the line only when the word after the options is a key type. Any other line prints nothing, so a pasted private key or a note never reaches the report (review PR1).
 5. An option name that does not match `^[A-Za-z][A-Za-z0-9-]*$` prints as `?`.
+6. An option value that does not start with `"`, or that has text after its closing quote before a `,` or a blank, prints as `?` and ends the names on that line, so no part of a value is read as a name (pre-merge review CR2).
 
 The existing block in section 6 ("SSH authorized_keys") gains a second block, "SSH authorized_keys options (key type, option names)", only when a line has options. No finding.
 
@@ -275,7 +276,7 @@ Rows, with every empty field printed as `-`:
 
 The program word:
 - For an MCP server, it is `command`.
-- For a command hook, the script splits `command` on spaces, skips leading words of the form `NAME=VALUE`, and takes the next word.
+- For a command hook, the script splits `command` on spaces, skips leading words of the form `NAME=VALUE`, and takes the next word. A skipped word that opens a quote it does not close, ends in a backslash, or holds `$(` or a backtick makes the prefix ambiguous: the program prints `?`, and the `temp` flag is set if any word of the command, with quotes stripped, is a temp path (pre-merge review CR1; C2 lets the over-flag add a finding but never hide one).
 
 `PROGRAM` is the base name of that word, printed only when it matches `^[A-Za-z0-9._+-]+$`, otherwise `?`. A handler of another type has `PROGRAM` `-`. No other part of the command, its arguments, or its environment is printed.
 
