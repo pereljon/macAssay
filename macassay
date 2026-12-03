@@ -1616,9 +1616,10 @@ xprotect_report() { local o k v off=""
 # ak_options; stdin: an authorized_keys file. Prints "KEYTYPE: NAME, NAME" for each key line that has options. Never prints an
 # option value or a key comment. Parses like sshd: options end at the first blank outside double quotes, commas outside double
 # quotes separate them, and a backslash escapes a quote inside a value. A value must be in double quotes, with a comma, a blank,
-# or the end of the line right after the closing quote. An option that breaks this prints as ? and ends the names, because the
-# text after it is a value fragment, not a name. A line prints only when the word after the options is a key type, so a pasted
-# private key or free text prints nothing. A name that is not letters, digits, and dashes prints as ?.
+# or the end of the line right after the closing quote. A double quote where a name is expected breaks the same rule. An option
+# that breaks it prints as ? and ends the names, because the text after it is a value fragment, not a name. A line prints only
+# when the word after the options is a key type, so a pasted private key or free text prints nothing. A name that is not letters,
+# digits, and dashes prints as ?.
 ak_options() { LC_ALL=C awk '
   function keytype(w) { return w ~ /^(ssh-|ecdsa-sha2-|sk-)/ }
   function nm(s) { return s ~ /^[A-Za-z][A-Za-z0-9-]*$/ ? s : "?" }
@@ -1629,7 +1630,7 @@ ak_options() { LC_ALL=C awk '
     for (i = 1; i <= L; i++) { ch = substr($0, i, 1)
       if (q) { if (ch == "\\" && substr($0, i + 1, 1) == "\"") i++; else if (ch == "\"") { q = 0; if (st == 2) st = 3 } continue }
       if (ch == " " || ch == "\t") break
-      if (ch == "\"") { q = 1; if (!isbad) { if (st == 1) st = 2; else if (st == 3) bad() } continue }
+      if (ch == "\"") { q = 1; if (!isbad) { if (st == 1) st = 2; else bad() } continue }
       if (isbad) continue
       if (st == 0) { if (ch == ",") { add(nm(n)); n = "" } else if (ch == "=") st = 1; else n = n ch }
       else if (st == 3 && ch == ",") { add(nm(n)); n = ""; st = 0 }
@@ -1806,11 +1807,12 @@ pw_report() { local o l
 # characters (tabs, newlines, NUL, C1, U+2028, U+2029) and UTF-16 surrogate code units turned into spaces, and an empty field prints as -:
 #   hook SOURCE EVENT TYPE PROGRAM FLAGS; mcp SOURCE NAME TRANSPORT PROGRAM FLAGS; setting SOURCE KEY VALUE; file PATH unreadable.
 # JSON.parse runs no code. A missing file prints nothing; a file that cannot be read or parsed prints a file row.
-# PROGRAM is the base name of the program word when the word holds only path characters, else ?. A hook whose NAME=VALUE prefix
-# has a word with an unclosed quote, a trailing backslash, $(, or a backtick has PROGRAM ?, because the words of its command
-# cannot be told apart. Its FLAGS is temp when any word of the command is a temp path, so the ambiguity can add a finding and
-# never hides one. A quote character in the program word is ignored when FLAGS looks up the program name. A remote server shows
-# its URL host only. Command text, arguments, environment values, the rest of a URL, headers, and project paths are never printed.
+# PROGRAM is the base name of the program word when the word holds only path characters, else ?. A hook command splits on spaces,
+# tabs, and newlines only. When its first word has the form NAME=VALUE, the script does not parse the prefix (decision K1):
+# PROGRAM is ? and FLAGS is temp when any word of the command, quotes removed, is a temp path, so the ambiguity can add a
+# finding and never hides one. A quote character in the program word is ignored when FLAGS looks up the program name. A remote
+# server shows its URL host only. Command text, arguments, environment values, the rest of a URL, headers, and project paths are
+# never printed.
 # Each INTERP_NAMES pattern becomes an anchored regex: regex metacharacters are escaped, then * matches any run of characters.
 AGENTS_JS='function run(argv) {
   var home = argv[0], pats = [], out = [], fm = $.NSFileManager.defaultManager;
@@ -1839,22 +1841,13 @@ AGENTS_JS='function run(argv) {
       if (pkg && !pinned(pkg)) f.push("unpinned");
     }
     return f.join(","); };
-  var ambiguous = function (s) { var q = "", i, ch;
-    if (s.indexOf("\x24(") >= 0 || s.indexOf("\x60") >= 0) return true;
-    for (i = 0; i < s.length; i++) { ch = s.charAt(i);
-      if (q) { if (ch === q) q = ""; else if (q === "\"" && ch === "\\") i++; }
-      else if (ch === "\"" || ch === "\x27") q = ch; }
-    return q !== "" || /\\$/.test(s); };
-  var words = function (cmd) { var w = cmd.split(/\s+/).filter(function (x) { return x !== ""; }), i = 0;
-    while (i < w.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(w[i])) { if (ambiguous(w[i])) return null; i++; }
-    return w.slice(i); };
   var hooks = function (src, d) { var h = d && d.hooks;
     if (!h || typeof h !== "object") return;
     Object.keys(h).forEach(function (ev) { if (!Array.isArray(h[ev])) return;
       h[ev].forEach(function (m) { if (!m || !Array.isArray(m.hooks)) return;
         m.hooks.forEach(function (x) { var t = str(x && x.type), p = "", fl = "", w;
-          if (t === "command") { w = words(str(x.command));
-            if (w === null) { p = "?"; if (str(x.command).split(/\s+/).some(function (a) { return temp(a.replace(/["\x27]/g, "")); })) fl = "temp"; }
+          if (t === "command") { w = str(x.command).split(/[ \t\n]+/).filter(function (a) { return a !== ""; });
+            if (w.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(w[0])) { p = "?"; if (w.some(function (a) { return temp(a.replace(/["\x27]/g, "")); })) fl = "temp"; }
             else if (w.length) { p = base(w[0]); fl = flags(w[0], w.slice(1)); } }
           out.push(["hook", src, c(ev), c(t), c(p), c(fl)].join("\t")); }); }); }); };
   var settings = function (src, d) { var p = d && d.permissions;

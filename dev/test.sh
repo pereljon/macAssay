@@ -2032,10 +2032,12 @@ check "1.7 O6 the block keeps it inside one code block" [ "$(grep -c '^```' "$E/
 { cat "$EK/id_ed25519"; echo "please add my key to this server, thanks"; } > "$E/o7"
 check "1.7 O7 a pasted private key and a free-text line print nothing" [ -z "$(ak_options < "$E/o7")" ]
 printf '%s\n' "environment=API_KEY=abc,tokSECRET9 ssh-ed25519 $EDK c" "command=\"a\"b,tok2SECRET ssh-ed25519 $EDK c" \
-  "no-pty,command=\"a\"b,from=\"10.0.0.1\",tok3SECRET ssh-ed25519 $EDK c" > "$E/o8"
+  "no-pty,command=\"a\"b,from=\"10.0.0.1\",tok3SECRET ssh-ed25519 $EDK c" \
+  "a\\\"b\",SECRET1,c\\\"\" ssh-ed25519 $EDK c" "no-pty,x\\\"y\",SECRET2,z\\\"\" ssh-ed25519 $EDK c" > "$E/o8"
 ak_options < "$E/o8" > "$E/o8.out"
-check "1.7 O8 an unquoted or trailing-text value prints ? and stops the names" [ "$(paste -sd'|' - < "$E/o8.out")" = "ssh-ed25519: ?|ssh-ed25519: ?|ssh-ed25519: no-pty, ?" ]
+check "1.7 O8 a bad value or a quote in a name position prints ? and stops the names" [ "$(paste -sd'|' - < "$E/o8.out")" = "ssh-ed25519: ?|ssh-ed25519: ?|ssh-ed25519: no-pty, ?|ssh-ed25519: ?|ssh-ed25519: no-pty, ?" ]
 check "1.7 O8 no text after the bad value reaches the output" [ -z "$(grep -E 'SECRET|10\.0\.0\.1' "$E/o8.out")" ]
+check "1.7 O8 the escaped-quote lines print one line each" [ "$(grep -c . "$E/o8.out")" -eq 5 ]
 # K: non-Ed25519 and weak SSH keys.
 printf '%s\t%s\t%s\n' a 2048 '(RSA)' b 2047 '(RSA)' c 256 '(ECDSA)' d 256 '(ED25519)' e 256 '(ED25519-SK)' f 256 '(ECDSA-SK)' g 1024 '(DSA)' > "$E/k1"
 key_findings pub < "$E/k1" > "$E/k1.out"
@@ -2218,6 +2220,7 @@ cat > "$A/user.json" <<'EOF'
   "SessionStart": [{"hooks": [{"type": "command", "command": "$HOME/Downloads/a.sh"}, {"type": "command", "command": "~/Downloads/b.sh"}, {"type": "command", "command": "HOMEDIR/Downloads/c.sh"}, {"type": "command", "command": "\"/tmp/q.sh\""}]}],
   "PreCompact": [{"hooks": [{"type": "command", "command": "python3 /tmp/x.py"}]}],
   "SubagentStop": [{"hooks": [{"type": "command", "command": "CREDS=\"user s3cr3tPart extra\" node /x/h.js"}, {"type": "command", "command": "TOKEN=abc\\ secretPart2 run"}, {"type": "command", "command": "K='one s3cr3tSingle two' node /x/h.js"}, {"type": "command", "command": "CREDS=\"a b\" /tmp/n.sh"}, {"type": "command", "command": "A=\"x\" node /x/h.js"}, {"type": "command", "command": "A=$(echo tok ) node /x/h.js"}, {"type": "command", "command": "B=`echo tok2 ` run"}, {"type": "command", "command": "A=$(x y) /Users/Shared/z.sh"}]}],
+  "PrefixShapes": [{"hooks": [{"type": "command", "command": "A=\\\"x\" SECRETa \"y node"}, {"type": "command", "command": "A=\\'x' SECRETb 'y node"}, {"type": "command", "command": "A=${T:-a SECRETc b} node"}, {"type": "command", "command": "A=$'x\\' SECRETd ' node"}, {"type": "command", "command": "A=\"${X:-\"a SECRETk b\"}\" node"}, {"type": "command", "command": "A=abc SECRETe node"}, {"type": "command", "command": "A=abc\u000bSECRETf node"}, {"type": "command", "command": "A=abc\u000cSECRETg node"}, {"type": "command", "command": "A=$[ SECRETh ] node"}, {"type": "command", "command": "A=\\\"x\" y \"z /tmp/evil.sh"}, {"type": "command", "command": "A=${T:-a b} /tmp/evil2.sh"}, {"type": "command", "command": "FOO=bar node /x/h.js"}, {"type": "command", "command": "node /x/h.js"}]}],
   "SessionEnd": [{"hooks": [{"type": "command", "command": "\"/bin/bash\" /tmp/x.sh"}, {"type": "command", "command": "'/bin/bash' /tmp/y.sh"}]}],
   "Notification": [{"hooks": [{"type": "http", "url": "https://h.example/SECRET8"}, {"type": "prompt", "prompt": "SECRET9"}]}],
   "Ev\tx`$(touch PWNED)\nnext": [{"hooks": [{"type": "command", "command": "true"}]}],
@@ -2258,10 +2261,12 @@ printf '{"mcpServers": {' > "$A/bad.json"; printf '{}' > "$A/empty.json"
 agent_findings < "$A/rows" > "$A/f"
 check "1.7 A1 the PreToolUse hook names bash only" grep -q $'^hook\tclaude-user\tPreToolUse\tcommand\tbash\t-$' "$A/rows"
 check "1.7 A1 no secret or script name" [ -z "$(grep -E 'SECRET|check\.sh' "$A/rows" "$A/f")" ]
-check "1.7 A2 environment prefixes are skipped" [ "$(awk -F'\t' '$3 == "PostToolUse" {print $5}' "$A/rows" | paste -sd, -)" = "node,run,?" ]
+check "1.7 A2 a hook that starts with NAME=VALUE has program ?" [ "$(awk -F'\t' '$3 == "PostToolUse" {print $5}' "$A/rows" | paste -sd, -)" = "?,?,?" ]
 check "1.7 A3 /tmp and /Users/Shared hooks get the temp flag" [ "$(awk -F'\t' '$3 == "Stop" {print $5 ":" $6}' "$A/rows" | paste -sd, -)" = "x.sh:temp,bash:temp,ok.sh:-,echo:-" ]
 check "1.7 A3 MA-DEVELOPER-003 for each" [ "$(grep -c $'^MA-DEVELOPER-003\tHIGH\tAn AI agent hook in claude-user (event Stop)' "$A/f")" -eq 2 ]
-check "1.7 A2 an ambiguous environment prefix gives program ?, and the temp flag only when a word is a temp path" [ "$(awk -F'\t' '$3 == "SubagentStop" {print $5 ":" $6}' "$A/rows" | paste -sd, -)" = "?:-,?:-,?:-,?:temp,node:-,?:-,?:-,?:temp" ]
+check "1.7 A2 an ambiguous environment prefix gives program ?, and the temp flag only when a word is a temp path" [ "$(awk -F'\t' '$3 == "SubagentStop" {print $5 ":" $6}' "$A/rows" | paste -sd, -)" = "?:-,?:-,?:-,?:temp,?:-,?:-,?:-,?:temp" ]
+check "1.7 A2 every prefix shape gives program ?; a temp word adds the flag, and FOO=bar node has none" [ "$(awk -F'\t' '$3 == "PrefixShapes" {print $5 ":" $6}' "$A/rows" | paste -sd, -)" = "?:-,?:-,?:-,?:-,?:-,?:-,?:-,?:-,?:-,?:temp,?:temp,?:-,node:-" ]
+check "1.7 A2 MA-DEVELOPER-003 for the two prefix shapes with a temp path" [ "$(grep -c $'^MA-DEVELOPER-003\tHIGH\tAn AI agent hook in claude-user (event PrefixShapes)' "$A/f")" -eq 2 ]
 check "1.7 A2 MA-DEVELOPER-003 for each ambiguous hook with a temp path" [ "$(grep -c $'^MA-DEVELOPER-003\tHIGH\tAn AI agent hook in claude-user (event SubagentStop)' "$A/f")" -eq 2 ]
 check "1.7 A3 a quoted interpreter path gets the temp flag, program ?" [ "$(awk -F'\t' '$3 == "SessionEnd" {print $5 ":" $6}' "$A/rows" | paste -sd, -)" = "?:temp,?:temp" ]
 check "1.7 A3 MA-DEVELOPER-003 for each quoted interpreter hook" [ "$(grep -c $'^MA-DEVELOPER-003\tHIGH\tAn AI agent hook in claude-user (event SessionEnd)' "$A/f")" -eq 2 ]
@@ -2306,6 +2311,7 @@ check "1.7 A14 a versioned interpreter gets the temp flag in a hook and in a ser
 check "1.7 A osascript printed no error" [ ! -s "$A/rows.err" ]
 check "1.7 A the report holds no secret" [ -z "$(cat "$E/a11/body" "$E/a11/find" | grep -E 'SECRET')" ]
 check "1.7 A2 no part of a quoted or escaped environment value appears in the rows or the report" [ -z "$(cat "$A/rows" "$A/f" "$E/a11/body" "$E/a11/find" | grep -E 's3cr3tPart|secretPart2|s3cr3tSingle')" ]
+check "1.7 A2 no word of a prefix shape appears in the rows or the report" [ -z "$(cat "$A/rows" "$A/f" "$E/a11/body" "$E/a11/find" | grep -E 'SECRET[a-k]')" ]
 check "1.7 A2 no word inside a substitution in an environment prefix appears in the rows or the report" [ -z "$(cat "$A/rows" "$A/f" "$E/a11/body" "$E/a11/find" | grep -wE 'tok|tok2')" ]
 
 echo ""
