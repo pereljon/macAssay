@@ -2142,5 +2142,27 @@ check "1.7 N3 no network mounts reads none" grep -qx -- '- Mounted network share
 ( mount() { return 1; }; e17 n3b shares_report )
 check "1.7 N3 a failed mount reads unreadable and records a skip" [ "$(grep -c 'shares: unreadable' "$E/n3b/body")$(cut -f2 "$E/n3b/skips")" = "1Network shares" ]
 
+# H: unsigned privileged helpers.
+printf '%s\t%s\n' /L/a unsigned /L/b 'ad hoc' /L/c 'Team ABCDE12345' /L/d Apple > "$E/h1"
+check "1.7 H1 unsigned and ad hoc only" [ "$(helper_findings < "$E/h1" | cut -f1,3 | paste -sd'|' -)" = $'MA-PERSISTENCE-024\tPrivileged helper /L/a is unsigned; it runs as root when an app asks for it.|MA-PERSISTENCE-024\tPrivileged helper /L/b is ad hoc; it runs as root when an app asks for it.' ]
+mkdir -p "$E/phd"; printf 'x' > "$E/phd/h2"
+( sig() { echo unreadable; }; e17 h2 helpers_report "$E/phd" )
+check "1.7 H2 an unreadable signature gives no finding" [ ! -s "$E/h2/find" ]
+check "1.7 H2 an unreadable signature records a skip" [ "$(cut -f2,4 "$E/h2/skips")" = $'Privileged helper signatures\tMA-PERSISTENCE-024' ]
+mkdir -p "$E/ph3"; printf '#!/bin/sh\n' > "$E/ph3/Vendor Helper"
+e17 h3 helpers_report "$E/ph3"
+check "1.7 H3 a name with a space keeps its whole path" grep -qF "$E/ph3/Vendor Helper"$'\tunsigned' "$E/h3/tmp/phs"
+check "1.7 H3 the finding names the whole path" grep -qF "Privileged helper $E/ph3/Vendor Helper is unsigned" "$E/h3/find"
+# L: launch items that imitate Apple.
+check "1.7 L1 an Apple label with a team-signed program" [ "$(apple_label_judge com.apple.update /Library/x/up 'Team ABCDE12345' - -)" = $'MA-PERSISTENCE-025\tMEDIUM' ]
+check "1.7 L2 unsigned, missing, or unreadable program" [ "$(for s in unsigned missing unreadable; do apple_label_judge com.apple.x /x/p "$s" - -; done | grep -c MA-PERSISTENCE-025)" -eq 3 ]
+check "1.7 L3 bash with an unsigned script" [ -n "$(apple_label_judge com.apple.x /bin/bash Apple /tmp/s.sh unsigned)" ]
+check "1.7 L4 sh with inline code" [ -n "$(apple_label_judge com.apple.x /bin/sh Apple - -)" ]
+check "1.7 L5 an Apple-signed program that is not a shell" [ -z "$(apple_label_judge com.apple.x /usr/libexec/x Apple - -)" ]
+check "1.7 L6 a vendor label with an unsigned program" [ -z "$(apple_label_judge com.vendor.x /x/p unsigned - -)" ]
+check "1.7 L7 an Apple-signed copy of a shell outside the system folders" [ -n "$(apple_label_judge com.apple.x /Users/Shared/updater Apple - -)" ]
+check "1.7 L7 tcsh with inline code" [ -n "$(apple_label_judge com.apple.x /bin/tcsh Apple - -)" ]
+check "1.7 L7 env as the program" [ -n "$(apple_label_judge com.apple.x /usr/bin/env Apple /tmp/s unsigned)" ]
+
 echo ""
 if [ "$FAILS" -eq 0 ]; then echo "All cases passed."; else echo "$FAILS case(s) failed."; exit 1; fi

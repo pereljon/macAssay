@@ -160,9 +160,9 @@ This section gives evidence only; no finding uses its label yet.
 
 | Check | What it reads | Needs or skipped by | Findings |
 |---|---|---|---|
-| Launch items table | `*.plist` in `/Library/LaunchDaemons`, `/Library/LaunchAgents`, and the user's `LaunchAgents`; signer from `codesign` | none | `MA-PERSISTENCE-001` HIGH: runs from an unusual path; `MA-PERSISTENCE-002` LOW: program is missing; `MA-PERSISTENCE-003` MEDIUM (LOW under `/opt/homebrew` or `/usr/local`): changed in 14 days and unsigned or ad hoc |
+| Launch items table | `*.plist` in `/Library/LaunchDaemons`, `/Library/LaunchAgents`, and the user's `LaunchAgents`; signer from `codesign` | none | `MA-PERSISTENCE-001` HIGH: runs from an unusual path; `MA-PERSISTENCE-002` LOW: program is missing; `MA-PERSISTENCE-003` MEDIUM (LOW under `/opt/homebrew` or `/usr/local`): changed in 14 days and unsigned or ad hoc; `MA-PERSISTENCE-025` MEDIUM: the `Label` starts with `com.apple.` and the program is not signed by Apple, sits outside `/System`, `/usr`, `/bin`, `/sbin`, and `/Library/Apple`, or is a shell, interpreter, `env`, or `arch` |
 | Root daemons a non-root account can change | `/Library/LaunchDaemons/*.plist`, the program, its link target, a script argument, and the folders above them | none | `MA-PERSISTENCE-004` HIGH, or MEDIUM when only the admin group can write under `/Applications` |
-| Privileged helper tools | `ls -l /Library/PrivilegedHelperTools`, signer | none | none |
+| Privileged helper tools | `ls -l /Library/PrivilegedHelperTools`; signer of each helper | none; records a skip when a helper's signature cannot be read | `MA-PERSISTENCE-024` MEDIUM: an unsigned or ad hoc helper |
 | Login hook | `LoginHook` in `com.apple.loginwindow` | none | `MA-PERSISTENCE-005` HIGH: set |
 | User crontab | `crontab -l`; arguments and values hidden | none | none |
 | Non-standard periodic scripts | `/etc/periodic/daily`, `weekly`, `monthly` | none | none |

@@ -688,6 +688,7 @@ SKIP_IDS=$(printf '%s\n' \
   $'SSH server file modes\tMA-SHARING-027' \
   $'Wi-Fi security\tMA-NETWORK-011' \
   $'Network shares\t' \
+  $'Privileged helper signatures\tMA-PERSISTENCE-024' \
   $'XProtect log search\tMA-EVENTS-001' \
   $'SSH log search\tMA-EVENTS-002' \
   $'7-day log searches (XProtect, SSH)\tMA-EVENTS-001 MA-EVENTS-002')
@@ -782,6 +783,8 @@ GUIDANCE=$(printf '%s\n' \
   $'MA-PERSISTENCE-021\tReview the login items in System Settings, General, Login Items & Extensions, and turn off the ones that you do not want.' \
   $'MA-PERSISTENCE-022\tConfirm that you installed the unsigned app that registers a login item, and remove the app if you did not.' \
   $'MA-PERSISTENCE-023\tFind out why a login or background item runs from an unusual folder, and remove its app if you do not recognise it.' \
+  $'MA-PERSISTENCE-024\tFind which app installed the unsigned helper, and remove both if you do not trust them; the helper runs as root.' \
+  $'MA-PERSISTENCE-025\tRead the launch item that uses an Apple label, and remove it and its program if you did not install them.' \
   $'MA-PLATFORM-001\tTurn System Integrity Protection back on from Recovery with csrutil enable, unless you turned it off for a tool that you trust.' \
   $'MA-PLATFORM-002\tTurn Gatekeeper back on with sudo spctl --global-enable, which enables app signature checks, unless a profile or tool that you trust needs it off.' \
   $'MA-PLATFORM-003\tTurn on the application firewall in System Settings, Network, Firewall.' \
@@ -1732,6 +1735,26 @@ shares_report() { local o
   if o=$(mount 2>/dev/null); then
     printf '%s\n' "$o" | net_shares | awk -F'\t' '{print $1 "  " $2 "  " $3}' | block "Mounted network shares (type, server, mount point)"
   else skip "Network shares" "mount failed"; say "- Mounted network shares: unreadable (mount failed)"; fi; return 0; }
+# Shells, interpreters, and launchers that run a script file, inline code, or another program. MA-PERSISTENCE-025 and AGENTS_JS use it.
+INTERP_NAMES="sh bash zsh dash ksh csh tcsh python python3 perl ruby osascript node env arch"
+# interp_prog PATH: succeeds when the program's base name is in INTERP_NAMES.
+interp_prog() { case " $INTERP_NAMES " in *" ${1##*/} "*) return 0 ;; esac; return 1; }
+# helper_findings; stdin: PATH<TAB>SIGNER lines. Prints ID<TAB>SEVERITY<TAB>TEXT for each unsigned or ad hoc privileged helper.
+helper_findings() { LC_ALL=C awk -F'\t' '$2 == "unsigned" || $2 == "ad hoc" {print "MA-PERSISTENCE-024\tMEDIUM\tPrivileged helper " $1 " is " $2 "; it runs as root when an app asks for it."}'; }
+# helpers_report DIR: MA-PERSISTENCE-024 for each helper in DIR; a skip when a signature is unreadable. A glob, not ls text, finds
+# the helpers, so a name with a space keeps its whole path.
+helpers_report() { local f
+  for f in "$1"/*; do [ -e "$f" ] || continue; printf '%s\t%s\n' "$(printf '%s' "$f" | clean_field)" "$(sig "$f")"; done > "$TMP/phs"
+  helper_findings < "$TMP/phs" | while IFS=$'\t' read -r id sv tx; do finding "$id" "$sv" Persistence "$tx"; done
+  grep -q $'\tunreadable$' "$TMP/phs" && skip "Privileged helper signatures" "codesign could not read a helper's signature"; return 0; }
+# apple_label_judge LABEL PROGRAM SIGNER SCRIPT SCRIPT_SIGNER: prints MA-PERSISTENCE-025<TAB>MEDIUM for a launch item whose label
+# starts with com.apple., unless its program is Apple-signed, sits in a system folder, and is not a shell or interpreter. A copy
+# of an Apple binary elsewhere fires. SCRIPT and SCRIPT_SIGNER feed the text only: an Apple-labelled item that runs a shell or
+# interpreter fires with a script file or with inline code.
+apple_label_judge() {
+  case "$1" in com.apple.*) ;; *) return 0 ;; esac
+  case "$2" in /System/*|/usr/*|/bin/*|/sbin/*|/Library/Apple/*) [ "$3" = Apple ] && ! interp_prog "$2" && return 0 ;; esac
+  printf 'MA-PERSISTENCE-025\tMEDIUM\n'; }
 # shellcheck disable=SC2317  # exit runs when the script is executed, not sourced, with MACASSAY_LIB=1.
 [ "${MACASSAY_LIB:-}" = 1 ] && { return 0 2>/dev/null || exit 0; }
 
@@ -2273,6 +2296,13 @@ for d in /Library/LaunchDaemons /Library/LaunchAgents "$THOME/Library/LaunchAgen
     elif [ -r "$f" ]; then s="-"; pl="no program"
     else s="-"; pl="unreadable"; fi
     say "| \`$d\` | $(mdesc "$(basename "$f")") | $pl | $(mdesc "$s") | $m |"
+    lbl=$(plutil -extract Label raw -o - "$f" 2>/dev/null)
+    case "$lbl" in com.apple.*) sc="-"; ss="-"
+      if interp_prog "$prog"; then sc=$(plutil -extract ProgramArguments.1 raw -o - "$f" 2>/dev/null); case "$sc" in /*) ss=$(sig "$sc") ;; *) sc="-" ;; esac; fi
+      at=""; [ "$sc" = - ] || at=" with $sc ($ss)"
+      apple_label_judge "$lbl" "$prog" "$s" "$sc" "$ss" | while IFS=$'\t' read -r id sv; do
+        finding "$id" "$sv" Persistence "Launch item $f uses the Apple label $lbl, but runs ${prog:-no program} ($s)$at."; done ;;
+    esac
     if startup_unusual "$prog"; then finding MA-PERSISTENCE-001 HIGH Persistence "Startup item runs from an unusual path: $f -> $prog"; fi
     [ "$s" = missing ] && [ -n "$prog" ] && case "$prog" in /*) finding MA-PERSISTENCE-002 LOW Persistence "Startup item points to a missing program: $f -> $prog";; esac
     if [ -n "$(find "$f" -mtime -14 2>/dev/null)" ]; then case "$s" in unsigned|"ad hoc") case "$prog" in /opt/homebrew/*|/usr/local/*) sv=LOW;; *) sv=MEDIUM;; esac
@@ -2294,6 +2324,7 @@ for f in /Library/LaunchDaemons/*.plist; do [ -e "$f" ] || continue
 done
 say ""; say "- Root daemons with a program or folder that a non-root account can change: $NRW"
 ls -l /Library/PrivilegedHelperTools 2>/dev/null | tail -n +2 | while read -r l; do f="/Library/PrivilegedHelperTools/${l##* }"; echo "$l  [$(sig "$f")]"; done | block "Privileged helper tools"
+helpers_report /Library/PrivilegedHelperTools
 LH=$(defaults read com.apple.loginwindow LoginHook 2>/dev/null; defaults read /Library/Preferences/com.apple.loginwindow LoginHook 2>/dev/null); LH_S=local
 if MLH=$(managed_val com.apple.loginwindow LoginHook); then LH="$MLH"; LH_S=managed; fi
 LHM=""; [ "$LH_S" = managed ] && LHM=" (managed)"
