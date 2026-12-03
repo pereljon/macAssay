@@ -212,3 +212,5 @@ An independent reviewer (Opus, high effort, requested by the user) applied the p
 - Additions with no requirement: the `?` key-type fallback removed (PR1); "(TCP)" and "(UDP)" removed from the MA-NETWORK-010 text; the MA-PERSISTENCE-004 rewrite removed (PR3). The script name in the MA-PERSISTENCE-025 text stays (case L3 asks for it), and so does the Wi-Fi heading in section 7.
 
 ## Results
+
+- B1 (2026-12-02, `feature/checks-1.7` at `b5b5f8d`): `bash -n` passes; `dev/test.sh` passes 852 cases in 12 s; ShellCheck baseline 2 SC2010 and 3 SC2012.
