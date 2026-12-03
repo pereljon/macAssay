@@ -132,7 +132,7 @@ Section 3 prints one line: `- macOS security support: supported (list of 2026-12
 1. It skips blank lines and lines that start with `#`, after leading spaces.
 2. A line whose first word is a key type (`ssh-*`, `ecdsa-sha2-*`, `sk-*`, including `*-cert-v01@openssh.com`) has no options.
 3. Otherwise the options run to the first space outside double quotes. They are separated by commas outside double quotes, and a backslash escapes a quote inside a value. The name of each option is the text before `=`.
-4. It prints the line only when the word after the options is a key type. Any other line prints nothing, so a pasted private key or a note never reaches the report (review PR1).
+4. It prints the line only when the word after the options is in the closed list of OpenSSH key types: `ssh-ed25519`, `ssh-rsa`, `ssh-dss`, `ecdsa-sha2-nistp256`, `ecdsa-sha2-nistp384`, `ecdsa-sha2-nistp521`, `sk-ssh-ed25519@openssh.com`, `sk-ecdsa-sha2-nistp256@openssh.com`, and the `-cert-v01@openssh.com` form of each. A prefix test is not enough: `sk-` also starts API keys (pre-merge re-review item A). Any other line prints nothing, so a pasted private key or a note never reaches the report (review PR1).
 5. An option name that does not match `^[A-Za-z][A-Za-z0-9-]*$` prints as `?`.
 6. An option value that does not start with `"`, or that has text after its closing quote before a `,` or a blank, prints as `?` and ends the names on that line, so no part of a value is read as a name (pre-merge review CR2). A `"` where an option name is expected does the same (decision K1).
 
@@ -277,7 +277,7 @@ Rows, with every empty field printed as `-`:
 
 The program word:
 - For an MCP server, it is `command`.
-- For a command hook, the script splits `command` on spaces, tabs, and newlines only. When the first word has the form `NAME=VALUE`, the prefix is never parsed: the program prints `?`, and the `temp` flag is set if any word of the command, with quotes stripped, is a temp path (decision K1; C2 lets the over-flag add a finding but never hide one). Otherwise the program word is the first word.
+- For a command hook, the script splits `command` on spaces, tabs, and newlines only. When the first word has the form `NAME=VALUE`, the prefix is never parsed: the program prints `?`, and the `temp` flag is set if any word of the command, with quotes stripped, is a temp path (decision K1; C2 lets the over-flag add a finding but never hide one). Otherwise the program word is the first word. Whenever the program prints `?`, for any reason, the `temp` flag checks every quote-stripped word. When the program is `env`, its `NAME=VALUE` arguments are skipped before the script argument is tested (pre-merge re-review item B).
 
 `PROGRAM` is the base name of that word, printed only when it matches `^[A-Za-z0-9._+-]+$`, otherwise `?`. A handler of another type has `PROGRAM` `-`. No other part of the command, its arguments, or its environment is printed.
 
