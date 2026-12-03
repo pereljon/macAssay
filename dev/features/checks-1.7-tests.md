@@ -229,6 +229,10 @@ An independent reviewer (Opus, high effort, requested by the user) applied the p
 - T5.3 (commit bodies of `4ffca8a` and `7026794` exceed 72 columns): open until the merge. Development `AGENTS.md` (Commit messages: wrap at 72). Rewording needs a history rewrite on the branch, which the user decides at the merge; later implementers are told the wrap rule.
 - T6.1 (`net_shares` splits at the first ` on `, so an NFS export path with ` on ` leaks a path fragment, and an SMB source would leak `user:password@` unless macOS percent-encodes spaces, which is unverified): fix, by decision I1 (split at the last ` on ` before the last ` (`), approved by the user 2026-12-03. Requirement 4; trigger: an NFS export whose path holds ` on `.
 - T6.2 (a failed `networksetup` reads as `no Wi-Fi device`, not `unreadable`): dropped. No known trigger, since it runs without root; not Critical.
+- T7.1 (an Apple-labelled item running an unlisted or versioned Apple interpreter, such as `/usr/bin/perl5.34`, `tclsh`, or `expect`, gives no finding): fix in round 1; `INTERP_NAMES` becomes base-name patterns. Design Check 10 ("runs a shell or interpreter at all"); trigger: an attacker who can write `~/Library/LaunchAgents`.
+- T7.2 (an Apple-signed copy under `/usr/local` counts as a system folder): fix in round 1; `/usr/local/` is excluded. Decision PR3; trigger: a writable `/usr/local/bin`, as on an Intel Homebrew Mac.
+- T7.3 (the tcsh and env cases are named L7 in `dev/test.sh`, L8 in this file): fix in round 1. The test plan's case IDs.
+- T7.4 (the MA-PERSISTENCE-024 guidance says "unsigned" though the finding also fires for ad hoc helpers): dropped. No requirement; not Critical.
 
 ## Results
 
