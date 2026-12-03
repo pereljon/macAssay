@@ -1739,10 +1739,16 @@ shares_report() { local o
   if o=$(mount 2>/dev/null); then
     printf '%s\n' "$o" | net_shares | awk -F'\t' '{print $1 "  " $2 "  " $3}' | block "Mounted network shares (type, server, mount point)"
   else skip "Network shares" "mount failed"; say "- Mounted network shares: unreadable (mount failed)"; fi; return 0; }
-# Shells, interpreters, and launchers that run a script file, inline code, or another program. MA-PERSISTENCE-025 and AGENTS_JS use it.
-INTERP_NAMES="sh bash zsh dash ksh csh tcsh python python3 perl ruby osascript node env arch"
-# interp_prog PATH: succeeds when the program's base name is in INTERP_NAMES.
-interp_prog() { case " $INTERP_NAMES " in *" ${1##*/} "*) return 0 ;; esac; return 1; }
+# Base-name patterns of the shells, interpreters, and launchers that run a script file, inline code, or another program.
+# Versioned names such as perl5.34 and tclsh8.5 match. MA-PERSISTENCE-025 and AGENTS_JS use it.
+INTERP_NAMES="sh bash zsh dash ksh csh tcsh python* perl* ruby* tclsh* wish* expect osascript node php* swift awk env arch"
+# interp_prog PATH: succeeds when the program's base name matches a pattern in INTERP_NAMES. The loop splits the list by hand,
+# because an unquoted word split would expand each * against the working folder.
+interp_prog() { local b="${1##*/}" rest="$INTERP_NAMES " pat
+  while [ -n "$rest" ]; do pat="${rest%% *}"; rest="${rest#* }"
+    # shellcheck disable=SC2254  # $pat is a glob on purpose.
+    case "$b" in $pat) return 0 ;; esac
+  done; return 1; }
 # helper_findings; stdin: PATH<TAB>SIGNER lines. Prints ID<TAB>SEVERITY<TAB>TEXT for each unsigned or ad hoc privileged helper.
 helper_findings() { LC_ALL=C awk -F'\t' '$2 == "unsigned" || $2 == "ad hoc" {print "MA-PERSISTENCE-024\tMEDIUM\tPrivileged helper " $1 " is " $2 "; it runs as root when an app asks for it."}'; }
 # helpers_report DIR: MA-PERSISTENCE-024 for each helper in DIR; a skip when a signature is unreadable. A glob, not ls text, finds
@@ -1753,11 +1759,11 @@ helpers_report() { local f
   grep -q $'\tunreadable$' "$TMP/phs" && skip "Privileged helper signatures" "codesign could not read a helper's signature"; return 0; }
 # apple_label_judge LABEL PROGRAM SIGNER SCRIPT SCRIPT_SIGNER: prints MA-PERSISTENCE-025<TAB>MEDIUM for a launch item whose label
 # starts with com.apple., unless its program is Apple-signed, sits in a system folder, and is not a shell or interpreter. A copy
-# of an Apple binary elsewhere fires. SCRIPT and SCRIPT_SIGNER feed the text only: an Apple-labelled item that runs a shell or
-# interpreter fires with a script file or with inline code.
+# of an Apple binary elsewhere fires, and /usr/local is not a system folder. SCRIPT and SCRIPT_SIGNER feed the text only: an
+# Apple-labelled item that runs a shell or interpreter fires with a script file or with inline code.
 apple_label_judge() {
   case "$1" in com.apple.*) ;; *) return 0 ;; esac
-  case "$2" in /System/*|/usr/*|/bin/*|/sbin/*|/Library/Apple/*) [ "$3" = Apple ] && ! interp_prog "$2" && return 0 ;; esac
+  case "$2" in /usr/local/*) ;; /System/*|/usr/*|/bin/*|/sbin/*|/Library/Apple/*) [ "$3" = Apple ] && ! interp_prog "$2" && return 0 ;; esac
   printf 'MA-PERSISTENCE-025\tMEDIUM\n'; }
 # shellcheck disable=SC2317  # exit runs when the script is executed, not sourced, with MACASSAY_LIB=1.
 [ "${MACASSAY_LIB:-}" = 1 ] && { return 0 2>/dev/null || exit 0; }

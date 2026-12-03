@@ -106,6 +106,7 @@ The keys are made once with `ssh-keygen` in `$T`: RSA 3072, RSA 1024, ECDSA 256,
 - L6. Label `com.vendor.x` with an unsigned program: no MA-PERSISTENCE-025.
 - L7. Label `com.apple.x`, an Apple-signed program outside the system folders, such as a renamed copy of `/bin/zsh` under `~/Library/Application Support`: MA-PERSISTENCE-025 (PR3).
 - L8. Label `com.apple.x`, program `/bin/tcsh` with inline code, and program `/usr/bin/env`: MA-PERSISTENCE-025 each (PR3).
+- L9. Label `com.apple.x` with Apple-signed `/usr/bin/perl5.34`, `/usr/bin/tclsh8.5`, `/usr/bin/expect`, or `/usr/local/bin/updater`: MA-PERSISTENCE-025 each; `/usr/libexec/x` with signer `Apple` still gives nothing. `interp_prog` matches patterns with `case`, so a working folder holding files named like the patterns changes nothing (review T7.1, T7.2).
 
 ### Check 11: password policy
 

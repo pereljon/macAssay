@@ -2164,8 +2164,15 @@ check "1.7 L4 sh with inline code" [ -n "$(apple_label_judge com.apple.x /bin/sh
 check "1.7 L5 an Apple-signed program that is not a shell" [ -z "$(apple_label_judge com.apple.x /usr/libexec/x Apple - -)" ]
 check "1.7 L6 a vendor label with an unsigned program" [ -z "$(apple_label_judge com.vendor.x /x/p unsigned - -)" ]
 check "1.7 L7 an Apple-signed copy of a shell outside the system folders" [ -n "$(apple_label_judge com.apple.x /Users/Shared/updater Apple - -)" ]
-check "1.7 L7 tcsh with inline code" [ -n "$(apple_label_judge com.apple.x /bin/tcsh Apple - -)" ]
-check "1.7 L7 env as the program" [ -n "$(apple_label_judge com.apple.x /usr/bin/env Apple /tmp/s unsigned)" ]
+check "1.7 L8 tcsh with inline code" [ -n "$(apple_label_judge com.apple.x /bin/tcsh Apple - -)" ]
+check "1.7 L8 env as the program" [ -n "$(apple_label_judge com.apple.x /usr/bin/env Apple /tmp/s unsigned)" ]
+check "1.7 L9 a versioned perl" [ -n "$(apple_label_judge com.apple.x /usr/bin/perl5.34 Apple - -)" ]
+check "1.7 L9 a versioned tclsh" [ -n "$(apple_label_judge com.apple.x /usr/bin/tclsh8.5 Apple - -)" ]
+check "1.7 L9 expect" [ -n "$(apple_label_judge com.apple.x /usr/bin/expect Apple - -)" ]
+check "1.7 L9 an Apple-signed program under /usr/local" [ -n "$(apple_label_judge com.apple.x /usr/local/bin/updater Apple - -)" ]
+check "1.7 L9 an Apple-signed program under /usr/libexec still passes" [ -z "$(apple_label_judge com.apple.x /usr/libexec/x Apple - -)" ]
+mkdir -p "$E/ip"; touch "$E/ip/python3" "$E/ip/perl5"
+check "1.7 L9 a pattern is not expanded against the working folder" [ "$(cd "$E/ip" && interp_prog /x/python3.9 && interp_prog /x/perl5.34 && echo yes)" = yes ]
 
 echo ""
 if [ "$FAILS" -eq 0 ]; then echo "All cases passed."; else echo "$FAILS case(s) failed."; exit 1; fi
