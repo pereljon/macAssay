@@ -685,6 +685,7 @@ SKIP_IDS=$(printf '%s\n' \
   $'Firewall stealth mode\tMA-PLATFORM-004' \
   $'Screen lock\tMA-PLATFORM-010' \
   $'XProtect scans\tMA-UPDATES-013' \
+  $'SSH server file modes\tMA-SHARING-027' \
   $'XProtect log search\tMA-EVENTS-001' \
   $'SSH log search\tMA-EVENTS-002' \
   $'7-day log searches (XProtect, SSH)\tMA-EVENTS-001 MA-EVENTS-002')
@@ -822,6 +823,7 @@ GUIDANCE=$(printf '%s\n' \
   $'MA-SHARING-024\tTurn off Media Sharing in System Settings, General, Sharing unless you share your library with other devices.' \
   $'MA-SHARING-025\tTurn off Content Caching in System Settings, General, Sharing unless this Mac must serve Apple downloads to other devices.' \
   $'MA-SHARING-026\tFind out whether you still need the installed remote-access tool, and remove it with its own uninstaller if you do not.' \
+  $'MA-SHARING-027\tRestore root ownership with sudo chown root:wheel and the standard mode with sudo chmod (600 for host keys, 644 for files, 755 for the folder).' \
   $'MA-TRUST-001\tCheck each administrator-trusted certificate in Keychain Access against software that you installed, and set unknown ones back to Use System Defaults.' \
   $'MA-TRUST-002\tCheck each custom-trust certificate in Keychain Access against software or a workplace that needs it, and set the others back to Use System Defaults.' \
   $'MA-UPDATES-001\tInstall the listed macOS updates in System Settings, General, Software Update, at a time when a restart is acceptable.' \
@@ -1635,6 +1637,33 @@ key_findings() { LC_ALL=C awk -F'\t' -v src="$1" '
   END {
     if (c["n"]) print "MA-CREDENTIALS-010\tLOW\t" (src == "pub" ? c["n"] " SSH key" (c["n"] == 1 ? " is" : "s are") " RSA or ECDSA, not Ed25519: " l["n"] "." : src " holds SSH keys that are not Ed25519: " counts("n") ".")
     if (c["w"]) print "MA-CREDENTIALS-005\tMEDIUM\t" (src == "pub" ? "Weak SSH keys (DSA, or RSA under 2048 bits): " l["w"] : src " holds weak SSH keys (DSA, or RSA under 2048 bits): " counts("w") ".") }'; }
+# ssh_mode_judge PATH OWNER:GROUP MODE: prints HIGH when a file that sshd reads has a risky owner or mode, else nothing.
+# A private host key must be root's and unreadable by group and others. A config file or folder must be root's, not writable by
+# others, and writable by its group only when the group is wheel, which holds only root on macOS (as in chain_writable).
+ssh_mode_judge() { local o="${2%%:*}" g="${2#*:}" p="$3"
+  case "$1" in
+    */ssh_host_*_key) { [ "$o" != root ] || [ "${p:4:1}" = r ] || [ "${p:7:1}" = r ]; } && echo HIGH ;;
+    *) { [ "$o" != root ] || [ "${p:8:1}" = w ] || { [ "${p:5:1}" = w ] && [ "$g" != wheel ]; }; } && echo HIGH ;;
+  esac; return 0; }
+# ssh_file_modes DIR: prints RESULT<TAB>OWNER:GROUP MODE<TAB>PATH for each file that sshd reads in DIR, normally /etc/ssh:
+# sshd_config, the sshd_config.d folder and the files in it, crypto.conf (which 100-macos.conf includes), and each private host
+# key. RESULT is HIGH, ok, or unreadable. stat -L judges a link by its target. stat prints no name and PATH is cleaned, so a name
+# with a newline stays on one line.
+ssh_file_modes() { local d="$1" f o r
+  for f in "$d/sshd_config" "$d/sshd_config.d" "$d"/sshd_config.d/* "$d/crypto.conf" "$d"/ssh_host_*_key; do
+    [ -e "$f" ] || continue
+    if o=$(stat -L -f '%Su:%Sg %Sp' "$f" 2>/dev/null) && [ -n "$o" ]; then r=$(ssh_mode_judge "$f" "${o%% *}" "${o#* }"); r=${r:-ok}
+    else o="-"; r=unreadable; fi
+    printf '%s\t%s\t%s\n' "$r" "$o" "$(printf '%s' "$f" | clean_field)"
+  done; }
+# ssh_modes_report DIR: the SSH server files block, MA-SHARING-027 for each HIGH file, and a skip when stat failed on a file.
+ssh_modes_report() { local r o p
+  ssh_file_modes "$1" > "$TMP/sshm"
+  awk -F'\t' '{print ($1 == "unreadable" ? "unreadable (stat failed)" : $2) "  " $3}' "$TMP/sshm" | block "SSH server files (owner, mode, path)"
+  while IFS=$'\t' read -r r o p; do
+    [ "$r" = HIGH ] && finding MA-SHARING-027 HIGH Sharing "An SSH server file has a risky owner or mode: $p ($o)."
+  done < "$TMP/sshm"
+  grep -q '^unreadable' "$TMP/sshm" && skip "SSH server file modes" "stat failed on a file that exists"; return 0; }
 # shellcheck disable=SC2317  # exit runs when the script is executed, not sourced, with MACASSAY_LIB=1.
 [ "${MACASSAY_LIB:-}" = 1 ] && { return 0 2>/dev/null || exit 0; }
 
@@ -2049,6 +2078,7 @@ remote_places "" "$THOME" | remote_installed > "$TMP/rai"
 cut -f1,3 "$TMP/rai" | sed 's/	/: /' | block "Remote-access tools installed (where found)"
 remote_installed_findings "$RST" < "$TMP/rai" | while IFS=$'\t' read -r id sv tool pl; do
   finding "$id" "$sv" Sharing "A remote-access tool is installed but not running: $tool ($pl)."; done
+ssh_modes_report /etc/ssh
 AK="$THOME/.ssh/authorized_keys"
 if [ -f "$AK" ]; then
   ssh-keygen -l -f "$AK" > "$TMP/akl" 2>&1

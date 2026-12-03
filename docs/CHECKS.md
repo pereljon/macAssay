@@ -135,6 +135,7 @@ This section gives evidence only; no finding uses its label yet.
 | Content caching | `Activated` in `/Library/Preferences/com.apple.AssetCache` | none | `MA-SHARING-025` LOW: on |
 | Remote-access tools running | `ps -axo comm=` matched against a fixed list of tools | none | `MA-SHARING-013` MEDIUM: a remote-support tool is running |
 | Remote-access tools installed | file names in application, support, launch, helper, and `/opt` folders matched against the same list; each match is named in the report | none | `MA-SHARING-026` MEDIUM for a launch daemon, launch agent, or helper; LOW otherwise: a tool is installed but not running |
+| SSH server files | owner and mode (`stat -L`, so a link is judged by its target) of `/etc/ssh/sshd_config`, the `sshd_config.d` folder and the files in it, `/etc/ssh/crypto.conf`, and each private host key; runs whether or not Remote Login is on | none; records a skip when `stat` fails on a file | `MA-SHARING-027` HIGH: a host key is not root's, or group or others can read it; a config file or the folder is not root's, others can write it, or a group other than wheel can write it |
 | SSH `authorized_keys` | `ssh-keygen -l -f` on the user's `authorized_keys`; the option names, never the values, of each key line with options | none | `MA-CREDENTIALS-010` LOW: an RSA key of 2048 bits or more, or an ECDSA key; `MA-CREDENTIALS-005` MEDIUM: an RSA key under 2048 bits. A hardware-backed `-SK` key never counts. OpenSSH 10.5 skips DSA lines, so a DSA key does not show |
 
 ## 7. Network exposure (Network)

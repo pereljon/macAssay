@@ -2052,5 +2052,29 @@ check "1.7 K4 no key comment in either text" hasnt "$E/k4.out" SECRET
 printf '3072 SHA256:abc alice@laptop (RSA)\n' | keygen_rows - | key_findings "authorized_keys of alice" > "$E/k5.out"
 check "1.7 K5 one LOW row naming alice" [ "$(cut -f1,3 "$E/k5.out")" = $'MA-CREDENTIALS-010\tauthorized_keys of alice holds SSH keys that are not Ed25519: 1 RSA.' ]
 
+# S: SSH server file modes.
+check "1.7 S1 a good host key and config give nothing" [ -z "$(ssh_mode_judge /etc/ssh/ssh_host_ed25519_key root:wheel -rw-------)$(ssh_mode_judge /etc/ssh/sshd_config root:wheel -rw-r--r--)" ]
+check "1.7 S2 a host key that others can read" [ "$(ssh_mode_judge /etc/ssh/ssh_host_ed25519_key root:wheel -rw-r--r--)" = HIGH ]
+check "1.7 S2 a host key owned by alice" [ "$(ssh_mode_judge /etc/ssh/ssh_host_rsa_key alice:staff -rw-------)" = HIGH ]
+check "1.7 S3 a config file writable by everyone" [ "$(ssh_mode_judge /etc/ssh/sshd_config root:wheel -rw-rw-rw-)" = HIGH ]
+check "1.7 S3 a config file owned by alice" [ "$(ssh_mode_judge /etc/ssh/sshd_config alice:wheel -rw-r--r--)" = HIGH ]
+check "1.7 S3 group write for staff" [ "$(ssh_mode_judge /etc/ssh/sshd_config.d/100-macos.conf root:staff -rw-rw-r--)" = HIGH ]
+check "1.7 S3 group write for wheel" [ -z "$(ssh_mode_judge /etc/ssh/sshd_config root:wheel -rw-rw-r--)" ]
+check "1.7 S4 the drop-in folder writable by everyone" [ "$(ssh_mode_judge /etc/ssh/sshd_config.d root:wheel drwxrwxrwx)" = HIGH ]
+ES="$E/etc_ssh"; mkdir -p "$ES/sshd_config.d"
+: > "$ES/real"; chmod 666 "$ES/real"; ln -s "$ES/real" "$ES/sshd_config"
+: > "$ES/ssh_host_ed25519_key"; : > "$ES/ssh_host_ed25519_key.pub"
+: > "$ES/crypto.conf"
+: > "$ES/sshd_config.d/$(printf 'a\nb.conf')"
+ssh_file_modes "$ES" > "$E/s5"
+check "1.7 S5 no .pub file" hasnt "$E/s5" ".pub"
+check "1.7 S5 a linked config file shows its target's mode" [ "$(awk -F'\t' '$3 ~ /\/sshd_config$/ {print substr($2, index($2, " ") + 1)}' "$E/s5")" = "-rw-rw-rw-" ]
+check "1.7 S5 five files, one line each" [ "$(grep -c . "$E/s5")" -eq 5 ]
+check "1.7 S5 crypto.conf is judged" grep -q '/crypto\.conf$' "$E/s5"
+check "1.7 S5 a name with a newline stays on one line" grep -q $'sshd_config.d/a b.conf$' "$E/s5"
+( stat() { case "$*" in *ssh_host_*) return 1 ;; esac; command stat "$@"; }; e17 s6 ssh_modes_report "$ES" )
+check "1.7 S6 a failed stat reads unreadable" grep -q 'unreadable (stat failed)  .*ssh_host_ed25519_key' "$E/s6/body"
+check "1.7 S6 a failed stat records a skip" [ "$(cut -f2,4 "$E/s6/skips")" = $'SSH server file modes\tMA-SHARING-027' ]
+
 echo ""
 if [ "$FAILS" -eq 0 ]; then echo "All cases passed."; else echo "$FAILS case(s) failed."; exit 1; fi
