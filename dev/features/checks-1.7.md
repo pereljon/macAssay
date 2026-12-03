@@ -153,7 +153,7 @@ It applies to three sources, all already read:
 2. The user's `authorized_keys` in section 6 (`ssh-keygen -l -f`).
 3. Other accounts' `authorized_keys` in section 8, read through the existing sudo rule (`privblk`), one source per account. Its `SKIP_IDS` row, `authorized_keys (*)`, then lists MA-CREDENTIALS-005 and MA-CREDENTIALS-010, so that `--compare` marks those findings as not checked in a run without the sudo rules, not as resolved (review PR4).
 
-OpenSSH 10 and later cannot read DSA keys: the OpenSSH 10.0 release notes say that release removes support for DSA, and macOS 27 ships OpenSSH 10.5. On macOS 27, `ssh-keygen -l` lists no DSA key, so the DSA branch of `key_findings` runs only where `ssh-keygen` can read one. A DSA key in `~/.ssh` or `authorized_keys` gives no finding. A DSA line with options still shows in the section 6 options block, because `ak_options` accepts `ssh-dss` as a key type. `README.md` (Limits) says so.
+OpenSSH 10 and later cannot read DSA keys. The OpenSSH 10.0 release notes say that release removes DSA support, and macOS 27 ships OpenSSH 10.5. On macOS 27, `ssh-keygen -l` lists no DSA key, so the DSA branch of `key_findings` runs only where `ssh-keygen` can read one. On macOS 27, a DSA key in `~/.ssh` or `authorized_keys` gives no finding. A DSA line with options still shows in the section 6 options block, because `ak_options` accepts `ssh-dss` as a key type. `README.md` (Limits) says so.
 
 For `authorized_keys`, `NAME` is `-` and the text counts keys by type, such as "authorized_keys holds SSH keys that are not Ed25519: 1 RSA, 1 ECDSA.", because the comment is the only name a key has. The weak case for `authorized_keys` is decision C1.
 

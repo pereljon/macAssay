@@ -284,6 +284,7 @@ An independent reviewer (Opus, medium effort) checked the docs commit `35668f5` 
 - N1 (approved by the user): define OCSF at first use in README, and list the 1.6 design doc.
 - Fix round (2026-12-03): I-1 to I-3, M-1 to M-8, and N1 are applied. The one `macassay` edit is a comment above `AGENTS_JS`, which now says that the any-word `temp` test applies to hooks only. OpenSSH 10.0 removed DSA support (release notes, https://www.openssh.org/txt/release-10.0), so the docs say "OpenSSH 10 and later".
 
+- Docs re-review (2026-12-03): I-1 to I-3, M-1 to M-8, and N1 addressed. Three new text points fixed by the controller: the ISSUES argv[0] entry now says a `/sbin/launchd` impostor still hides -001, -002, and -009 on every port (A); README and CHANGELOG list the hook type or transport and say "source" (B); the design DSA paragraph is split and qualified "on macOS 27" (C). A README design-doc list that reads as complete (D) dropped: no requirement.
 ## Results
 
 - B1 (2026-12-02, `feature/checks-1.7` at `b5b5f8d`): `bash -n` passes; `dev/test.sh` passes 852 cases in 12 s; ShellCheck baseline 2 SC2010 and 3 SC2012.

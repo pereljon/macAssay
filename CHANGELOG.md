@@ -23,7 +23,7 @@ The sudo rules are the same as in 1.6.0; an upgrade needs no new install of them
 - MA-PERSISTENCE-025 (MEDIUM) fires for a launch item whose label starts with `com.apple.`, in `/Library/LaunchDaemons`, `/Library/LaunchAgents`, or the user's `LaunchAgents`. It ignores the item's program. It assumes that Apple installs no launch item in these folders.
 - Section 10 reports the global password policy: the minimum length and the lockout threshold.
 - Section 12 lists the settings of AI agents from Claude Code, Claude Desktop, and Cursor. A hook is a command that an agent runs on an event. An MCP (Model Context Protocol) server is a helper program that an agent starts.
-- For hooks and MCP servers, section 12 shows only the settings file, the event or server name, and the program name or URL host.
+- For hooks and MCP servers, section 12 shows only the source, the event or server name, the hook type or transport, and the program name or URL host.
 - MA-DEVELOPER-002 (MEDIUM) fires for Claude Code's bypass mode, which skips every permission prompt, or for an allow rule that covers every shell command.
 - MA-DEVELOPER-003 (HIGH) fires for a program or script in a temporary, shared, or Downloads folder. MA-DEVELOPER-004 (LOW) fires for an MCP server package without an exact version.
 
