@@ -220,6 +220,8 @@ An independent reviewer (Opus, high effort, requested by the user) applied the p
 - T3.2 (F16 does not see MA-CREDENTIALS-005 and -010 shared through `"$id"`): dropped. Decision A2 mandates one ID for every source; no rule broken; not Critical.
 - T3.3 (O6's fence assertion cannot fail; K4 has no RSA line with options): dropped. A focused check by the reviewer showed RSA lines with options are counted; no rule broken; not Critical.
 - T3.4 (`awk -v` interprets backslashes in an account name): dropped. The text stays data through `finding`, and no severity changes; not Critical.
+- T4.1 (a file named like a host key inside `sshd_config.d` is judged by the host-key rule, which ignores write bits): dropped. No trigger: creating it needs root or a folder that others can write, and that folder already gives MA-SHARING-027 HIGH, so no finding is hidden (decision C2); not Critical.
+- T4.2 (a host key that group or others can write but not read gives no finding): dropped. The design names read access only, and no trigger is known; not Critical.
 
 ## Results
 
