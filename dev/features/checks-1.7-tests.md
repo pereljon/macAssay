@@ -1,0 +1,192 @@
+# New checks from the prior-art register (version 1.7): tests
+
+This file holds the test plan for `checks-1.7.md` and its review findings. Results go under `## Results` after the build.
+
+## Test plan
+
+Fixture cases run in `dev/test.sh`, with no root and no network. Each case calls a judging function above the `MACASSAY_LIB` line with fixture input, as arguments or on stdin. No case depends on a real process, a real listener, or the test Mac's own files. No case uses `sleep`; the suite's 60-second watchdog fails a case that hangs. Case IDs carry the prefix `1.7`, such as `1.7 K1`.
+
+Run time (TR9): the suite takes 44.3 s today. The cases generate their SSH keys once, into `$T`, and pass all `AGENTS_JS` fixtures to one `osascript` call per case group. If the suite still nears 60 s, the build reports it to the user before changing the watchdog.
+
+### Shared
+
+- D1, F15, F16 (existing): pass with the eleven new IDs. Each new ID has a row in `docs/CHECKS.md` and a guidance line. F16's list of IDs with more than one `finding` call changes only if the build adds such calls (TR3).
+- P19 (existing): passes with the new skip labels in `SKIP_IDS`: `XProtect scans`, `SSH server file modes`, `Wi-Fi security`, `Network shares`, `Privileged helper signatures`, `Password policy`, `AI agent settings`.
+
+### Check 1: supported macOS release
+
+- U1. `macos_supported` on 27, 26, and 15: `supported`. On 14 and 11: `unsupported`. On 28: `newer`.
+- U2. An empty or non-numeric major (`""`, `abc`, `27a`, `$(touch PWNED)`): `unknown`, no shell error, and no `PWNED` file afterward.
+- U3. The finding text names the list date and the list.
+
+### Check 2: XProtect scans
+
+- X1. Fixture output with both lines `enabled`: two lines, no finding.
+- X2. `launch scans: disabled`: the finding names `launch` only.
+- X3. Both `disabled`: one finding, naming both kinds.
+- X4. Output with neither line, and a stub `xprotect` that exits 1: a skip record, and the line reads `unreadable`.
+- X5. An unknown word such as `paused`: the word is printed, and the finding fires, because the value is not `enabled`.
+
+### Check 3: `authorized_keys` option names
+
+- O1. `command="echo a, b",from="10.0.0.1",no-pty ssh-ed25519 KEY c`: prints `ssh-ed25519: command, from, no-pty`. `echo`, `10.0.0.1`, and the comment appear nowhere in the output.
+- O2. A line that starts with a key type: nothing. Also for a certificate type, `ssh-ed25519-cert-v01@openssh.com` (TR7).
+- O3. `restrict ecdsa-sha2-nistp256 KEY c`: `ecdsa-sha2-nistp256: restrict`. `cert-authority ssh-rsa KEY c`: `ssh-rsa: cert-authority` (TR7).
+- O4. A quoted value with an escaped quote and a comma, `command="a \"b, c\"",no-pty`: `command, no-pty`.
+- O5. Comment lines, blank lines, and a key line with leading spaces: nothing for the first two; the third is parsed like O2 (TR7).
+- O6. An unquoted option name holding a backtick, a pipe, and `$(touch PWNED)`: the name appears as text, no `PWNED` file exists afterward, and the block keeps it inside one code block.
+
+### Check 4: non-Ed25519 and weak SSH keys
+
+The keys are made once with `ssh-keygen` in `$T`: RSA 3072, RSA 1024, ECDSA 256, and Ed25519. OpenSSH 10.5 cannot make DSA keys, so DSA is covered by a fixture `NAME<TAB>BITS<TAB>TYPE` line only.
+
+- K1. `key_findings` on lines for RSA 2048 and RSA 2047 (the A2 boundary), ECDSA 256, Ed25519, ED25519-SK, ECDSA-SK, and DSA 1024: one MA-CREDENTIALS-010 row naming the RSA 2048 and ECDSA keys, and one MA-CREDENTIALS-005 row naming RSA 2047 and DSA.
+- K2. A non-numeric bit count with `(RSA)`: counted as weak, no shell error.
+- K3. `ssh_pub_summary` piped into `key_findings` on the four generated `.pub` files: MA-CREDENTIALS-010 names the RSA 3072 and ECDSA files; MA-CREDENTIALS-005 names the RSA 1024 file. The result matches the old inline judgment for MA-CREDENTIALS-005.
+- K4. `ssh-keygen -l -f` on a fixture `authorized_keys` with all four generated keys, one line with options, and one hand-made `sk-ssh-ed25519@openssh.com` key (the verified-facts sample): MA-CREDENTIALS-010 counts one RSA and one ECDSA key; MA-CREDENTIALS-005 counts the RSA 1024 key (C1, DR5); no key comment appears in either text.
+- K5. Fixture `ssh-keygen -l` output for an account `alice` with one RSA 3072 key: one MA-CREDENTIALS-010 row naming `alice`.
+
+### Check 5: SSH server file modes
+
+- S1. `ssh_mode_judge` on `/etc/ssh/ssh_host_ed25519_key root:wheel -rw-------` and `/etc/ssh/sshd_config root:wheel -rw-r--r--`: nothing.
+- S2. A host key with `-rw-r--r--`; a host key owned by `alice`: `HIGH` each.
+- S3. A config file with `-rw-rw-rw-`; one owned by `alice`; one `root:staff -rw-rw-r--`: `HIGH` each. `root:wheel -rw-rw-r--`: nothing (DR12).
+- S4. The folder `/etc/ssh/sshd_config.d` as `root:wheel drwxrwxrwx`: `HIGH` (DR12).
+- S5. `ssh_file_modes` on a fixture `etc/ssh` tree in `$T`: it lists no `.pub` file; a config file that is a symlink to a mode-0666 file is judged by the target's mode (DR12); a file name with a newline gives one result line, not two (TR4).
+- S6. A file whose `stat` fails (a stub `stat` that exits 1 for it): `unreadable` and a skip record (TR8).
+
+### Check 6: risky ports on reachable listeners
+
+`listener_findings` takes all its inputs as arguments, so no case calls `curl`, `ps`, or `codesign` (TR1).
+
+- P1. `port_risk`: `tcp 6379` gives `HIGH Redis`, `tcp 5432` gives `MEDIUM PostgreSQL`, `udp 11211` gives `HIGH Memcached`. `udp 514`, `udp 69`, `tcp 69`, `tcp 80`, and `tcp 443` give nothing. An empty or non-numeric port gives nothing, with no shell error (TR10).
+- P2. `listener_findings tcp '*' 6379 /usr/local/bin/redis-server 'Team X' 000`: one MA-NETWORK-010 HIGH and no MA-NETWORK-002.
+- P3. A LAN address `192.168.1.5`, port 5432, non-Apple: MA-NETWORK-010 MEDIUM (B1).
+- P4. Signer `Apple`, program `/usr/sbin/nfsd`, port 2049: nothing (B2).
+- P5. No program (empty path), signer `missing`, port 2049 and port 111: nothing. No program on port 6379: MA-NETWORK-010 HIGH (C3, DR4).
+- P6. Program `/sbin/launchd`, signer `Apple`, port 23: MA-NETWORK-010 HIGH. The same on port 111: nothing (C3).
+- P7. Non-Apple `*` port 8080: MA-NETWORK-002, as before.
+- P8. Non-Apple `*` port 9200 with code 200: both MA-NETWORK-001 and MA-NETWORK-010 (B1).
+- P9. UDP: non-Apple `*` 11211 gives MA-NETWORK-010 HIGH and no MA-NETWORK-009. Non-Apple `*` 69 gives MA-NETWORK-009 only; MA-SHARING-001 covers TFTP (DR14).
+- P10. A process name holding `$(touch PWNED)` and a newline: one finding row, no `PWNED` file.
+
+### Check 7: Wi-Fi security type
+
+- W1. `wifi_sec` on fixture `ipconfig getsummary` output with `Security : WPA3_SAE`: `WPA3_SAE`, no finding.
+- W2. `Open`, `None`, and `WEP`: MEDIUM. `WPA_PSK`: LOW. `WPA2_PSK` and `WPA2_WPA3`: none.
+- W3. Output with no `Security` line: `not connected`, no finding.
+- W4. The fixture holds `SSID : home-net` and `BSSID : 00:11:22:33:44:55`: neither value appears in any output (TR7).
+- W5. `wifi_device` on a fixture `$TMP/hwp` with no Wi-Fi port: empty, and the line reads `no Wi-Fi device` (TR5).
+- W6. A stub `ipconfig` that exits 1 or prints nothing: `unreadable` and a skip record (TR8).
+
+### Check 8: mounted network shares
+
+- N1. `net_shares` on fixture `mount` output with an APFS line and these four: `//alice@nas.local/share on /Volumes/share (smbfs, nodev, mounted by alice)`, `//WORK;bob:pw@srv/x on /Volumes/x (smbfs)`, `nas:/export on /private/nfs (nfs)`, and an `afpfs` line. Four rows; no `alice`, `bob`, `pw`, `WORK`, `share` path, or `mounted by` text in the output; no APFS row.
+- N2. A mount point with spaces and ` (`, `/Volumes/My Share (old)`: kept whole, and the type still reads `smbfs` (TR7).
+- N3. No network mounts: the block reads `none`. A stub `mount` that exits 1: `unreadable` and a skip record (TR8).
+
+### Check 9: unsigned privileged helpers
+
+- H1. `helper_findings` on lines with signers `unsigned`, `ad hoc`, `Team ABCDE12345`, and `Apple`: MA-PERSISTENCE-024 for the first two only (TR2).
+- H2. A line with signer `unreadable`: no finding, and a skip record (TR8).
+- H3. The glob in a fixture folder holding `Vendor Helper` (a name with a space): the line carries the whole path (DR16).
+
+### Check 10: launch items that imitate Apple
+
+`apple_label_judge` takes the label, program, signers, and script as arguments (TR2).
+
+- L1. Label `com.apple.update`, program signer `Team ABCDE12345`: MA-PERSISTENCE-025.
+- L2. Label `com.apple.x`, program unsigned, missing, or unreadable: MA-PERSISTENCE-025 each.
+- L3. Label `com.apple.x`, program `/bin/bash`, script signer `unsigned`: MA-PERSISTENCE-025.
+- L4. Label `com.apple.x`, program `/bin/sh`, script `-` (inline code, `-c`): MA-PERSISTENCE-025 (DR3).
+- L5. Label `com.apple.x`, program `/usr/libexec/x` with signer `Apple`: no finding.
+- L6. Label `com.vendor.x` with an unsigned program: no MA-PERSISTENCE-025.
+
+### Check 11: password policy
+
+- Y1. `pw_policy` on the saved development Mac output: `minimum length: 4 (blank allowed)` and `lockout: not set`.
+- Y2. A fixture with `.{12,}` and a complexity rule `(.*[0-9].*){1,}+`: `minimum length: 12` (DR11).
+- Y3. A fixture in the MDM form, `policyAttributeFailedAuthentications < policyAttributeMaximumFailedAuthentications` with `policyAttributeMaximumFailedAuthentications` 10 under `policyParameters`: `lockout: after 10 failed attempts` (DR11). This form is training knowledge, recorded as an assumption in the design.
+- Y4. Empty output, and output that is not a plist: a skip record, and both lines read `unreadable`.
+
+### Check 12: AI-agent hooks, MCP servers, and confirmation settings
+
+Fixtures are JSON files under `$T`, passed to `AGENTS_JS` by path in one `osascript` call per group (TR9).
+
+- A1. A `PreToolUse` command hook `bash /Users/x/.claude/hooks/check.sh --token SECRET1`: one hook row with program `bash` and flags `-`. `SECRET1` and `check.sh` appear nowhere in the output.
+- A2. Hooks `API_KEY=SECRET5 node hook.js` and `TOKEN=a/SECRET6 run`: programs `node` and `run`; neither `SECRET5` nor `SECRET6` appears (DR1, TR7). A command whose first word is `"$HOME/x y/run.sh"`: program `?`.
+- A3. A hook that runs `/tmp/x.sh`, and one that runs `bash /Users/Shared/y.sh`: `temp` flag, and MA-DEVELOPER-003 HIGH each. A hook under `~/.claude/hooks`: no flag (B3).
+- A4. A hook `echo done >> /tmp/hook.log`, and an MCP server `npx -y @modelcontextprotocol/server-filesystem@1.0.0 ~/Downloads`: no `temp` flag (DR2, TR7).
+- A5. Settings: `defaultMode` `bypassPermissions`; an allow rule `Bash(*)`; an allow rule `Bash`: a setting row each, and MA-DEVELOPER-002 once for the source. `defaultMode` `auto` or `acceptEdits`, `skipDangerousModePermissionPrompt` true, and an allow rule `Bash(git status)`: rows only, no finding (DR15).
+- A6. Unpinned: `npx -y @scope/pkg`, `npx -y pkg`, `npx pkg@latest`, `npx pkg@^1.2`, `uvx pkg`, `pnpm dlx pkg`. Pinned: `npx -y @scope/pkg@1.2.3`, `npx -y pkg@2`, `uvx pkg==1.0`, `uvx --python 3.12 pkg==1.0`, `uvx --from pkg==1 cmd`, `npx -p pkg@1 cmd`, `node /abs/server.js`. MA-DEVELOPER-004 fires once and names the six unpinned servers (DR10, TR7).
+- A7. An MCP server with `env` `{"API_KEY":"SECRET2"}` and args holding `SECRET3`: neither secret appears.
+- A8. Remote servers with `https://mcp.example.com/path?token=SECRET4` and `https://user:SECRET7@mcp2.example.com/`, each with a header: the rows hold `mcp.example.com` and `mcp2.example.com` only (DR9, TR7). A URL that `NSURL` cannot parse: program `-`, and the other rows of that file still print.
+- A9. `~/.claude.json` with a top-level `mcpServers` and two `projects.<path>.mcpServers` entries: all servers are listed with source `claude-json`; no project path appears.
+- A10. A server name and an event name holding a tab, a newline, a backtick, and `$(touch PWNED)`: one row each, the tab and newline replaced, no `PWNED` file afterward.
+- A11. A file that exists but is not valid JSON: one `unreadable` row, and the shell records a skip. A missing file: no row. An empty object `{}`: no row (TR8).
+- A12. A hook of type `http` and one of type `prompt`: rows with that type and program `-`, and the row still has six fields when read with `IFS=$'\t' read` (DR8, TR6).
+
+### Manual checks
+
+Run in the user's terminal, because the agent's shell has no terminal and no Full Disk Access.
+
+- M1. A full run on the development Mac: each new check prints its evidence; no unexpected finding. Review sections 3, 6, 7, 8, 10, 11, and 12 by eye.
+- M2. Verify the design's assumptions on a real install: the user-scope `mcpServers` key in `~/.claude.json`; `~/.cursor/mcp.json` if Cursor is installed (if not, Cursor is dropped, decision B5); the `xprotect status` wording on a Mac with a scan off, if one is available, otherwise recorded as unverified.
+- M3. On a Mac with Remote Login on, with the sudo rules installed: port 22 is owned by `launchd` in the listener table (the assumption under decision C3).
+- M4. Wi-Fi: a run on the MacBook on Wi-Fi shows the security type, and no network name or BSSID.
+- M5. Remote mode: a run against the MacBook from the Mac mini shows the new sections, rendered on the Mac mini.
+- M6. Release only: the two measured side-effect checks in `dev/SKELETON.md`.
+
+## Sources
+
+Claude Code documentation, fetched 2026-12-02 by a research subagent:
+- https://code.claude.com/docs/en/settings.md
+- https://code.claude.com/docs/en/managed-settings.md
+- https://code.claude.com/docs/en/hooks.md
+- https://code.claude.com/docs/en/permissions.md
+- https://code.claude.com/docs/en/permission-modes.md
+- https://code.claude.com/docs/en/settings-reference.md
+- https://code.claude.com/docs/en/mcp.md
+- https://modelcontextprotocol.io/docs/develop/connect-local-servers (Claude Desktop config)
+
+Apple: https://support.apple.com/en-us/128072 (macOS Sonoma 14.8.8 security content).
+
+## Review findings
+
+### Design and test plan review (2026-12-02)
+
+An independent reviewer (Opus, high effort) reviewed both docs against the code. Triage follows the development `AGENTS.md` (Review findings): fix a finding that breaks an `AGENTS.md` rule, or breaks another requirement and has a trigger; ask the user about a Critical one; drop the rest.
+
+- DR1 (Critical; hook program word can copy a secret): fixed. Leading `NAME=VALUE` words are skipped, and the base name prints only when it matches a safe pattern. Requirement 4; trigger: a hook with an environment prefix. Case A2.
+- DR2 (`temp` flag on any word contradicts B3): fixed. Only the program word, or a shell's script argument, counts. Decision B3; trigger: a hook that logs to `/tmp`. Case A4.
+- DR3 (inline-code launch items escape check 10): fixed. An Apple-labelled item that runs a shell or interpreter fires in every case. Goal; trigger: an attacker who can write `~/Library/LaunchAgents`. Case L4.
+- DR4 (signer-based rating fails for unknown and `launchd` listeners): fixed by proposed decision C3, which awaits the user. Decision B2; trigger: a run without the sudo rules while NFS is on. Cases P5, P6; manual check M3.
+- DR5 (weak `authorized_keys` keys get no finding): fixed by proposed decision C1, which awaits the user. Decision A2; trigger: an old RSA 1024 key. Case K4.
+- DR6 (seven new IDs, not eleven; F16 list): fixed. Count corrected; the F16 list is noted. Requirement 7; trigger: the build.
+- DR7 (unreadable evidence prints a clean value): fixed for checks 5, 7, 8, 9, and 12, with `SKIP_IDS` rows. Requirement 8 (the `docs/CHECKS.md` rule); trigger: a format change or a permission error. Cases S6, W6, N3, H2, A11.
+- DR8 (an empty tab field shifts the next): fixed. Every empty field prints `-`. Requirement 1 (rows must parse); trigger: an `http` hook. Case A12.
+- DR9 (URL host method unspecified; JXA has no `URL`): fixed. `NSURL` host, which drops `user:password@`. Requirement 4; trigger: a remote MCP server. Case A8.
+- DR10 (unpinned rule ambiguous): fixed. The package and an exact version are defined. Requirement 1; trigger: common MCP configs. Case A6.
+- DR11 (password policy parsing): fixed. Minimum length matches `.{N,}` only, and lockout reads `policyParameters`. Requirement 1; trigger: an MDM-managed Mac. The MDM form is an assumption. Cases Y2, Y3.
+- DR12 (`sshd_config.d` folder, symlinks, wheel): fixed. The folder is checked (I126, approved in A1), `stat -L` follows links, and group `wheel` write is allowed as elsewhere in the script. Trigger: a linked config. Cases S3 to S5.
+- DR13 (LAN address undefined): fixed. The doc states the existing rule: any address that is not loopback. Decision B1; trigger: a VPN.
+- DR14 (UDP 69 gets two findings): fixed. UDP 69 leaves the port table. Decision B1; trigger: a third-party TFTP server. Case P9.
+- DR15 (`skipDangerousModePermissionPrompt` meaning): fixed. The docs (permission-modes page) say it only hides the bypass warning and Claude Code writes it when the user accepts that warning, so it is a setting row with no finding. Requirement: a finding must not fire for anyone who once accepted the warning; trigger: a user who once tried bypass mode. Case A5.
+- DR16 (helper names with a space): fixed for check 9, which uses a glob. The existing `ls -l` block is unchanged. Requirement 1; trigger: a vendor helper name with a space. Case H3.
+- DR17 (the design reinterprets a SKELETON invariant): fixed by proposed decision C2, which awaits the user. Root `AGENTS.md` (state each rule in one place; edit its old statement in the same change).
+- DR18 (mount parsing underspecified): fixed. The type comes from the last ` (`, everything up to the last `@` is removed, and the options are never printed. Requirement 4; trigger: a share named `X (old)`. Cases N1, N2.
+- DR19 (port finding text ignores the firewall's block-all setting): dropped. No requirement; not Critical. Listed under Out of scope in the design.
+- DR20 (option names cannot be matched to a key): fixed at no cost. Each line now names the key type. Requirement 1 (the evidence must be usable); trigger: several keys.
+- Additions with no requirement: `webdav` removed; check 10's file-name match removed; test A11 (5 MB file) removed. Claude Code managed settings, Claude Desktop, and `/Library/PrivilegedHelperTools` stay: they were in the shortlist the user approved (A1), now stated in the A1 decision. Judging the interpreter's script in check 10 stays: DR3 needs it.
+- TR1 (listener cases cannot be built): fixed. `listener_findings` takes all its inputs as arguments. Requirement 6.
+- TR2 (no function for checks 4, 9, 10): fixed. `key_findings`, `helper_findings`, and `apple_label_judge`. Requirement 6.
+- TR3 (seven IDs; F16): fixed with DR6.
+- TR4 (S5 cannot pass with `%N`): fixed. One `stat` call per file, without the name. Case S5.
+- TR5 (W5 wording): fixed. The design prints `no Wi-Fi device`.
+- TR6 (A10 empty program): fixed with DR8. Case A12.
+- TR7 (missing cases): fixed. Cases A2, A4, A6, A8, L4, P5, P6, P9, S3 to S5, Y2, Y3, O2, O3, O5, N1, N2, K4, and the BSSID in W4.
+- TR8 (no unreadable cases): fixed with DR7.
+- TR9 (watchdog): fixed in the plan. Keys are generated once and `AGENTS_JS` fixtures run in one call per group. A watchdog change would go to the user first. Requirement: development `AGENTS.md` (every test runs under a timeout).
+- TR10 (P1 and K1 restate the tables): fixed. P1 tests a sample and the edges; K1 tests the A2 boundary. Development `AGENTS.md` (no tests that mirror the implementation).
+
+## Results
