@@ -160,8 +160,8 @@ An independent reviewer (Opus, high effort) reviewed both docs against the code.
 - DR1 (Critical; hook program word can copy a secret): fixed. Leading `NAME=VALUE` words are skipped, and the base name prints only when it matches a safe pattern. Requirement 4; trigger: a hook with an environment prefix. Case A2.
 - DR2 (`temp` flag on any word contradicts B3): fixed. Only the program word, or a shell's script argument, counts. Decision B3; trigger: a hook that logs to `/tmp`. Case A4.
 - DR3 (inline-code launch items escape check 10): fixed. An Apple-labelled item that runs a shell or interpreter fires in every case. Goal; trigger: an attacker who can write `~/Library/LaunchAgents`. Case L4.
-- DR4 (signer-based rating fails for unknown and `launchd` listeners): fixed by proposed decision C3, which awaits the user. Decision B2; trigger: a run without the sudo rules while NFS is on. Cases P5, P6; manual check M3.
-- DR5 (weak `authorized_keys` keys get no finding): fixed by proposed decision C1, which awaits the user. Decision A2; trigger: an old RSA 1024 key. Case K4.
+- DR4 (signer-based rating fails for unknown and `launchd` listeners): fixed by decision C3, approved by the user 2026-12-02. Decision B2; trigger: a run without the sudo rules while NFS is on. Cases P5, P6; manual check M3.
+- DR5 (weak `authorized_keys` keys get no finding): fixed by decision C1, approved by the user 2026-12-02. Decision A2; trigger: an old RSA 1024 key. Case K4.
 - DR6 (seven new IDs, not eleven; F16 list): fixed. Count corrected; the F16 list is noted. Requirement 7; trigger: the build.
 - DR7 (unreadable evidence prints a clean value): fixed for checks 5, 7, 8, 9, and 12, with `SKIP_IDS` rows. Requirement 8 (the `docs/CHECKS.md` rule); trigger: a format change or a permission error. Cases S6, W6, N3, H2, A11.
 - DR8 (an empty tab field shifts the next): fixed. Every empty field prints `-`. Requirement 1 (rows must parse); trigger: an `http` hook. Case A12.
@@ -173,7 +173,7 @@ An independent reviewer (Opus, high effort) reviewed both docs against the code.
 - DR14 (UDP 69 gets two findings): fixed. UDP 69 leaves the port table. Decision B1; trigger: a third-party TFTP server. Case P9.
 - DR15 (`skipDangerousModePermissionPrompt` meaning): fixed. The docs (permission-modes page) say it only hides the bypass warning and Claude Code writes it when the user accepts that warning, so it is a setting row with no finding. Requirement: a finding must not fire for anyone who once accepted the warning; trigger: a user who once tried bypass mode. Case A5.
 - DR16 (helper names with a space): fixed for check 9, which uses a glob. The existing `ls -l` block is unchanged. Requirement 1; trigger: a vendor helper name with a space. Case H3.
-- DR17 (the design reinterprets a SKELETON invariant): fixed by proposed decision C2, which awaits the user. Root `AGENTS.md` (state each rule in one place; edit its old statement in the same change).
+- DR17 (the design reinterprets a SKELETON invariant): fixed by decision C2, approved by the user 2026-12-02. Root `AGENTS.md` (state each rule in one place; edit its old statement in the same change).
 - DR18 (mount parsing underspecified): fixed. The type comes from the last ` (`, everything up to the last `@` is removed, and the options are never printed. Requirement 4; trigger: a share named `X (old)`. Cases N1, N2.
 - DR19 (port finding text ignores the firewall's block-all setting): dropped. No requirement; not Critical. Listed under Out of scope in the design.
 - DR20 (option names cannot be matched to a key): fixed at no cost. Each line now names the key type. Requirement 1 (the evidence must be usable); trigger: several keys.

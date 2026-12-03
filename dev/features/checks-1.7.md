@@ -1,7 +1,7 @@
 ---
 kind: feature
 lifecycle: designing
-status: drafted 2026-12-02 from the approved shortlist (A1) and decisions A2, B1 to B5; independent review DR1 to DR20 and TR1 to TR10 triaged 2026-12-02; C1 to C3 await the user
+status: drafted 2026-12-02 from the approved shortlist (A1) and decisions A2, B1 to B5; independent review DR1 to DR20 and TR1 to TR10 triaged 2026-12-02; C1 to C3 approved; the design and test plan await the user's approval
 ---
 
 # New checks from the prior-art register (version 1.7)
@@ -37,9 +37,9 @@ Each requirement traces to `docs/ISSUES.md` (Version 1.7), a user decision of 20
 - 2026-12-02 (B3): the AI-tools HIGH finding fires for a program in a temp folder, `/Users/Shared`, or the Downloads folder, not for any hidden folder. Hooks normally live in `~/.claude/hooks`, a hidden folder. Rejected: I020's hidden-folder rule.
 - 2026-12-02 (B4): the list of supported macOS releases is written into the script. An old copy of macAssay can miss a release that has since lost support; the finding text states the date of the list. Rejected: fetching a list, which breaks the network promise.
 - 2026-12-02 (B5): Cursor is covered through `~/.cursor/mcp.json`, with the parser for Claude Desktop. The path is unverified; if the build cannot confirm it, Cursor is dropped from 1.7. Rejected: leaving Cursor out from the start.
-- 2026-12-02 (C1, proposed, awaiting the user): a DSA key, or an RSA key under 2048 bits, in `authorized_keys` gives MA-CREDENTIALS-005 MEDIUM, as it does in `~/.ssh/*.pub`. Under A2 alone, such a key would get no finding while a stronger RSA key gets LOW (review DR5). Rejected: LOW for every non-Ed25519 key in `authorized_keys`, which rates a 1024-bit key like a 4096-bit one.
-- 2026-12-02 (C2, proposed, awaiting the user): the rule in `dev/SKELETON.md` that "a name on disk never decides a severity" becomes "text that an attacker can choose, such as a file name, a label, or a process name, never lowers a severity or hides a finding; it may add one". Checks 10 and 12 add findings from a label or a path, and the root `AGENTS.md` requires the rule's old statement to change in the same change (review DR17). Rejected: keeping the old wording, which checks 10 and 12 would contradict.
-- 2026-12-02 (C3, proposed, awaiting the user): a listener whose process is `launchd` or unknown is rated by port, except on 111 and 2049, the ports macOS serves itself. launchd owns the socket of a daemon started on demand, so a third-party daemon with a `Sockets` key would show as Apple and escape the rating; without the sudo rules, a root-owned port shows with no process (review DR4). Rejected: no rating for these listeners, which misses a third-party daemon on 23 or 6379; rating them on every port, which rates Apple's own NFS.
+- 2026-12-02 (C1, approved by the user 2026-12-02): a DSA key, or an RSA key under 2048 bits, in `authorized_keys` gives MA-CREDENTIALS-005 MEDIUM, as it does in `~/.ssh/*.pub`. Under A2 alone, such a key would get no finding while a stronger RSA key gets LOW (review DR5). Rejected: LOW for every non-Ed25519 key in `authorized_keys`, which rates a 1024-bit key like a 4096-bit one.
+- 2026-12-02 (C2, approved by the user 2026-12-02): the rule in `dev/SKELETON.md` that "a name on disk never decides a severity" becomes "text that an attacker can choose, such as a file name, a label, or a process name, never lowers a severity or hides a finding; it may add one". Checks 10 and 12 add findings from a label or a path, and the root `AGENTS.md` requires the rule's old statement to change in the same change (review DR17). Rejected: keeping the old wording, which checks 10 and 12 would contradict.
+- 2026-12-02 (C3, approved by the user 2026-12-02): a listener whose process is `launchd` or unknown is rated by port, except on 111 and 2049, the ports macOS serves itself. launchd owns the socket of a daemon started on demand, so a third-party daemon with a `Sockets` key would show as Apple and escape the rating; without the sudo rules, a root-owned port shows with no process (review DR4). Rejected: no rating for these listeners, which misses a third-party daemon on 23 or 6379; rating them on every port, which rates Apple's own NFS.
 
 ## Verified facts
 
@@ -76,6 +76,7 @@ From the Claude Code documentation, fetched 2026-12-02 by a research subagent (U
 - Apple gives security updates to the newest macOS release and the two before it. Apple publishes no end date. Sonoma 14 still received security fixes in September 2026 ([Apple, 14.8.8](https://support.apple.com/en-us/128072)), before macOS 27 shipped (search, 2026-12-02).
 - `netstat` and `lsof` name `launchd` as the owner of a socket that launchd holds for a daemon started on demand (training knowledge; check on a Mac with Remote Login on, where port 22 is such a socket). Decision C3 rests on it.
 - A lockout policy set by an MDM reads `policyAttributeFailedAuthentications < policyAttributeMaximumFailedAuthentications`, with the number under `policyParameters` (training knowledge). With no global policy, `pwpolicy` prints no `policyCategoryAuthentication` entry (unverified).
+- `ssh-keygen -l` in OpenSSH 10.5 skips a DSA line in `authorized_keys`, because it cannot read DSA keys (inferred from the review; test K4 checks it). If so, the check cannot see a DSA key there, and the design records that as a limit.
 - `mount` never shows a password in an SMB source. The parser removes everything up to the last `@` anyway.
 
 ## Checks
@@ -141,6 +142,8 @@ It applies to three sources, all already read:
 3. Other accounts' `authorized_keys` in section 8, read through the existing sudo rule (`privblk`), one source per account.
 
 For `authorized_keys`, `NAME` is `-` and the text counts keys by type, such as "authorized_keys has 1 RSA and 1 ECDSA key, not Ed25519", because the comment is the only name a key has. The weak case for `authorized_keys` is decision C1.
+
+The finding texts and guidance lines rate keys by classical strength only. They never suggest that Ed25519 resists a quantum computer: RSA, ECDSA, and Ed25519 are all public-key algorithms that a quantum computer would break. The NSA advisory of 2026-12-02 on post-quantum cryptography is the reason for this rule (news coverage; the NSA page refused automated fetches).
 
 ### Check 5: SSH server file modes
 
