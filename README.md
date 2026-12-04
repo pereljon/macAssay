@@ -4,7 +4,7 @@ macAssay checks the health and security of a Mac and writes the results to a rep
 
 ## Why
 
-Checking a Mac by hand takes many commands, settings panes, and log searches, and it is easy to skip one. macAssay runs the same checks every time and judges each result. A judged result is a finding, rated HIGH, MEDIUM, LOW, or INFO. You can read the report yourself or give it to an LLM to review. macAssay is for people who audit their own Macs, on the Mac itself or from another Mac over SSH.
+Checking a Mac by hand takes many commands, settings panes, and log searches, and it is easy to skip one. macAssay runs the same checks every time and judges each result. A judged result is a finding, rated HIGH, MEDIUM, LOW, or INFO. You can read the report yourself or give it to an LLM to review. macAssay is for auditing Macs, your own or ones you look after for others, on the Mac itself or from another Mac over SSH.
 
 macAssay combines checks culled from more than 35 open-source macOS audit and hardening projects and guides, among them NIST's macOS Security Compliance Project, Lynis, and the macOS Security and Privacy Guide. New checks are added as new sources and risks are found.
 
