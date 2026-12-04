@@ -2347,5 +2347,30 @@ check "1.7 A2 no part of a quoted or escaped environment value appears in the ro
 check "1.7 A2 no word of a prefix shape appears in the rows or the report" [ -z "$(cat "$A/rows" "$A/f" "$E/a11/body" "$E/a11/find" | grep -E 'SECRET[a-k]')" ]
 check "1.7 A2 no word inside a substitution in an environment prefix appears in the rows or the report" [ -z "$(cat "$A/rows" "$A/f" "$E/a11/body" "$E/a11/find" | grep -wE 'tok|tok2')" ]
 
+# 1.7.1 L: a listener check that netstat cannot feed records a skip that names its finding IDs, so --compare says "not checked".
+L=$T/171; mkdir -p "$L"
+( SKIPS="$L/l1"; : > "$SKIPS"; netstat_gap tcp "Active Internet connections" 0 )
+check "1.7.1 L1 netstat lists no TCP sockets and no privileged lsof: TCP skip with its IDs" [ "$(cut -f2,4 "$L/l1")" = $'TCP listeners (own processes only)\tMA-NETWORK-001 MA-NETWORK-002 MA-NETWORK-008 MA-NETWORK-010' ]
+( SKIPS="$L/l2"; : > "$SKIPS"; netstat_gap tcp $'Active Internet connections\ntcp4 0 0 10.0.0.2.50000 17.0.0.1.443 ESTABLISHED' 0 )
+check "1.7.1 L2 netstat lists TCP sockets but no listener: no TCP skip" [ ! -s "$L/l2" ]
+( SKIPS="$L/l3"; : > "$SKIPS"; netstat_gap tcp "" 1 )
+check "1.7.1 L3 privileged lsof ran: no TCP skip" [ ! -s "$L/l3" ]
+( SKIPS="$L/l4"; : > "$SKIPS"; netstat_gap tftp "Active Internet connections" )
+check "1.7.1 L4 netstat lists no UDP sockets: TFTP skip with MA-SHARING-001" [ "$(cut -f2,4 "$L/l4")" = $'TFTP listener\tMA-SHARING-001' ]
+( SKIPS="$L/l5"; : > "$SKIPS"; netstat_gap tftp $'Active Internet connections\nudp4 0 0 *.5353 *.*' )
+check "1.7.1 L5 netstat lists UDP sockets: no TFTP skip" [ ! -s "$L/l5" ]
+check "1.7.1 L6 the UDP lsof skip names its IDs" [ "$(skip_row "lsof UDP listeners")" = "MA-NETWORK-008 MA-NETWORK-009 MA-NETWORK-010" ]
+check "1.7.1 L7 the TCP lsof skip, recorded on every run without the rules, names no IDs" [ -z "$(skip_row "lsof listeners")" ]
+cat > "$L/old.json" <<'EOF'
+{"schema": "macassay-report/1", "host": "mini", "date": "2026-12-03 09:00 PST", "options": {},
+ "findings": [{"id": "MA-NETWORK-002", "severity": "INFO", "section": "Network", "text": "root listener"},
+              {"id": "MA-BACKUPS-001", "severity": "MEDIUM", "section": "Backups", "text": "fixed"}]}
+EOF
+mkfix "$L/c"; ( SKIPS="$L/c/skipped.tsv"; netstat_gap tcp "" 0 )
+( TMP="$L/c.tmp"; mkdir -p "$TMP"; compare_load "$L/old.json"; FMTS="json"; OUT="$L/cbase"; DEFBASE=x
+  STDOUT=0; FAILON=""; COMPARE="$L/old.json"; render_all "$L/c" 2>/dev/null )
+check "1.7.1 L8 a vanished root listener finding is not checked" grep -q $'^not_checked\tMA-NETWORK-002\t' "$L/c.tmp/render/changes.tsv"
+check "1.7.1 L8 a vanished finding of another check is still resolved" grep -q $'^resolved\tMA-BACKUPS-001\t' "$L/c.tmp/render/changes.tsv"
+
 echo ""
 if [ "$FAILS" -eq 0 ]; then echo "All cases passed."; else echo "$FAILS case(s) failed."; exit 1; fi
