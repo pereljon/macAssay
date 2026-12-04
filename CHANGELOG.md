@@ -2,7 +2,7 @@
 
 Released versions of macassay and what changed in each, in the Keep a Changelog format. Current behavior is in `README.md`; open work is in `docs/ISSUES.md`.
 
-## Unreleased
+## [1.7.0] - 2026-12-03
 
 The sudo rules are the same as in 1.6.0; an upgrade needs no new install of them.
 

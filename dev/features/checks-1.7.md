@@ -1,7 +1,7 @@
 ---
 kind: feature
-lifecycle: building
-status: drafted 2026-12-02 from the approved shortlist (A1) and decisions A2, B1 to B5; independent review DR1 to DR20 and TR1 to TR10 triaged 2026-12-02; C1 to C3 approved; design and test plan approved by the user 2026-12-02 (E1); built on `feature/checks-1.7` 2026-12-02 to 2026-12-03; build task reviews, the pre-merge review, and four re-review waves triaged 2026-12-03 (decisions I1, J1, K1 added); docs written 2026-12-03; manual checks M1 to M5 and the merge decision open; merged into master 2026-12-03 (f1648a9), not released
+lifecycle: shipped
+status: drafted 2026-12-02 from the approved shortlist (A1) and decisions A2, B1 to B5; independent review DR1 to DR20 and TR1 to TR10 triaged 2026-12-02; C1 to C3 approved; design and test plan approved by the user 2026-12-02 (E1); built on `feature/checks-1.7` 2026-12-02 to 2026-12-03; build task reviews, the pre-merge review, and four re-review waves triaged 2026-12-03 (decisions I1, J1, K1 added); docs written 2026-12-03; manual checks M1 to M5 and the merge decision open; merged into master 2026-12-03, released as v1.7.0 on 2026-12-03
 ---
 
 # New checks from the prior-art register (version 1.7)
