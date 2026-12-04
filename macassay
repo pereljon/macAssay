@@ -651,7 +651,9 @@ default_line() { if [ -n "$2" ]; then say "- $1: $(mdesc "$2")"; else say "- $1:
 # to tell "not checked" from "resolved". fixture P19 checks that every literal skip label has a row.
 SKIP_IDS=$(printf '%s\n' \
   $'lsof listeners\t' \
-  $'lsof UDP listeners\t' \
+  $'lsof UDP listeners\tMA-NETWORK-008 MA-NETWORK-009 MA-NETWORK-010' \
+  $'TCP listeners (own processes only)\tMA-NETWORK-001 MA-NETWORK-002 MA-NETWORK-008 MA-NETWORK-010' \
+  $'TFTP listener\tMA-SHARING-001' \
   $'macOS version\t' \
   $'lsof program map\t' \
   $'Effective sshd settings\tMA-SHARING-009 MA-SHARING-014 MA-SHARING-015 MA-SHARING-016 MA-SHARING-017 MA-SHARING-018' \
@@ -1146,6 +1148,12 @@ btm_report() {
 # tcp_listed; stdin: netstat -anv -p tcp. Succeeds when it lists any TCP socket. A Mac always has some, so none means
 # that macOS hid the sockets from this account.
 tcp_listed() { grep -q '^tcp'; }
+# netstat_gap tcp LISTEN_LINES LSOFL | netstat_gap tftp UDP_OUTPUT: records a skip when netstat lists nothing and no
+# other source fills the check. Without it, --compare reports the check's vanished findings as resolved.
+netstat_gap() { case "$1" in
+  tcp) [ -z "$2" ] && [ "$3" -eq 0 ] && skip "TCP listeners (own processes only)" "netstat lists no TCP listeners for this account, and privileged lsof did not run" ;;
+  tftp) printf '%s\n' "$2" | grep -q '^udp' || skip "TFTP listener" "netstat lists no UDP sockets for this account" ;;
+  esac; return 0; }
 # outbound_conns PSMAP; stdin: ESTABLISHED lines of netstat -anv. PSMAP holds "pid program" lines from ps.
 # Prints "process remote-address" for each non-local connection. The name comes from ps, because netstat
 # cuts long names and the field splits at spaces.
@@ -2256,6 +2264,7 @@ for pair in "22:SSH" "445:SMB file sharing" "548:AFP file sharing" "5900:Screen 
   if listening "$pt"; then say "- $nm: listening on TCP $pt"; [ "$pt" = 88 ] || SHL="${SHL:+$SHL, }$nm"; else say "- $nm: not listening"; fi
 done
 echo "$NET_U" | awk '{print $4}' | grep -qE '[.]69$' && { say "- TFTP: listening on UDP 69"; finding MA-SHARING-001 MEDIUM Sharing "TFTP server is listening on UDP 69."; }
+netstat_gap tftp "$NET_U"
 launchctl print-disabled system 2>/dev/null | grep -q '"com.apple.tftpd" => enabled' && { [ -e /Library/LaunchDaemons/tftp.plist ] || [ -e /System/Library/LaunchDaemons/tftp.plist ]; } && finding MA-SHARING-002 LOW Sharing "TFTP (com.apple.tftpd) is enabled in launchd; it starts on the first request."
 listening 445 && finding MA-SHARING-003 LOW Sharing "SMB file sharing is on: $(sharing -l 2>/dev/null | awk -F'\t+' '/^name:/{print $2}' | paste -sd';' -)"
 RM=/Library/Preferences/com.apple.RemoteManagement.plist
@@ -2372,6 +2381,7 @@ say ""; say "| Address | Process | PID | Signer | HTTP GET / |"; say "|---|---|-
 if [ -n "$NET_T" ]; then
   echo "$NET_T" | awk '{p=""; for(i=6;i<=NF;i++) if($i ~ /^[^ ]+:[0-9]+$/) p=$i; print $4, p}' | sort -u > "$TMP/lis"
 else
+  netstat_gap tcp "" "$LSOFL"
   { if [ "$LSOFL" -eq 1 ]; then cat "$TMP/lsofl"; else lsof -nP -iTCP -sTCP:LISTEN 2>/dev/null; fi; } | awk 'NR>1{a=$9; sub(/:([0-9]+)$/, ".&", a); sub(/\.:/, ".", a); print a, $1 ":" $2}' | sort -u > "$TMP/lis"
 fi
 # One map of process ID to program path, built only when a listener lacks an absolute path.
