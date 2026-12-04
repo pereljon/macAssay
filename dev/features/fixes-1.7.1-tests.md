@@ -26,7 +26,7 @@ The existing P19 cases check that every skip label has a row and that every ID i
 - 2026-12-04, real run in the agent's tmux session (`--quick --offline --skip-du`), where `netstat` lists no sockets and the sudo rules are installed:
   - No TCP listener skip, because privileged `lsof` ran.
   - A "TFTP listener" skip.
-  - A "lsof UDP listeners" skip with the reason "refused or unavailable", although the rules are installed. The installed rules file may predate the UDP rule (`README.md` asks for a reinstall after an upgrade that adds it); not verified, because the file is readable only by root.
+  - A "lsof UDP listeners" skip with the reason "refused or unavailable", although the rules are installed. Cause verified 2026-12-04: the installed rules file came from 1.5.5+dev and lacked the `lsof -nP -iUDP` rule; the user reinstalled the rules, and the installer's diff added that line.
 
 ## Manual check
 
