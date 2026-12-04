@@ -48,5 +48,8 @@ macassay-*.html
 macassay-*.csv
 mac-audit-*.md
 
+# Outside reviews and other files dropped in for the agent
+incoming/
+
 # Scratch that must outlive a session
 .scratch/
