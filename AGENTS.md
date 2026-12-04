@@ -20,11 +20,12 @@
 
 ## Security Context
 
-- Users: the user, auditing their own Macs, locally or over SSH.
+- Users: the user, auditing their own Macs and the Macs of the user's business clients, locally or over SSH. Outside users run it on their own Macs.
 - Threat model: macAssay is a preventive audit, not endpoint protection. It assumes the audited Mac is not compromised. Its privilege design guards against bugs in macAssay's own code. It does not guard against other processes that use the macAssay sudo rules or a cached sudo credential.
 - Untrusted input: everything read from the audited Mac (file contents, process names, listener responses, log lines). It must never be executed or used unquoted in a command.
-- Costliest mistakes: a sudoers rule that grants more than a read-only command; a root run that executes user-writable code; secrets copied into a report; a broken `/etc/sudoers.d` file that locks sudo.
-- Before you install sudoers rules or a root-owned copy on any Mac, confirm with the user. State the impact and the undo command.
+- Report readers: a report can leave the audited Mac, for a client, an outside reviewer, or an LLM. A report without secrets still shows the Mac's security posture: its apps, listeners, accounts, and weak settings.
+- Costliest mistakes: a sudoers rule that grants more than a read-only command; a root run that executes user-writable code; secrets copied into a report; a broken `/etc/sudoers.d` file that locks sudo; a macAssay file left on a client's Mac after the audit; a report read by someone it was not meant for.
+- Before you install sudoers rules or a root-owned copy on any Mac, confirm with the user. State the impact and the undo command. On a client's Mac, also state that the file stays until someone removes it.
 - The user's full name may appear in `LICENSE` as the copyright holder. Keep it out of every other project file.
 
 ## Read First
