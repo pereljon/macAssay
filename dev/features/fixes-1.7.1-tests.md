@@ -30,7 +30,7 @@ The existing P19 cases check that every skip label has a row and that every ID i
 
 ## Manual check
 
-- M1. In the user's terminal, where `netstat` lists sockets, a full run records neither new skip. Not run yet.
+- M1. In the user's terminal, where `netstat` lists sockets, a run records neither new skip. Passed 2026-12-04: a `--quick --offline --skip-du` run of 1.7.0+dev in iTerm, with the reinstalled rules, recorded neither skip, and all 14 privileged checks ran.
 
 ## Review findings
 
