@@ -33,7 +33,7 @@ When a listener check cannot see every socket, `--compare` reports that check's 
 ## Change
 
 1. Add `netstat_gap`, which records a skip in two cases:
-   - `tcp`: `netstat` lists no listeners and privileged `lsof` did not run. The skip is "TCP listeners (own processes only)".
+   - `tcp`: `netstat` lists no TCP sockets (`tcp_listed` fails) and privileged `lsof` did not run. A Mac whose `netstat` works but shows no listener gets no skip. The skip is "TCP listeners (own processes only)".
    - `tftp`: `netstat` lists no UDP sockets. The skip is "TFTP listener".
 2. Call `netstat_gap tcp` on the TCP fallback path, and `netstat_gap tftp` after the TFTP check.
 3. In `SKIP_IDS`, give the IDs that each check can produce:

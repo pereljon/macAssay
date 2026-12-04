@@ -1148,10 +1148,10 @@ btm_report() {
 # tcp_listed; stdin: netstat -anv -p tcp. Succeeds when it lists any TCP socket. A Mac always has some, so none means
 # that macOS hid the sockets from this account.
 tcp_listed() { grep -q '^tcp'; }
-# netstat_gap tcp LISTEN_LINES LSOFL | netstat_gap tftp UDP_OUTPUT: records a skip when netstat lists nothing and no
+# netstat_gap tcp TCP_OUTPUT LSOFL | netstat_gap tftp UDP_OUTPUT: records a skip when netstat lists no sockets and no
 # other source fills the check. Without it, --compare reports the check's vanished findings as resolved.
 netstat_gap() { case "$1" in
-  tcp) [ -z "$2" ] && [ "$3" -eq 0 ] && skip "TCP listeners (own processes only)" "netstat lists no TCP listeners for this account, and privileged lsof did not run" ;;
+  tcp) printf '%s\n' "$2" | tcp_listed || [ "$3" -ne 0 ] || skip "TCP listeners (own processes only)" "netstat lists no TCP sockets for this account, and privileged lsof did not run" ;;
   tftp) printf '%s\n' "$2" | grep -q '^udp' || skip "TFTP listener" "netstat lists no UDP sockets for this account" ;;
   esac; return 0; }
 # outbound_conns PSMAP; stdin: ESTABLISHED lines of netstat -anv. PSMAP holds "pid program" lines from ps.
@@ -2255,7 +2255,7 @@ else say "- Device profiles: skipped ($(skip_reason "profiles (device)"))"; fi
 # ---------- 6. Sharing and remote access ----------
 h2 "6. Sharing and remote access"
 launchctl print-disabled system 2>/dev/null | grep -E 'sshd|screensharing|smbd|tftpd|ftp|AppleFileServer|RemoteDesktop|ARDAgent' | block "launchd services (enabled means not disabled)"
-NET_T=$(netstat -anv -p tcp 2>/dev/null | grep LISTEN); NET_U=$(netstat -anv -p udp 2>/dev/null)
+NET_TA=$(netstat -anv -p tcp 2>/dev/null); NET_T=$(printf '%s\n' "$NET_TA" | grep LISTEN); NET_U=$(netstat -anv -p udp 2>/dev/null)
 # TCP connect test to this Mac (no data sent); works without sudo for root-owned services
 listening(){ /usr/bin/nc -z -G 2 127.0.0.1 "$1" >/dev/null 2>&1 || { [ -n "$LANIP" ] && /usr/bin/nc -z -G 2 "$LANIP" "$1" >/dev/null 2>&1; }; }
 SHL=""  # sharing services that listen, for MA-NETWORK-008; kdc is left out because it is not a sharing service
@@ -2381,7 +2381,7 @@ say ""; say "| Address | Process | PID | Signer | HTTP GET / |"; say "|---|---|-
 if [ -n "$NET_T" ]; then
   echo "$NET_T" | awk '{p=""; for(i=6;i<=NF;i++) if($i ~ /^[^ ]+:[0-9]+$/) p=$i; print $4, p}' | sort -u > "$TMP/lis"
 else
-  netstat_gap tcp "" "$LSOFL"
+  netstat_gap tcp "$NET_TA" "$LSOFL"
   { if [ "$LSOFL" -eq 1 ]; then cat "$TMP/lsofl"; else lsof -nP -iTCP -sTCP:LISTEN 2>/dev/null; fi; } | awk 'NR>1{a=$9; sub(/:([0-9]+)$/, ".&", a); sub(/\.:/, ".", a); print a, $1 ":" $2}' | sort -u > "$TMP/lis"
 fi
 # One map of process ID to program path, built only when a listener lacks an absolute path.

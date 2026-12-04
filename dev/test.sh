@@ -2349,10 +2349,10 @@ check "1.7 A2 no word inside a substitution in an environment prefix appears in 
 
 # 1.7.1 L: a listener check that netstat cannot feed records a skip that names its finding IDs, so --compare says "not checked".
 L=$T/171; mkdir -p "$L"
-( SKIPS="$L/l1"; : > "$SKIPS"; netstat_gap tcp "" 0 )
-check "1.7.1 L1 no netstat listeners and no privileged lsof: TCP skip with its IDs" [ "$(cut -f2,4 "$L/l1")" = $'TCP listeners (own processes only)\tMA-NETWORK-001 MA-NETWORK-002 MA-NETWORK-008 MA-NETWORK-010' ]
-( SKIPS="$L/l2"; : > "$SKIPS"; netstat_gap tcp "tcp4 0 0 *.22 *.* LISTEN" 0 )
-check "1.7.1 L2 netstat lists listeners: no TCP skip" [ ! -s "$L/l2" ]
+( SKIPS="$L/l1"; : > "$SKIPS"; netstat_gap tcp "Active Internet connections" 0 )
+check "1.7.1 L1 netstat lists no TCP sockets and no privileged lsof: TCP skip with its IDs" [ "$(cut -f2,4 "$L/l1")" = $'TCP listeners (own processes only)\tMA-NETWORK-001 MA-NETWORK-002 MA-NETWORK-008 MA-NETWORK-010' ]
+( SKIPS="$L/l2"; : > "$SKIPS"; netstat_gap tcp $'Active Internet connections\ntcp4 0 0 10.0.0.2.50000 17.0.0.1.443 ESTABLISHED' 0 )
+check "1.7.1 L2 netstat lists TCP sockets but no listener: no TCP skip" [ ! -s "$L/l2" ]
 ( SKIPS="$L/l3"; : > "$SKIPS"; netstat_gap tcp "" 1 )
 check "1.7.1 L3 privileged lsof ran: no TCP skip" [ ! -s "$L/l3" ]
 ( SKIPS="$L/l4"; : > "$SKIPS"; netstat_gap tftp "Active Internet connections" )

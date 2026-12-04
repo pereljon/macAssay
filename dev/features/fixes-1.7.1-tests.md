@@ -8,8 +8,8 @@ The cases are in `dev/test.sh`, labeled "1.7.1 L". They need no root and no netw
 
 | Case | Input | Pass |
 |------|-------|------|
-| L1 | `netstat_gap tcp` with no listeners and no privileged `lsof` | One skip, "TCP listeners (own processes only)", with MA-NETWORK-001, -002, -008, -010 |
-| L2 | `netstat` lists a listener | No skip |
+| L1 | `netstat_gap tcp` when `netstat` lists no TCP sockets and privileged `lsof` did not run | One skip, "TCP listeners (own processes only)", with MA-NETWORK-001, -002, -008, -010 |
+| L2 | `netstat` lists a TCP socket but no listener (review finding R1) | No skip |
 | L3 | Privileged `lsof` ran | No skip |
 | L4 | `netstat_gap tftp` with no UDP sockets | One skip, "TFTP listener", with MA-SHARING-001 |
 | L5 | `netstat` lists a UDP socket | No skip |
@@ -34,4 +34,11 @@ The existing P19 cases check that every skip label has a row and that every ID i
 
 ## Review findings
 
-None yet.
+Pre-merge review, 2026-12-04 (opus, high effort), of commit `e483478`. Each line gives the finding, its outcome, and the reason.
+
+- R1 (F1): the TCP skip fired when `netstat` worked but the Mac had no TCP listener, because the test read only the LISTEN lines. Fixed: `netstat_gap tcp` takes the full `netstat` output and tests `tcp_listed`. Reason: breaks requirement 2, with a trigger.
+- R2 (F2): the listener-lines argument was always empty in production, so L2 tested a path the code never took. Fixed with R1; L2 now tests a socket that is not a listener.
+- R3 (F3): no fixture checks the two call sites, and no `--compare` case follows the UDP skip. Dropped: breaks no requirement and has no trigger; L6 checks the UDP row's IDs, and L8 covers the comparison logic.
+- R4 (F4): the debug-port check drops MA-APPS-003 to MA-APPS-004 for a root-owned process in a run without the rules, and no skip names MA-APPS-003. Pre-existing, outside D2. Breaks requirement 1, with a rare trigger. Asked the user.
+- R5 (F5): `netstat` may list the account's own sockets but hide root-owned ones; then no skip fires. Dropped as unverified, with no confirmed trigger. Recorded in `docs/ISSUES.md` with the listener table bug.
+- R6 (F6): `docs/CHECKS.md` line 26 left out the two new skips. Fixed. Reason: Change Checklist and one-place rule in `AGENTS.md`.
