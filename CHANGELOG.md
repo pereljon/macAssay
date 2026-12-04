@@ -2,6 +2,36 @@
 
 Released versions of macassay and what changed in each, in the Keep a Changelog format. Current behavior is in `README.md`; open work is in `docs/ISSUES.md`.
 
+## Unreleased
+
+The sudo rules are the same as in 1.6.0; an upgrade needs no new install of them.
+
+### Added
+
+- Section 3 reports whether the macOS release still gets security updates. It compares the release with a list written into the script, and the report names the date of the list.
+- MA-UPDATES-012 (MEDIUM) fires for a release that the list leaves out and that is older than its newest entry. A release newer than the list gives no finding.
+- Section 3 reports the XProtect launch and background scans. XProtect is the malware scanner built into macOS. MA-UPDATES-013 (MEDIUM) fires when either scan is not enabled.
+- Section 6 shows the owner and mode of the SSH server's config files and private host keys, whether or not Remote Login is on. The config files include `/etc/ssh/crypto.conf`. MA-SHARING-027 (HIGH) fires for a risky owner or mode.
+- Section 6 lists the option names of each `authorized_keys` line that has options, never the values or the comment. A name that is not one of sshd's option names prints as `?`.
+- MA-CREDENTIALS-010 (LOW) fires for RSA keys of 2048 bits or more and for ECDSA keys. It checks `~/.ssh/*.pub`, the user's `authorized_keys`, and, with the sudo rules, the other accounts' `authorized_keys`.
+- MA-CREDENTIALS-010 never fires for Ed25519 keys, or for keys held on a hardware security key (key types that start with `sk-`).
+- MA-NETWORK-010 (HIGH or MEDIUM, by port) fires for a listener that other devices can reach on a risky port, such as Telnet or Redis. Apple's own programs are not rated, except `launchd`.
+- `launchd` is the macOS service manager. It holds the sockets of daemons that start on demand, so a third-party daemon can hide behind it. MA-NETWORK-010 rates it, and a listener with no known process, on every risky port except 111 and 2049, which macOS serves itself.
+- Section 7 reports the Wi-Fi security type, never the network name or the BSSID (the access point's hardware address). MA-NETWORK-011 fires for an open or WEP network (MEDIUM), and for WPA without WPA2 or WPA3 (LOW).
+- Section 7 lists mounted network shares (SMB, NFS, and AFP) by server and mount point, without user names, share paths, or mount options.
+- MA-PERSISTENCE-024 (MEDIUM) fires for a privileged helper that is unsigned or has an ad hoc signature, which carries no developer identity. A privileged helper runs as root when an app asks for it.
+- MA-PERSISTENCE-025 (MEDIUM) fires for a launch item whose label starts with `com.apple.`, in `/Library/LaunchDaemons`, `/Library/LaunchAgents`, or the user's `LaunchAgents`. It ignores the item's program. It assumes that Apple installs no launch item in these folders.
+- Section 10 reports the global password policy: the minimum length and the lockout threshold.
+- Section 12 lists the settings of AI agents from Claude Code, Claude Desktop, and Cursor. A hook is a command that an agent runs on an event. An MCP (Model Context Protocol) server is a helper program that an agent starts.
+- For hooks and MCP servers, section 12 shows only the source, the event or server name, the hook type or transport, and the program name or URL host.
+- MA-DEVELOPER-002 (MEDIUM) fires for Claude Code's bypass mode, which skips every permission prompt, or for an allow rule that covers every shell command.
+- MA-DEVELOPER-003 (HIGH) fires for a program or script in a temporary, shared, or Downloads folder. MA-DEVELOPER-004 (LOW) fires for an MCP server package without an exact version.
+
+### Changed
+
+- MA-NETWORK-010 replaces MA-NETWORK-002 and MA-NETWORK-009 for a listener on a risky port. An accepted-risk entry (`--accepted`) matches by finding ID, so an old entry for those IDs no longer accepts such a listener. Add an entry for MA-NETWORK-010. Entries for other listeners still match.
+- MA-CREDENTIALS-005 now also fires for an RSA key under 2048 bits in `authorized_keys`, as it does in `~/.ssh`. An accepted-risk entry for MA-CREDENTIALS-005 with no finding text now accepts these findings too.
+
 ## [1.6.0] - 2026-12-02
 
 The sudo rules gain a rule for UDP listeners: install them again on each Mac (`sudo ./macassay --install-sudoers`) to use it.

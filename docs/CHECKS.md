@@ -23,7 +23,7 @@ Other gates and notes:
 
 - Full Disk Access (a macOS privacy permission that the terminal app holds, or, over SSH, the Remote Login setting for remote users) gates the Time Machine settings file and both TCC (Transparency, Consent, and Control, the macOS privacy permission) databases. Each records a skip when unreadable. The Jetsam crash report folders, the Remote Management settings, and the browser policy files record a skip that says they probably need Full Disk Access when they cannot be read. The sudo rules do not cover any of them.
 - A setting that a configuration profile manages reads `VALUE (managed)` in the evidence, and a finding that judges it has the source `managed`. macAssay reads `/Library/Managed Preferences` for the settings in sections 2, 3, 4, 6, 8, 9, and 10. Effective-state commands such as `fdesetup`, `csrutil`, and `socketfilterfw` already show the real state, so they do not change.
-- A check that ran but could not read its evidence prints `unreadable (REASON)` and records a skip, never a clean value. These skips are: Time Machine settings (file unreadable or missing while a destination exists), the Jetsam and kernel panic folders, the 7-day log searches, Homebrew outdated packages, the XProtect version, the enrollment state, browser policy files, Remote Management settings, Find My, firewall stealth mode, and screen lock. Each skip lists the finding IDs that the check could have given, so `--compare` reports them as not checked.
+- A check that ran but could not read its evidence prints `unreadable (REASON)` and records a skip, never a clean value. These skips are: Time Machine settings (file unreadable or missing while a destination exists), the Jetsam and kernel panic folders, the 7-day log searches, Homebrew outdated packages, the XProtect version, the enrollment state, browser policy files, Remote Management settings, Find My, firewall stealth mode, screen lock, the XProtect scans, the SSH server files, Wi-Fi security, mounted network shares, privileged helper signatures, the password policy, and the AI agent settings files. Each skip lists the finding IDs that the check could have given, if it gives any, so `--compare` reports them as not checked.
 - `-o`, `--stdout`, and remote mode (`--host`, `--user`, `--key`, `--port`, `--known-hosts`) change where the report goes or which Mac is audited. They do not change which checks run. Remote mode passes `--quick`, `--offline`, and `--skip-du` to the remote run.
 - `--print-sudoers` and `--install-sudoers` do not run the audit.
 - While it runs, the script prints two status lines per section on standard error: the section name when it starts, then its finding counts, skipped checks, and time when it ends.
@@ -64,6 +64,7 @@ Other gates and notes:
 
 | Check | What it reads | Needs or skipped by | Findings |
 |---|---|---|---|
+| macOS security support | the major version from `sw_vers -productVersion`, against the list of releases that get security updates written into the script (`MACOS_SUPPORTED`, dated `MACOS_LIST_DATE`) | none | `MA-UPDATES-012` MEDIUM: the release is not in the list and is older than its newest entry; a release newer than the list reads `newer than the list` and gives no finding |
 | Software Update settings | `AutomaticCheckEnabled`, `LastFullSuccessfulDate`, `AutomaticDownload`, `AutomaticallyInstallMacOSUpdates`, `CriticalUpdateInstall`, `ConfigDataInstall` in `/Library/Preferences/com.apple.SoftwareUpdate`; `AutoUpdate` in `com.apple.commerce` | none | `MA-UPDATES-003` MEDIUM: checks are off, or the last full check is over 30 days old; `MA-UPDATES-004` MEDIUM: security responses or XProtect data updates are off; `MA-UPDATES-006` LOW: automatic download or App Store auto-update is off; `MA-UPDATES-007` INFO: macOS updates are not installed automatically |
 | `softwareupdate -l` | `softwareupdate -l` (contacts Apple) | `--offline` skips | `MA-UPDATES-001` MEDIUM: macOS updates are available |
 | Outdated Homebrew formulae and casks | `brew outdated`, plain and `--greedy` (contacts Homebrew); runs only when Homebrew is installed | `--offline` skips | `MA-UPDATES-002` LOW: 20 or more outdated packages |
@@ -72,6 +73,7 @@ Other gates and notes:
 | Homebrew cask apps with no quarantine attribute | `xattr -p com.apple.quarantine` on cask apps in `/Applications` and the user's `Applications`; runs only when Homebrew is installed | none | `MA-UPDATES-011` LOW: at least one cask app has no attribute |
 | XProtect versions | `system_profiler SPInstallHistoryDataType` | none | none |
 | XProtect age | `xprotect version` | none | `MA-UPDATES-005` MEDIUM: last updated over 60 days ago |
+| XProtect scans | `xprotect status`: the launch and background scan lines | none; records a skip when the command fails or prints neither line | `MA-UPDATES-013` MEDIUM: a scan is not `enabled` |
 | Non-Apple installs, last 30 days | `/Library/Receipts/InstallHistory.plist`, `pkgutil --pkgs` | none | `MA-UPDATES-008` INFO: at least one non-Apple install |
 
 ## 4. Platform security (Platform)
@@ -133,7 +135,8 @@ This section gives evidence only; no finding uses its label yet.
 | Content caching | `Activated` in `/Library/Preferences/com.apple.AssetCache` | none | `MA-SHARING-025` LOW: on |
 | Remote-access tools running | `ps -axo comm=` matched against a fixed list of tools | none | `MA-SHARING-013` MEDIUM: a remote-support tool is running |
 | Remote-access tools installed | file names in application, support, launch, helper, and `/opt` folders matched against the same list; each match is named in the report | none | `MA-SHARING-026` MEDIUM for a launch daemon, launch agent, or helper; LOW otherwise: a tool is installed but not running |
-| SSH `authorized_keys` | `ssh-keygen -l -f` on the user's `authorized_keys` | none | none |
+| SSH server files | owner and mode (`stat -L`, so a link is judged by its target) of `/etc/ssh/sshd_config`, the `sshd_config.d` folder and the files in it, `/etc/ssh/crypto.conf`, and each private host key; runs whether or not Remote Login is on | none; records a skip when `stat` fails on a file | `MA-SHARING-027` HIGH: a host key is not root's, or group or others can read it; a config file or the folder is not root's, others can write it, or a group other than wheel can write it |
+| SSH `authorized_keys` | `ssh-keygen -l -f` on the user's `authorized_keys`; the option names of each key line with options and an exact OpenSSH key type after them, never a value or a comment (a name that is not one of sshd's 22 option names prints as `?`) | none | `MA-CREDENTIALS-010` LOW: an RSA key of 2048 bits or more, or an ECDSA key; `MA-CREDENTIALS-005` MEDIUM: an RSA key under 2048 bits, or a DSA key when `ssh-keygen` can read it. A hardware-backed `-SK` key never counts. OpenSSH 10 and later cannot read DSA keys, so on macOS 27 a DSA key is not listed and gives no finding. A DSA line that has options still shows in the options block |
 
 ## 7. Network exposure (Network)
 
@@ -141,8 +144,8 @@ This section gives evidence only; no finding uses its label yet.
 |---|---|---|---|
 | Forwarding and bridges | `sysctl` for `net.inet.ip.forwarding`, `net.inet6.ip6.forwarding`, and `net.inet.ip.check_interface`; bridge members from `ifconfig -a`; hardware port names from `networksetup -listallhardwareports` (MAC addresses dropped) | none | `MA-NETWORK-006` MEDIUM: forwarding is on while Internet Sharing is off (LOW when a VM network bridge explains it); `MA-NETWORK-007` MEDIUM: a bridge joins interfaces other than Thunderbolt ports (LOW when all members are VM network interfaces) |
 | Interfaces and subnets | `ifconfig -a`: each interface's IPv4 and IPv6 subnets and VLAN tag, without loopback, link-local, or MAC addresses; listener counts from this section; sharing services from section 6 | none | `MA-NETWORK-008` INFO: addresses on two or more IPv4 subnets while a non-Apple listener is on all interfaces or a sharing service listens |
-| Listeners reachable from other devices | `netstat -anv -p tcp` (else `lsof`); one HTTP GET with `curl` to each listener; signer from `codesign` | sudo rules (without them, root-owned ports may show without a process name); the program path lookup uses `lsof -d txt` | `MA-NETWORK-001` MEDIUM: a non-Apple listener answers HTTP 200 without a login; `MA-NETWORK-002` INFO: a non-Apple listener on all interfaces |
-| UDP listeners reachable from other devices | `netstat -anv -p udp` (else `lsof -nP -iUDP`); signer from `codesign`; sockets on no fixed port or an ephemeral port are client sockets and are left out | sudo rules when `netstat` lists no sockets (without either, only your own processes) | `MA-NETWORK-009` INFO: a non-Apple UDP listener on all interfaces |
+| Listeners reachable from other devices | `netstat -anv -p tcp` (else `lsof`); one HTTP GET with `curl` to each listener; signer from `codesign` | sudo rules (without them, root-owned ports may show without a process name); the program path lookup uses `lsof -d txt` | `MA-NETWORK-001` MEDIUM: a non-Apple listener answers HTTP 200 without a login; `MA-NETWORK-010` HIGH or MEDIUM: the listener is on a risky port (HIGH: FTP 21, Telnet 23, Docker API 2375, Redis 6379, Memcached 11211, MongoDB 27017, Elasticsearch 9200; MEDIUM: rsh 514, rpcbind 111, NFS 2049, PostgreSQL 5432, MySQL 3306, SQL Server 1433, Ollama 11434), in place of `MA-NETWORK-002`; Apple programs other than `launchd` are not rated, nor `launchd` or an unknown process on 111 and 2049; `MA-NETWORK-002` INFO: another non-Apple listener on all interfaces |
+| UDP listeners reachable from other devices | `netstat -anv -p udp` (else `lsof -nP -iUDP`); signer from `codesign`; sockets on no fixed port or an ephemeral port are client sockets and are left out | sudo rules when `netstat` lists no sockets (without either, only your own processes) | `MA-NETWORK-010` HIGH or MEDIUM: UDP 11211, 111, or 2049, under the same rules as TCP, in place of `MA-NETWORK-009`; `MA-NETWORK-009` INFO: another non-Apple UDP listener on all interfaces |
 | Tunnel programs | `ps` for `cloudflared`, `ngrok`, `frpc` | none | `MA-NETWORK-003` LOW: one is running |
 | VPN and tunnel processes | `ps` filtered for tunnel and VPN names | none | none |
 | All TCP listeners | `lsof -nP -iTCP -sTCP:LISTEN` | sudo rules | none |
@@ -150,14 +153,16 @@ This section gives evidence only; no finding uses its label yet.
 | Proxy settings | `scutil --proxy` | none | `MA-NETWORK-004` MEDIUM: a system proxy or auto-config is on |
 | Non-default `/etc/hosts` entries | `/etc/hosts` | none | `MA-NETWORK-005` LOW: at least one non-default entry |
 | Established outbound TCP connections | `netstat -anv -p tcp`, `ps`; skipped when `netstat` lists no TCP sockets for the account | none | none |
+| Wi-Fi security | the top-level `Security` line of `ipconfig getsummary` for the Wi-Fi device that `networksetup -listallhardwareports` names; never the network name or BSSID | none; records a skip when `ipconfig getsummary` fails or prints nothing | `MA-NETWORK-011` MEDIUM: open, `None`, or WEP; LOW: WPA without WPA2 or WPA3 |
+| Mounted network shares | `mount`: the type, server, and mount point of each `smbfs`, `nfs`, and `afpfs` mount; never a user name, password, share path, or mount option | none; records a skip when `mount` fails | none |
 
 ## 8. Startup and persistence (Persistence)
 
 | Check | What it reads | Needs or skipped by | Findings |
 |---|---|---|---|
-| Launch items table | `*.plist` in `/Library/LaunchDaemons`, `/Library/LaunchAgents`, and the user's `LaunchAgents`; signer from `codesign` | none | `MA-PERSISTENCE-001` HIGH: runs from an unusual path; `MA-PERSISTENCE-002` LOW: program is missing; `MA-PERSISTENCE-003` MEDIUM (LOW under `/opt/homebrew` or `/usr/local`): changed in 14 days and unsigned or ad hoc |
+| Launch items table | `*.plist` in `/Library/LaunchDaemons`, `/Library/LaunchAgents`, and the user's `LaunchAgents`; signer from `codesign` | none | `MA-PERSISTENCE-001` HIGH: runs from an unusual path; `MA-PERSISTENCE-002` LOW: program is missing; `MA-PERSISTENCE-003` MEDIUM (LOW under `/opt/homebrew` or `/usr/local`): changed in 14 days and unsigned or ad hoc; `MA-PERSISTENCE-025` MEDIUM: the `Label` starts with `com.apple.`, whatever the program, its signer, or its folder (the check assumes that Apple installs no launch item in these three folders) |
 | Root daemons a non-root account can change | `/Library/LaunchDaemons/*.plist`, the program, its link target, a script argument, and the folders above them | none | `MA-PERSISTENCE-004` HIGH, or MEDIUM when only the admin group can write under `/Applications` |
-| Privileged helper tools | `ls -l /Library/PrivilegedHelperTools`, signer | none | none |
+| Privileged helper tools | `ls -l /Library/PrivilegedHelperTools`; signer of each helper | none; records a skip when a helper's signature cannot be read | `MA-PERSISTENCE-024` MEDIUM: an unsigned or ad hoc helper |
 | Login hook | `LoginHook` in `com.apple.loginwindow` | none | `MA-PERSISTENCE-005` HIGH: set |
 | User crontab | `crontab -l`; arguments and values hidden | none | none |
 | Non-standard periodic scripts | `/etc/periodic/daily`, `weekly`, `monthly` | none | none |
@@ -172,7 +177,7 @@ This section gives evidence only; no finding uses its label yet.
 | Directory service plug-ins | `/Library/DirectoryServices/PlugIns` | none | `MA-PERSISTENCE-019` MEDIUM: present |
 | Audio plug-ins (HAL) | `/Library/Audio/Plug-Ins/HAL/*`, signer | none | `MA-PERSISTENCE-020` INFO: at least one not signed by Apple |
 | Login items inside apps | `LoginItems`, `LaunchAgents`, `LaunchDaemons` inside `.app` bundles at any depth in `/Applications` and the user's `Applications` | none | `MA-PERSISTENCE-021` INFO: at least one registered; `MA-PERSISTENCE-022` MEDIUM: unsigned or ad hoc app; `MA-PERSISTENCE-023` HIGH: an app, or a background item from `sfltool`, in a temporary, shared, or hidden folder (needs the sudo rules for background items; launchd plist items that the startup items table judges are left out) |
-| Other accounts: `authorized_keys` fingerprints, LaunchAgents, shell startup files | `ssh-keygen -l -f`, `ls -ln`, `ls -lnd` for each other account | sudo rules | `MA-PERSISTENCE-009` HIGH: another account can change a shell startup file |
+| Other accounts: `authorized_keys` fingerprints, LaunchAgents, shell startup files | `ssh-keygen -l -f`, `ls -ln`, `ls -lnd` for each other account | sudo rules | `MA-PERSISTENCE-009` HIGH: another account can change a shell startup file; `MA-CREDENTIALS-010` LOW and `MA-CREDENTIALS-005` MEDIUM for that account's `authorized_keys`, as for the user's |
 | Crontabs | `ls -ln /var/at/tabs` | sudo rules | `MA-PERSISTENCE-010` INFO: an account other than the user has a crontab |
 
 ## 9. Apps and browsers (Apps)
@@ -199,6 +204,7 @@ This section gives evidence only; no finding uses its label yet.
 | Home folders | `stat` on each folder in `/Users` | none | `MA-ACCOUNTS-015` HIGH: writable by everyone, or by a group with other members |
 | Recent logins | `last -25` | none | none |
 | Guest account | `GuestEnabled` in `com.apple.loginwindow` | none | `MA-ACCOUNTS-004` LOW: enabled |
+| Password policy | `pwpolicy getaccountpolicies`, global policies only: the minimum length from a `.{N,}` rule, and the lockout threshold | none; records a skip when the command fails or prints no plist | none |
 | `/etc/sudoers.d` | `ls -l /etc/sudoers.d` | none | `MA-ACCOUNTS-001` INFO: a file other than `macassay` is present |
 | Sudo files (owner, mode) | `stat` on `/etc/sudoers`, `/etc/sudoers.d`, its files, and `/usr/bin/sudo` | none | `MA-ACCOUNTS-016` HIGH: wrong owner or mode |
 | `/etc/sudoers` | `cat /etc/sudoers`, parsed for NOPASSWD rules and weak `Defaults` lines | sudo rules | `MA-ACCOUNTS-005` HIGH: a NOPASSWD rule covers ALL; `MA-ACCOUNTS-006` LOW: other NOPASSWD rule; `MA-ACCOUNTS-008` HIGH: a rule runs a program that a non-root account can change; `MA-ACCOUNTS-009` HIGH: a rule allows a program that can run other code; `MA-ACCOUNTS-010` HIGH: `Defaults !authenticate`; `MA-ACCOUNTS-011` MEDIUM: weak `Defaults` such as `!env_reset` |
@@ -210,7 +216,7 @@ This section gives evidence only; no finding uses its label yet.
 |---|---|---|---|
 | Credential files in the home folder | mode and owner of `.netrc`, `.aws/credentials`, `.git-credentials`, `.npmrc`, `.pypirc`, `.docker/config.json`, `.kube/config`, `.config/gh/hosts.yml`; a pattern test for an inline secret, never the value | none | `MA-CREDENTIALS-001` HIGH: a file with an inline secret is readable by other accounts; `MA-CREDENTIALS-003` LOW: inline secrets, owner-readable only |
 | SSH private keys | header of each private key file in `~/.ssh`; passphrase state only | none | `MA-CREDENTIALS-002` HIGH: readable by other accounts; `MA-CREDENTIALS-004` LOW: no passphrase |
-| SSH public keys | `ssh-keygen -l -f` on `~/.ssh/*.pub`, bits and type only | none | `MA-CREDENTIALS-005` MEDIUM: DSA, or RSA under 2048 bits |
+| SSH public keys | `ssh-keygen -l -f` on `~/.ssh/*.pub`, bits and type only | none | `MA-CREDENTIALS-005` MEDIUM: RSA under 2048 bits, or DSA when `ssh-keygen` can read it; `MA-CREDENTIALS-010` LOW: RSA of 2048 bits or more, or ECDSA. OpenSSH 10 and later cannot read DSA keys, so on macOS 27 a DSA key is not listed and gives no finding |
 | SSH client `ForwardAgent` | `~/.ssh/config`, `/etc/ssh/ssh_config`, `ssh_config.d`, `Include` targets | none | `MA-CREDENTIALS-006` MEDIUM: yes for every host; `MA-CREDENTIALS-008` LOW: yes for some hosts |
 | SSH client `StrictHostKeyChecking` | the same files | none | `MA-CREDENTIALS-007` MEDIUM: no for every host; `MA-CREDENTIALS-009` LOW: no for some hosts |
 | SSH client Host and Match blocks | the same files | none | none |
@@ -220,6 +226,7 @@ This section gives evidence only; no finding uses its label yet.
 | Check | What it reads | Needs or skipped by | Findings |
 |---|---|---|---|
 | Git global `hooksPath` | `core.hooksPath` in `~/.gitconfig` and `~/.config/git/config`; `git` is never run | none | `MA-DEVELOPER-001` LOW: set |
+| AI agent hooks, MCP servers, and permission settings | `~/.claude/settings.json`, `/Library/Application Support/ClaudeCode/managed-settings.json`, `~/.claude.json`, `~/Library/Application Support/Claude/claude_desktop_config.json`, and `~/.cursor/mcp.json`, parsed with `JSON.parse` in JXA; shows the source, the event or server name, the hook type or server transport, and the program name or URL host only, never command text, arguments, environment values, or headers | none; records a skip for a file that exists but cannot be read or parsed, and when `osascript` fails | `MA-DEVELOPER-002` MEDIUM: `defaultMode` is `bypassPermissions`, or an allow rule allows every shell command; `MA-DEVELOPER-003` HIGH: a hook or server runs a program, or a shell runs a script, from a temporary folder, `/Users/Shared`, or Downloads (a hook whose program is `env` or cannot be shown, such as one whose first word is `NAME=VALUE`, gets the finding when any word of its command is such a path); `MA-DEVELOPER-004` LOW: an MCP server runs `npx`, `bunx`, `uvx`, or `pnpm dlx` with a package that has no exact version |
 
 ## 13. Trust and privacy (Trust)
 

@@ -63,17 +63,28 @@ Enforced by: the `OFFLINE` tests around `softwareupdate -l`, `brew outdated`, an
 
 ### Text from the audited Mac is data
 
-Rule: never execute text read from the audited Mac, or use it unquoted in a command. This covers file names, process names, plist and JSON values, listener answers, and log lines. Such text reaches the report only through `block` and `clean`, or `finding`, `mdesc`, `mdcode`, and `clean_field`, which keep it inside one code block or one table cell. In the Markdown report, text outside a code span or code block is also escaped (`md_esc`), so it never renders as a link, an image, or HTML. A name on disk never decides a severity. A line number, not a marker line, places the Disk usage blocks, since a marker could appear in a file name.
+Rule: never execute text read from the audited Mac, or use it unquoted in a command. This covers file names, process names, plist and JSON values, listener answers, and log lines. Such text reaches the report only through `block` and `clean`, or `finding`, `mdesc`, `mdcode`, and `clean_field`. These keep it inside one code block or one table cell. In the Markdown report, text outside a code span or code block is also escaped (`md_esc`). It therefore never renders as a link, an image, or HTML. Text that an attacker can choose, such as a file name, a label, or a process name, never lowers a severity or hides a finding. It may add one. A line number, not a marker line, places the Disk usage blocks, since a marker could appear in a file name.
 
 Reason: an attacker who can create a file or start a process on the audited Mac controls that text. The report is also read by LLMs, which must treat it as data. Every report opens with a notice that says so (`REPORT_NOTICE`), and states it nowhere else.
 
 Enforced by: `clean_field`, `block`, `mdesc`, `mdcode`; one escaping function for each output format (`md_esc` in the shell and in `MD_LIB`, `html_esc`, `md_html` with `md_unesc`, `csv_field`, and `JSON.stringify` in `REPORT_JS`; fixtures P3, P5, P6, P7, and E1 to E12 in the 1.5.3 cases); `REPORT_NOTICE` (fixture N1); the JXA script `BREW_RECEIPTS_JS`, which parses with `JSON.parse` and strips tabs and newlines; `remote_installed_findings`, which takes severity from place labels only. `sig`, which judges `codesign` output by exit status, the error text after the path, and whole lines, because `codesign` prints the path, and which trusts a `Platform identifier` line or an Apple certificate name only after `codesign --verify -R='anchor apple'` passes, because a newline in a path can fake either line. Fixtures F10, R1, R3, R6, R8, the hostile-name cases in F3 and Q2, 1.5.6 G6, G7, G9, and B3, and 1.6 H1 to H3, H5, and H6.
 
+The 1.7 checks enforce the rule with these functions:
+- `AGENTS_JS` parses the AI agent files with `JSON.parse`. It turns control characters and UTF-16 surrogates into spaces. It prints a program name only when the first word of the command holds path characters only. A hook command whose first word has the form `NAME=VALUE` prints program `?`. Fixtures 1.7 A2, A10, and A13.
+- `AGENTS_JS` sets the `temp` flag when a path is in a temporary, shared, or Downloads folder, and the flag gives MA-DEVELOPER-003. For a hook whose program is `?` or `env`, every word of the command gets that test. Otherwise only the program word, or the first script argument of a shell or interpreter, gets it. An MCP server always follows that second rule, using its `command` and `args`. A chained hook such as `cd x && /tmp/evil.sh` therefore gets no flag (dropped review finding CR-K1.1 in `dev/features/checks-1.7-tests.md`). Fixtures 1.7 A2, A3, A13, and A14.
+- `ak_options` prints a line only when an exact OpenSSH key type follows the options. It prints an option name only when sshd lists it, and any other text prints as `?`. Fixtures 1.7 O6 to O10.
+- `listener_findings` takes the rating from the port, not from the process name. Two exemptions rest on the program's path: an Apple-signed program other than `/sbin/launchd`, and `/sbin/launchd` or no program on ports 111 and 2049. The path comes from `ps -o comm=`, which a process can set, so a process can pose as an Apple program and escape the rating. `docs/ISSUES.md` (Bugs) records that gap. Fixtures 1.7 P6 and P10.
+- `apple_label_judge` decides on the label alone, so no path, signer, or program name hides MA-PERSISTENCE-025. Fixtures 1.7 L1 to L9.
+- `net_shares` splits a mount line at the last ` on ` before the last ` (`. A source or mount point that holds ` on ` therefore cannot leak a share path or a `user:password@` part. Fixtures 1.7 N1 to N4.
+
 ### No secrets in the report
 
 Rule: the report never holds a secret or a hardware identifier.
 - Serial numbers and UUIDs are left out or replaced (`drop_ids`; `redact_ids`, which runs under `LC_ALL=C` after `iconv -c` through `strict_utf8`, because BSD `sed` stops at an invalid byte under a UTF-8 locale and the report must not be written then); values read from the `--compare` file are redacted again after `JSON.parse` (`c()` in `REPORT_JS`), because a `\u` escape decodes to a UUID only then; long hex strings in certificate and drive names are masked (`mask_hex`).
-- `authorized_keys` shows key bits, fingerprint, type, and comment only.
+- `authorized_keys` shows key bits, fingerprint, type, and comment from `ssh-keygen -l`, and the names of its options, never their values (`ak_options`).
+- AI agent files show the source, the event or server name, the hook type or transport, and the program's base name or URL host. They never show command text, arguments, environment values, headers, URL paths, or project paths (`AGENTS_JS`).
+- Mounted shares show the type, the server, and the mount point, never a user name, password, share path, or mount option (`net_shares`).
+- Wi-Fi shows the security type only, never the network name or BSSID (`wifi_sec`).
 - Shell startup files are searched for patterns; their lines are never copied (`rc_hits`).
 - Credential files show presence, mode, owner, and whether a secret is inline, never the value (`cred_scan`).
 - `brew.env` files and the environment are read for three setting names only, never a value or a line (`brew_settings`).
@@ -82,7 +93,7 @@ Rule: the report never holds a secret or a hardware identifier.
 
 Reason: reports are shared with people and LLMs. `AGENTS.md` (No secrets in the report).
 
-Enforced by: `normalize_file`, `norm_all`, and `c()` in `REPORT_JS`; fixtures F7, F8, F11, F12, G1, G3, G4, G6, and R7 (Homebrew settings); P1 (normalization under a UTF-8 locale); "1.5 PM N3" (an escaped UUID in the `--compare` file).
+Enforced by: `normalize_file`, `norm_all`, and `c()` in `REPORT_JS`; fixtures F7, F8, F11, F12, G1, G3, G4, G6, and R7 (Homebrew settings); P1 (normalization under a UTF-8 locale); "1.5 PM N3" (an escaped UUID in the `--compare` file). The 1.7 fixtures for the four 1.7 bullets above are O1, O7 to O10, A1, A2, A7 to A9, N1, N4, and W4.
 
 ### Least privilege
 

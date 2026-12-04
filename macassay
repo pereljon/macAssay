@@ -58,7 +58,7 @@
 # The audit never runs as root. Bash 3.2 compatible (macOS /bin/bash); stock macOS tools only.
 # Remote mode sends the script inside the SSH command; nothing is copied to the remote disk.
 
-VERSION="1.6.0 (2026-12-02)"
+VERSION="1.6.0+dev (2026-12-02)"
 # Over SSH, Full Disk Access comes from the Remote Login setting for remote users, not from a terminal app.
 FDA_HINT="needs Full Disk Access for the terminal app, or for remote users in the Remote Login settings"
 PATH=/usr/bin:/bin:/usr/sbin:/sbin; export PATH
@@ -665,7 +665,7 @@ SKIP_IDS=$(printf '%s\n' \
   $'Enrollment state\t' \
   $'sfltool dumpbtm\tMA-PERSISTENCE-023' \
   $'Outbound connections\t' \
-  $'authorized_keys (*)\t' \
+  $'authorized_keys (*)\tMA-CREDENTIALS-005 MA-CREDENTIALS-010' \
   $'LaunchAgents (*)\t' \
   $'shell startup files (*)\tMA-PERSISTENCE-009' \
   $'crontabs\tMA-PERSISTENCE-010' \
@@ -684,6 +684,13 @@ SKIP_IDS=$(printf '%s\n' \
   $'Find My\tMA-PLATFORM-019' \
   $'Firewall stealth mode\tMA-PLATFORM-004' \
   $'Screen lock\tMA-PLATFORM-010' \
+  $'XProtect scans\tMA-UPDATES-013' \
+  $'SSH server file modes\tMA-SHARING-027' \
+  $'Wi-Fi security\tMA-NETWORK-011' \
+  $'Network shares\t' \
+  $'Privileged helper signatures\tMA-PERSISTENCE-024' \
+  $'Password policy\t' \
+  $'AI agent settings\tMA-DEVELOPER-002 MA-DEVELOPER-003 MA-DEVELOPER-004' \
   $'XProtect log search\tMA-EVENTS-001' \
   $'SSH log search\tMA-EVENTS-002' \
   $'7-day log searches (XProtect, SSH)\tMA-EVENTS-001 MA-EVENTS-002')
@@ -734,7 +741,11 @@ GUIDANCE=$(printf '%s\n' \
   $'MA-CREDENTIALS-007\tRemove StrictHostKeyChecking no from your ssh config, or use accept-new if you only want to skip the prompt for new hosts.' \
   $'MA-CREDENTIALS-008\tLimit ForwardAgent yes to hosts that you fully trust, and check the Host patterns in your ssh config.' \
   $'MA-CREDENTIALS-009\tFind the hosts with StrictHostKeyChecking no in your ssh config, and remove it unless the host is a throwaway test machine.' \
+  $'MA-CREDENTIALS-010\tReplace each listed RSA or ECDSA key with an Ed25519 key from ssh-keygen -t ed25519, and update the authorized_keys files that list the old key.' \
   $'MA-DEVELOPER-001\tRead the scripts in the global core.hooksPath folder named in your git config, because Git runs them in every repository.' \
+  $'MA-DEVELOPER-002\tSet defaultMode back to default or acceptEdits and replace allow rules for all of Bash with rules for exact commands in the Claude Code settings.' \
+  $'MA-DEVELOPER-003\tRead the program in the temporary, shared, or Downloads folder, then move it to a folder only you can write, or remove it.' \
+  $'MA-DEVELOPER-004\tPin each listed MCP server package to an exact version, such as pkg@1.2.3, so a server start cannot fetch new code.' \
   $'MA-EVENTS-001\tRead the XProtect messages in section 14, identify the file or app that they name, and remove it if it is still present.' \
   $'MA-EVENTS-002\tCheck the SSH sign-in sources in the logs, and limit SSH to known users or turn Remote Login off.' \
   $'MA-HEALTH-001\tCheck which processes use the most memory in Activity Monitor, and close apps or add memory if swap stays high.' \
@@ -752,6 +763,8 @@ GUIDANCE=$(printf '%s\n' \
   $'MA-NETWORK-007\tRemove the bridge in System Settings, Network, or in the software that created it, unless this Mac must join these networks.' \
   $'MA-NETWORK-008\tBind each service to the subnet that needs it, or block the other subnets with the firewall or the VLAN rules on the switch.' \
   $'MA-NETWORK-009\tConfirm that this program should be reachable from other devices over UDP, and stop it or turn on the firewall if not.' \
+  $'MA-NETWORK-010\tBind the service to 127.0.0.1 or stop it, or block its port with the firewall, unless other devices must reach it.' \
+  $'MA-NETWORK-011\tSwitch the Wi-Fi network to WPA2 or WPA3 in the router settings, or use a VPN on this network until you can.' \
   $'MA-PERSISTENCE-001\tFind out which software installed the launch item, and remove the item and its program if you do not recognise them.' \
   $'MA-PERSISTENCE-002\tFind out which software installed the launch item, then reinstall that software or remove the item whose program is gone.' \
   $'MA-PERSISTENCE-003\tConfirm that you installed the software that added or changed this startup item, and check that its program comes from a developer you know.' \
@@ -775,6 +788,8 @@ GUIDANCE=$(printf '%s\n' \
   $'MA-PERSISTENCE-021\tReview the login items in System Settings, General, Login Items & Extensions, and turn off the ones that you do not want.' \
   $'MA-PERSISTENCE-022\tConfirm that you installed the unsigned app that registers a login item, and remove the app if you did not.' \
   $'MA-PERSISTENCE-023\tFind out why a login or background item runs from an unusual folder, and remove its app if you do not recognise it.' \
+  $'MA-PERSISTENCE-024\tFind which app installed the unsigned helper, and remove both if you do not trust them; the helper runs as root.' \
+  $'MA-PERSISTENCE-025\tRead the launch item that uses an Apple label, and remove it and its program if you did not install them.' \
   $'MA-PLATFORM-001\tTurn System Integrity Protection back on from Recovery with csrutil enable, unless you turned it off for a tool that you trust.' \
   $'MA-PLATFORM-002\tTurn Gatekeeper back on with sudo spctl --global-enable, which enables app signature checks, unless a profile or tool that you trust needs it off.' \
   $'MA-PLATFORM-003\tTurn on the application firewall in System Settings, Network, Firewall.' \
@@ -820,6 +835,7 @@ GUIDANCE=$(printf '%s\n' \
   $'MA-SHARING-024\tTurn off Media Sharing in System Settings, General, Sharing unless you share your library with other devices.' \
   $'MA-SHARING-025\tTurn off Content Caching in System Settings, General, Sharing unless this Mac must serve Apple downloads to other devices.' \
   $'MA-SHARING-026\tFind out whether you still need the installed remote-access tool, and remove it with its own uninstaller if you do not.' \
+  $'MA-SHARING-027\tRestore root ownership with sudo chown root:wheel and the standard mode with sudo chmod (600 for host keys, 644 for files, 755 for the folder).' \
   $'MA-TRUST-001\tCheck each administrator-trusted certificate in Keychain Access against software that you installed, and set unknown ones back to Use System Defaults.' \
   $'MA-TRUST-002\tCheck each custom-trust certificate in Keychain Access against software or a workplace that needs it, and set the others back to Use System Defaults.' \
   $'MA-UPDATES-001\tInstall the listed macOS updates in System Settings, General, Software Update, at a time when a restart is acceptable.' \
@@ -832,7 +848,9 @@ GUIDANCE=$(printf '%s\n' \
   $'MA-UPDATES-008\tReview the non-Apple installs listed in section 3 and confirm that you recognise each one.' \
   $'MA-UPDATES-009\tRemove the tap with brew untap if nothing needs it; brew untap deletes the tap\'s files from Homebrew.' \
   $'MA-UPDATES-010\tConfirm that you trust each third-party tap that supplies installed packages, because the tap owner controls the code that brew installs from it.' \
-  $'MA-UPDATES-011\tCheck that each listed app matches its official download, and reinstall it with brew reinstall --cask NAME, which downloads the app again.')
+  $'MA-UPDATES-011\tCheck that each listed app matches its official download, and reinstall it with brew reinstall --cask NAME, which downloads the app again.' \
+  $'MA-UPDATES-012\tUpgrade to a macOS release that still gets security updates in System Settings, General, Software Update, or plan to replace the Mac.' \
+  $'MA-UPDATES-013\tFind which profile or command turned the XProtect scans off, and turn them back on unless a security tool you trust replaces them.')
 guidance() { printf '%s\n' "$GUIDANCE" | awk -F'\t' -v i="$1" '$1 == i {print $2; exit}'; }
 known_id() { printf '%s\n' "$GUIDANCE" | cut -f1 | grep -qxF -- "$1"; }
 # load_accepted FILE: prints ID<TAB>MATCH<TAB>REASON for each entry in an accepted-risk file. The file is read as text,
@@ -1576,6 +1594,322 @@ tcc_report() {
     say "- Privacy permissions (user database): skipped ($(skip_reason "$ul"))"
   elif o=$(sqlite3 -init /dev/null -readonly "$2" "$TCC_SQL" 2>/dev/null); then printf '%s\n' "$o" | block "Privacy permissions granted (user database)"
   else skip "$ul" "not readable, or the database format changed; $FDA_HINT"; say "- Privacy permissions (user database): skipped ($(skip_reason "$ul"))"; fi; }
+# The macOS releases that get security updates, and the month of the list (decision B4 in dev/features/checks-1.7.md).
+# Update both in the first release after each macOS major ships.
+MACOS_SUPPORTED="27 26 15"; MACOS_LIST_DATE=2026-12
+# macos_supported MAJOR: prints supported, unsupported, newer (above every listed release), or unknown (not all digits).
+macos_supported() { local m top=0
+  case "$1" in ''|*[!0-9]*) echo unknown; return 0 ;; esac
+  for m in $MACOS_SUPPORTED; do [ "$1" = "$m" ] && { echo supported; return 0; }; [ "$m" -gt "$top" ] && top=$m; done
+  if [ "$1" -gt "$top" ]; then echo newer; else echo unsupported; fi; }
+# macos_support_text MAJOR: the MA-UPDATES-012 text, with the list and its date.
+macos_support_text() { printf 'macOS %s is not among the releases that get security updates (macAssay list of %s: %s).\n' "$1" "$MACOS_LIST_DATE" "${MACOS_SUPPORTED// /, }"; }
+# xprotect_scans; stdin: xprotect status. Prints KIND<TAB>VALUE for the launch and background scans; VALUE is the word printed.
+xprotect_scans() { awk '/^XProtect launch scans: / {print "launch\t" $4} /^XProtect background scans: / {print "background\t" $4}'; }
+# xprotect_report: the XProtect scan lines and MA-UPDATES-013. A failed xprotect status, or one with neither line, records a skip.
+xprotect_report() { local o k v off=""
+  if o=$(xprotect status 2>/dev/null) && o=$(printf '%s\n' "$o" | xprotect_scans) && [ -n "$o" ]; then
+    while IFS=$'\t' read -r k v; do say "- XProtect $k scans: $(mdesc "$v")"; [ "$v" = enabled ] || off="${off:+$off and }$k"; done <<< "$o"
+    [ -n "$off" ] && finding MA-UPDATES-013 MEDIUM Updates "XProtect $off scans are not enabled."
+  else skip "XProtect scans" "xprotect status failed or printed no scan state"
+    say "- XProtect scans: unreadable (xprotect status failed or printed no scan state)"; fi; return 0; }
+# ak_options; stdin: an authorized_keys file. Prints "KEYTYPE: NAME, NAME" for each key line that has options. Never prints an
+# option value or a key comment. Parses like sshd: options end at the first blank outside double quotes, commas outside double
+# quotes separate them, and a backslash escapes a quote inside a value. A value must be in double quotes, with a comma, a blank,
+# or the end of the line right after the closing quote. A double quote where a name is expected breaks the same rule. An option
+# that breaks it prints as ? and ends the names, because the text after it is a value fragment, not a name. A line prints only
+# when the word after the options is exactly an OpenSSH key type (a prefix test would print an API key that starts with sk-), so
+# a pasted private key or free text prints nothing. A name prints only when it is an sshd option, compared without case and
+# printed in the spelling of the list in BEGIN; any other name, such as a pasted token, prints as ?.
+ak_options() { LC_ALL=C awk '
+  function keytype(w) { return w ~ /^(ssh-ed25519|ssh-rsa|ssh-dss|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com|ssh-mldsa44-ed25519@openssh\.com)$/ || w ~ /^(ssh-ed25519|ssh-rsa|ssh-dss|ecdsa-sha2-nistp(256|384|521)|sk-ssh-ed25519|sk-ecdsa-sha2-nistp256|ssh-mldsa44-ed25519)-cert-v01@openssh\.com$/ }
+  function nm(s,   l) { l = tolower(s); return (l in canon) ? canon[l] : "?" }
+  BEGIN { lst = "agent-forwarding cert-authority command environment expiry-time from no-agent-forwarding no-port-forwarding no-pty"
+    lst = lst " no-touch-required no-user-rc no-X11-forwarding permitlisten permitopen port-forwarding principals pty restrict"
+    lst = lst " tunnel user-rc verify-required X11-forwarding"
+    cnt = split(lst, nl, " "); for (j = 1; j <= cnt; j++) canon[tolower(nl[j])] = nl[j] }
+  function add(s) { names = names (names == "" ? "" : ", ") s }
+  function bad() { add("?"); isbad = 1 }
+  { sub(/^[ \t]+/, ""); if ($0 == "" || substr($0, 1, 1) == "#" || keytype($1)) next
+    q = 0; n = ""; names = ""; st = 0; isbad = 0; L = length($0)
+    for (i = 1; i <= L; i++) { ch = substr($0, i, 1)
+      if (q) { if (ch == "\\" && substr($0, i + 1, 1) == "\"") i++; else if (ch == "\"") { q = 0; if (st == 2) st = 3 } continue }
+      if (ch == " " || ch == "\t") break
+      if (ch == "\"") { q = 1; if (!isbad) { if (st == 1) st = 2; else bad() } continue }
+      if (isbad) continue
+      if (st == 0) { if (ch == ",") { add(nm(n)); n = "" } else if (ch == "=") st = 1; else n = n ch }
+      else if (st == 3 && ch == ",") { add(nm(n)); n = ""; st = 0 }
+      else bad() }
+    if (!isbad) { if (st == 1) bad(); else add(nm(n)) }
+    rest = substr($0, i); sub(/^[ \t]+/, "", rest); split(rest, w, /[ \t]+/)
+    if (keytype(w[1])) print w[1] ": " names }'; }
+# keygen_rows NAME; stdin: ssh-keygen -l output. Prints NAME<TAB>BITS<TAB>(TYPE) for each key line, without the comment.
+keygen_rows() { awk -v n="$1" '$2 ~ /^(SHA256|MD5):/ && $NF ~ /^\(.*\)$/ {print n "\t" $1 "\t" $NF}'; }
+# key_findings SOURCE; stdin: NAME<TAB>BITS<TAB>(TYPE) lines. Prints ID<TAB>SEVERITY<TAB>TEXT: MA-CREDENTIALS-005 for DSA or RSA
+# under 2048 bits (a bit count that is not a number counts as weak), MA-CREDENTIALS-010 for other RSA and for ECDSA. Ed25519 and
+# -SK keys give nothing. SOURCE pub names each file; any other SOURCE is a label, such as authorized_keys, and counts keys by type.
+key_findings() { LC_ALL=C awk -F'\t' -v src="$1" '
+  function add(k, t, label) { c[k]++; if (!((k, t) in ct)) ty[k] = ty[k] SUBSEP t; ct[k, t]++; l[k] = l[k] (l[k] == "" ? "" : sep[k]) label }
+  function counts(k,   n, i, a, s) { n = split(substr(ty[k], 2), a, SUBSEP); s = ""; for (i = 1; i <= n; i++) s = s (i > 1 ? ", " : "") ct[k, a[i]] " " a[i]; return s }
+  BEGIN { sep["w"] = ","; sep["n"] = ", " }
+  { t = $3; gsub(/[()]/, "", t); b = $2
+    if (t == "DSA" || (t == "RSA" && (b !~ /^[0-9]+$/ || b + 0 < 2048))) k = "w"
+    else if (t == "RSA" || t == "ECDSA") k = "n"
+    else next
+    add(k, t, k == "w" ? $1 : $1 " (" t " " b ")") }
+  END {
+    if (c["n"]) print "MA-CREDENTIALS-010\tLOW\t" (src == "pub" ? c["n"] " SSH key" (c["n"] == 1 ? " is" : "s are") " RSA or ECDSA, not Ed25519: " l["n"] "." : src " holds SSH keys that are not Ed25519: " counts("n") ".")
+    if (c["w"]) print "MA-CREDENTIALS-005\tMEDIUM\t" (src == "pub" ? "Weak SSH keys (DSA, or RSA under 2048 bits): " l["w"] : src " holds weak SSH keys (DSA, or RSA under 2048 bits): " counts("w") ".") }'; }
+# ssh_mode_judge PATH OWNER:GROUP MODE: prints HIGH when a file that sshd reads has a risky owner or mode, else nothing.
+# A private host key must be root's and unreadable by group and others. A config file or folder must be root's, not writable by
+# others, and writable by its group only when the group is wheel, which holds only root on macOS (as in chain_writable).
+ssh_mode_judge() { local o="${2%%:*}" g="${2#*:}" p="$3"
+  case "$1" in
+    */ssh_host_*_key) { [ "$o" != root ] || [ "${p:4:1}" = r ] || [ "${p:7:1}" = r ]; } && echo HIGH ;;
+    *) { [ "$o" != root ] || [ "${p:8:1}" = w ] || { [ "${p:5:1}" = w ] && [ "$g" != wheel ]; }; } && echo HIGH ;;
+  esac; return 0; }
+# ssh_file_modes DIR: prints RESULT<TAB>OWNER:GROUP MODE<TAB>PATH for each file that sshd reads in DIR, normally /etc/ssh:
+# sshd_config, the sshd_config.d folder and the files in it, crypto.conf (which 100-macos.conf includes), and each private host
+# key. RESULT is HIGH, ok, or unreadable. stat -L judges a link by its target. stat prints no name and PATH is cleaned, so a name
+# with a newline stays on one line.
+ssh_file_modes() { local d="$1" f o r
+  for f in "$d/sshd_config" "$d/sshd_config.d" "$d"/sshd_config.d/* "$d/crypto.conf" "$d"/ssh_host_*_key; do
+    [ -e "$f" ] || continue
+    if o=$(stat -L -f '%Su:%Sg %Sp' "$f" 2>/dev/null) && [ -n "$o" ]; then r=$(ssh_mode_judge "$f" "${o%% *}" "${o#* }"); r=${r:-ok}
+    else o="-"; r=unreadable; fi
+    printf '%s\t%s\t%s\n' "$r" "$o" "$(printf '%s' "$f" | clean_field)"
+  done; }
+# ssh_modes_report DIR: the SSH server files block, MA-SHARING-027 for each HIGH file, and a skip when stat failed on a file.
+ssh_modes_report() { local r o p
+  ssh_file_modes "$1" > "$TMP/sshm"
+  awk -F'\t' '{print ($1 == "unreadable" ? "unreadable (stat failed)" : $2) "  " $3}' "$TMP/sshm" | block "SSH server files (owner, mode, path)"
+  while IFS=$'\t' read -r r o p; do
+    [ "$r" = HIGH ] && finding MA-SHARING-027 HIGH Sharing "An SSH server file has a risky owner or mode: $p ($o)."
+  done < "$TMP/sshm"
+  grep -q '^unreadable' "$TMP/sshm" && skip "SSH server file modes" "stat failed on a file that exists"; return 0; }
+# port_risk PROTO PORT: prints SEVERITY<TAB>SERVICE for a port where a listener that other devices reach is a known risk.
+# UDP 514 is syslog, not rsh. UDP 69 (TFTP) is left out: MA-SHARING-001 covers it.
+port_risk() {
+  case "$2" in ''|*[!0-9]*) return 0 ;; esac
+  case "$1/$2" in
+    tcp/21) printf 'HIGH\tFTP\n' ;; tcp/23) printf 'HIGH\tTelnet\n' ;; tcp/2375) printf 'HIGH\tDocker API without TLS\n' ;;
+    tcp/6379) printf 'HIGH\tRedis\n' ;; tcp/11211|udp/11211) printf 'HIGH\tMemcached\n' ;; tcp/27017) printf 'HIGH\tMongoDB\n' ;;
+    tcp/9200) printf 'HIGH\tElasticsearch\n' ;; tcp/514) printf 'MEDIUM\trsh\n' ;; tcp/111|udp/111) printf 'MEDIUM\trpcbind\n' ;;
+    tcp/2049|udp/2049) printf 'MEDIUM\tNFS\n' ;; tcp/5432) printf 'MEDIUM\tPostgreSQL\n' ;; tcp/3306) printf 'MEDIUM\tMySQL\n' ;;
+    tcp/1433) printf 'MEDIUM\tSQL Server\n' ;; tcp/11434) printf 'MEDIUM\tOllama\n' ;;
+  esac; return 0; }
+# listener_findings PROTO HOST PORT PATH SIGNER CODE: prints ID<TAB>SEVERITY<TAB>TEXT rows for one listener that other devices reach.
+# An Apple program other than launchd gives nothing (B2). launchd, or no program, on 111 or 2049 gives nothing: macOS serves those
+# itself (C3). launchd means the path /sbin/launchd, not a base name. The path comes from ps, which a process can set (see
+# docs/ISSUES.md). A port in port_risk gives MA-NETWORK-010 in place of MA-NETWORK-002 or MA-NETWORK-009 (B1). MA-NETWORK-001
+# keeps its own rule. CODE is the HTTP code, or - for UDP.
+listener_findings() { local proto="$1" host="$2" port="$3" path="$4" s="$5" code="$6" r prog p
+  [ "$s" = Apple ] && [ "$path" != /sbin/launchd ] && return 0
+  { [ "$path" = /sbin/launchd ] || [ -z "$path" ]; } && { [ "$port" = 111 ] || [ "$port" = 2049 ]; } && return 0
+  r=$(port_risk "$proto" "$port")
+  p=$(printf '%s' "$path" | clean_field); prog=$(printf '%s' "${path##*/}" | clean_field); host=$(printf '%s' "$host" | clean_field)
+  [ -n "$r" ] && printf 'MA-NETWORK-010\t%s\t%s port %s is reachable from other devices on %s.%s (%s).\n' "${r%%$'\t'*}" "${r#*$'\t'}" "$port" "$host" "$port" "${prog:-no process}"
+  [ "$s" = Apple ] && return 0
+  if [ "$proto" = tcp ] && [ "$code" = 200 ]; then
+    printf 'MA-NETWORK-001\tMEDIUM\tNon-Apple listener answers HTTP 200 without a login on %s.%s (%s). Check whether it needs authentication.\n' "$host" "$port" "$p"
+  elif [ -z "$r" ] && [ "$host" = "*" ]; then
+    if [ "$proto" = tcp ]; then printf 'MA-NETWORK-002\tINFO\tNon-Apple listener on all interfaces: %s.%s (%s, HTTP %s).\n' "$host" "$port" "$prog" "$code"
+    else printf 'MA-NETWORK-009\tINFO\tNon-Apple UDP listener on all interfaces: %s.%s (%s).\n' "$host" "$port" "$prog"; fi
+  fi; return 0; }
+# wifi_device HWP: prints the Wi-Fi device from a hw_ports file, or nothing.
+wifi_device() { awk -F'\t' '$2 == "Wi-Fi" {print $1; exit}' "$1" 2>/dev/null; }
+# wifi_sec; stdin: ipconfig getsummary output. Prints the value of the top-level Security line only, never the SSID or BSSID.
+wifi_sec() { awk '/^  Security : / {sub(/^  Security : /, ""); print; exit}'; }
+# wifi_sev VALUE: prints MEDIUM for an open or WEP network, LOW for WPA without WPA2 or WPA3, else nothing.
+wifi_sev() { case "$1" in Open|None|*WEP*) echo MEDIUM ;; *WPA2*|*WPA3*) ;; *WPA*) echo LOW ;; esac; return 0; }
+# wifi_report HWP: the Wi-Fi security line and MA-NETWORK-011. A failed or empty ipconfig getsummary records a skip.
+wifi_report() { local dev o v sv
+  dev=$(wifi_device "$1")
+  if [ -z "$dev" ]; then say "- Wi-Fi security: no Wi-Fi device"; return 0; fi
+  if ! o=$(ipconfig getsummary "$dev" 2>/dev/null) || [ -z "$o" ]; then
+    skip "Wi-Fi security" "ipconfig getsummary failed or printed nothing"
+    say "- Wi-Fi security: unreadable (ipconfig getsummary failed or printed nothing)"; return 0; fi
+  v=$(printf '%s\n' "$o" | wifi_sec)
+  if [ -z "$v" ]; then say "- Wi-Fi security: not connected"; return 0; fi
+  say "- Wi-Fi security: $(mdesc "$v")"
+  sv=$(wifi_sev "$v"); [ -n "$sv" ] && finding MA-NETWORK-011 "$sv" Network "The connected Wi-Fi network uses $v security, which is weaker than WPA2 or WPA3."
+  return 0; }
+# net_shares; stdin: mount output. Prints TYPE<TAB>SERVER<TAB>MOUNTPOINT for each smbfs, nfs, or afpfs mount. The type is the
+# first word after the last " ("; the options after it are never printed. The source ends at the last " on " before that " (",
+# so a source that holds " on " stays whole and the SERVER step removes it; a mount point that holds " on " is shortened.
+# SERVER drops everything up to the last @ (user names, domains, passwords) and the share path.
+net_shares() { LC_ALL=C awk '
+  { line = $0; s = line; last = 0; while ((j = index(s, " (")) > 0) { last += j + 1; s = substr(s, j + 2) }
+    if (!last) next
+    t = substr(line, 1, last - 2); on = 0; off = 0
+    while ((j = index(t, " on ")) > 0) { on = off + j; off += j; t = substr(t, j + 1) }
+    if (!on) next
+    ty = substr(line, last + 1); sub(/[,)].*/, "", ty)
+    if (ty != "smbfs" && ty != "nfs" && ty != "afpfs") next
+    src = substr(line, 1, on - 1); mp = substr(line, on + 4, last - on - 5)
+    unc = (substr(src, 1, 2) == "//"); sub(/.*@/, "", src); sub(/^\/\//, "", src)
+    if (unc) sub(/\/.*/, "", src); else sub(/:.*/, "", src)
+    gsub(/\t/, " ", src); gsub(/\t/, " ", mp); print ty "\t" src "\t" mp }'; }
+# shares_report: the mounted network shares block. A failed mount records a skip.
+shares_report() { local o
+  if o=$(mount 2>/dev/null); then
+    printf '%s\n' "$o" | net_shares | awk -F'\t' '{print $1 "  " $2 "  " $3}' | block "Mounted network shares (type, server, mount point)"
+  else skip "Network shares" "mount failed"; say "- Mounted network shares: unreadable (mount failed)"; fi; return 0; }
+# Base-name patterns of the shells, interpreters, and launchers that run a script file, inline code, or another program.
+# Versioned names such as perl5.34 and tclsh8.5 match. AGENTS_JS uses it for the temp flag; the launch items loop uses it only to
+# decide whether MA-PERSISTENCE-025 names a script.
+INTERP_NAMES="sh bash zsh dash ksh csh tcsh python* perl* ruby* tclsh* wish* expect osascript node php* swift awk env arch"
+# interp_prog PATH: succeeds when the program's base name matches a pattern in INTERP_NAMES. The loop splits the list by hand,
+# because an unquoted word split would expand each * against the working folder.
+interp_prog() { local b="${1##*/}" rest="$INTERP_NAMES " pat
+  while [ -n "$rest" ]; do pat="${rest%% *}"; rest="${rest#* }"
+    # shellcheck disable=SC2254  # $pat is a glob on purpose.
+    case "$b" in $pat) return 0 ;; esac
+  done; return 1; }
+# helper_findings; stdin: PATH<TAB>SIGNER lines. Prints ID<TAB>SEVERITY<TAB>TEXT for each unsigned or ad hoc privileged helper.
+helper_findings() { LC_ALL=C awk -F'\t' '$2 == "unsigned" || $2 == "ad hoc" {print "MA-PERSISTENCE-024\tMEDIUM\tPrivileged helper " $1 " is " $2 "; it runs as root when an app asks for it."}'; }
+# helpers_report DIR: MA-PERSISTENCE-024 for each helper in DIR; a skip when a signature is unreadable. A glob, not ls text, finds
+# the helpers, so a name with a space keeps its whole path.
+helpers_report() { local f
+  for f in "$1"/*; do [ -e "$f" ] || continue; printf '%s\t%s\n' "$(printf '%s' "$f" | clean_field)" "$(sig "$f")"; done > "$TMP/phs"
+  helper_findings < "$TMP/phs" | while IFS=$'\t' read -r id sv tx; do finding "$id" "$sv" Persistence "$tx"; done
+  grep -q $'\tunreadable$' "$TMP/phs" && skip "Privileged helper signatures" "codesign could not read a helper's signature"; return 0; }
+# apple_label_judge LABEL PROGRAM SIGNER SCRIPT SCRIPT_SIGNER: prints MA-PERSISTENCE-025<TAB>MEDIUM for a launch item whose label
+# starts with com.apple., whatever its program, signer, or folder (decision J1): Apple installs no launch item in the folders that
+# the caller scans. The other four arguments are not judged; the caller puts them in the finding text.
+apple_label_judge() {
+  case "$1" in com.apple.*) printf 'MA-PERSISTENCE-025\tMEDIUM\n' ;; esac; return 0; }
+# pw_policy FILE; FILE holds pwpolicy getaccountpolicies output. Prints "minimum length: N" (with "(blank allowed)" when that rule
+# allows ^$) or "not set", and "lockout: after N failed attempts" or "not set". Fails when the text after line 1 is not a plist.
+# Only a policyContent of the form .{N,} sets the minimum length; a complexity rule such as (.*[0-9].*){1,} does not.
+pw_policy() { local p="$1.plist" c n i v k x min="" blank="" lock=""
+  { tail -n +2 "$1" > "$p" && plutil -lint -s "$p" > /dev/null 2>&1; } || return 1
+  for c in policyCategoryPasswordContent policyCategoryAuthentication policyCategoryPasswordChange; do
+    n=$(plutil -extract "$c" raw -o - "$p" 2>/dev/null); case "$n" in ''|*[!0-9]*) continue ;; esac
+    i=0
+    while [ "$i" -lt "$n" ]; do
+      v=$(plutil -extract "$c.$i.policyContent" raw -o - "$p" 2>/dev/null)
+      while IFS= read -r x; do
+        [ -n "$x" ] || continue
+        if [ -z "$min" ] || [ "$x" -gt "$min" ]; then min=$x; case "$v" in *'^$'*) blank=" (blank allowed)" ;; *) blank="" ;; esac; fi
+      done < <(printf '%s\n' "$v" | grep -oE '\.\{[0-9]+,\}' | tr -cd '0-9\n')
+      k=$(plutil -extract "$c.$i.policyParameters.policyAttributeMaximumFailedAuthentications" raw -o - "$p" 2>/dev/null)
+      case "$k" in ''|*[!0-9]*) k=$(printf '%s\n' "$v" | sed -n 's/.*policyAttributeFailedAuthentications < \([0-9][0-9]*\).*/\1/p') ;; esac
+      [ -n "$k" ] && lock=$k
+      i=$((i + 1))
+    done
+  done
+  echo "minimum length: ${min:-not set}$blank"
+  if [ -n "$lock" ]; then echo "lockout: after $lock failed attempts"; else echo "lockout: not set"; fi; }
+# pw_report: the password policy lines. A failed or empty pwpolicy, or output that is not a plist, records a skip.
+pw_report() { local o l
+  if o=$(pwpolicy getaccountpolicies 2>/dev/null) && [ -n "$o" ] && printf '%s\n' "$o" > "$TMP/pwp" && o=$(pw_policy "$TMP/pwp"); then
+    while IFS= read -r l; do say "- Password policy, $l"; done <<< "$o"
+  else skip "Password policy" "pwpolicy getaccountpolicies failed or printed no plist"
+    say "- Password policy, minimum length: unreadable (pwpolicy failed or printed no plist)"
+    say "- Password policy, lockout: unreadable (pwpolicy failed or printed no plist)"; fi; return 0; }
+# A fixed JXA script. Arguments: HOME, INTERP_NAMES, then LABEL PATH pairs. Prints tab-separated rows; every field has its control
+# characters (tabs, newlines, NUL, C1, U+2028, U+2029) and UTF-16 surrogate code units turned into spaces, and an empty field prints as -:
+#   hook SOURCE EVENT TYPE PROGRAM FLAGS; mcp SOURCE NAME TRANSPORT PROGRAM FLAGS; setting SOURCE KEY VALUE; file PATH unreadable.
+# JSON.parse runs no code. A missing file prints nothing; a file that cannot be read or parsed prints a file row.
+# PROGRAM is the base name of the program word when the word holds only path characters, else ?. A hook command splits on spaces,
+# tabs, and newlines only. When its first word has the form NAME=VALUE, the script does not parse the prefix (decision K1).
+# For a hook, whenever PROGRAM is ? or env, FLAGS is temp when any word of the command, quotes removed, is a temp path, so an odd
+# command form adds a finding instead of hiding one. An MCP server always uses its command and args: FLAGS tests the command, or
+# the first script argument of a shell or interpreter. For a server whose command is env, the NAME=VALUE arguments are skipped
+# first. A quote character in the program word is ignored when FLAGS looks up the program name.
+# A remote server shows its URL host only. Command text, arguments, environment values, the rest of a URL, headers, and project
+# paths are never printed.
+# Each INTERP_NAMES pattern becomes an anchored regex: regex metacharacters are escaped, then * matches any run of characters.
+AGENTS_JS='function run(argv) {
+  var home = argv[0], pats = [], out = [], fm = $.NSFileManager.defaultManager;
+  argv[1].split(" ").forEach(function (s) { if (s) pats.push(new RegExp("^" + s.replace(/[.+?^\x24{}()|[\]\\]/g, function (m) { return "\\" + m; }).replace(/\*/g, ".*") + "\x24")); });
+  var shell = function (n) { return pats.some(function (r) { return r.test(n); }); };
+  var c = function (s) { return String(s === undefined || s === null ? "" : s).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\ud800-\udfff]/g, " ") || "-"; };
+  var str = function (s) { return typeof s === "string" ? s : ""; };
+  var name = function (w) { return w.substring(w.lastIndexOf("/") + 1); };
+  var base = function (w) { var b = name(w); return /^[A-Za-z0-9._+\/~-]+$/.test(w) && /^[A-Za-z0-9._+-]+$/.test(b) ? b : "?"; };
+  var tmp = /^(\/tmp\/|\/private\/tmp\/|\/var\/folders\/|\/private\/var\/folders\/|\/Users\/Shared\/|~\/Downloads\/|\x24HOME\/Downloads\/)/;
+  var temp = function (w) { w = w.replace(/^["\x27]+|["\x27]+$/g, ""); return tmp.test(w) || w.indexOf(home + "/Downloads/") === 0; };
+  var exact = function (v) { return /^[0-9]/.test(v) && !/[\^~><*xX| ]/.test(v); };
+  var pinned = function (p) { var at = p.indexOf("@", p.charAt(0) === "@" ? 1 : 0), eq = p.indexOf("==");
+    return (eq > 0 && exact(p.substring(eq + 2))) || (at > 0 && exact(p.substring(at + 1))); };
+  var assign = /^[A-Za-z_][A-Za-z0-9_]*=/;
+  var flags = function (prog, args) {
+    var f = [], n = name(prog.replace(/["\x27]/g, "")), i, a, pkg = "", rest = args;
+    if (temp(prog)) f.push("temp");
+    else if (shell(n)) { for (i = 0; i < args.length; i++) if (args[i].charAt(0) !== "-" && !(n === "env" && assign.test(args[i]))) { if (temp(args[i])) f.push("temp"); break; } }
+    if (n === "pnpm") rest = args[0] === "dlx" ? args.slice(1) : null;
+    else if (n !== "npx" && n !== "bunx" && n !== "uvx") rest = null;
+    if (rest) {
+      for (i = 0; i < rest.length; i++) if (rest[i] === "-p" || rest[i] === "--package" || rest[i] === "--from") { pkg = str(rest[i + 1]); break; }
+      if (!pkg) for (i = 0; i < rest.length; i++) { a = rest[i];
+        if (a === "--python" || a === "--with") { i++; continue; }
+        if (a.charAt(0) !== "-") { pkg = a; break; } }
+      if (pkg && !pinned(pkg)) f.push("unpinned");
+    }
+    return f.join(","); };
+  var hooks = function (src, d) { var h = d && d.hooks;
+    if (!h || typeof h !== "object") return;
+    Object.keys(h).forEach(function (ev) { if (!Array.isArray(h[ev])) return;
+      h[ev].forEach(function (m) { if (!m || !Array.isArray(m.hooks)) return;
+        m.hooks.forEach(function (x) { var t = str(x && x.type), p = "", fl = "", w;
+          if (t === "command") { w = str(x.command).split(/[ \t\n]+/).filter(function (a) { return a !== ""; });
+            if (w.length) { p = assign.test(w[0]) ? "?" : base(w[0]);
+              if (p !== "?" && p !== "env") fl = flags(w[0], w.slice(1));
+              else if (w.some(function (a) { return temp(a.replace(/["\x27]/g, "")); })) fl = "temp"; } }
+          out.push(["hook", src, c(ev), c(t), c(p), c(fl)].join("\t")); }); }); }); };
+  var settings = function (src, d) { var p = d && d.permissions;
+    if (p && typeof p.defaultMode === "string") out.push(["setting", src, "defaultMode", c(p.defaultMode)].join("\t"));
+    if (d && d.skipDangerousModePermissionPrompt === true) out.push(["setting", src, "skipDangerousModePermissionPrompt", "true"].join("\t"));
+    if (p && Array.isArray(p.allow)) p.allow.forEach(function (r) { if (r === "Bash" || r === "Bash(*)") out.push(["setting", src, "allow-all-bash", r].join("\t")); }); };
+  var servers = function (src, m) {
+    if (!m || typeof m !== "object" || Array.isArray(m)) return;
+    Object.keys(m).forEach(function (k) { var s = m[k] || {}, t = str(s.type), cmd = str(s.command), p = "", fl = "", u;
+      if (typeof s.url === "string") { u = $.NSURL.URLWithString(s.url); p = (u.isNil() || u.host.isNil()) ? "" : u.host.js; }
+      else if (cmd) { p = base(cmd); fl = flags(cmd, Array.isArray(s.args) ? s.args.map(str) : []); }
+      out.push(["mcp", src, c(k), c(t || (cmd ? "stdio" : "")), c(p), c(fl)].join("\t")); }); };
+  for (var i = 2; i + 1 < argv.length; i += 2) {
+    var src = argv[i], f = argv[i + 1];
+    if (!fm.fileExistsAtPath(f)) continue;
+    try {
+      var t = $.NSString.stringWithContentsOfFileEncodingError(f, $.NSUTF8StringEncoding, null);
+      if (t.isNil()) throw new Error("read");
+      var d = JSON.parse(t.js);
+      if (src === "claude-user" || src === "claude-managed") { hooks(src, d); settings(src, d); }
+      else { servers(src, d && d.mcpServers);
+        if (src === "claude-json" && d && d.projects && typeof d.projects === "object")
+          Object.keys(d.projects).forEach(function (k) { servers(src, d.projects[k] && d.projects[k].mcpServers); }); }
+    } catch (e) { out.push(["file", c(f), "unreadable"].join("\t")); }
+  }
+  return out.join("\n");
+}'
+# agent_rows HOME: AGENTS_JS rows for the five fixed AI agent files. Fails when osascript fails.
+agent_rows() { osascript -l JavaScript -e "$AGENTS_JS" "$1" "$INTERP_NAMES" claude-user "$1/.claude/settings.json" \
+  claude-managed "/Library/Application Support/ClaudeCode/managed-settings.json" claude-json "$1/.claude.json" \
+  claude-desktop "$1/Library/Application Support/Claude/claude_desktop_config.json" cursor "$1/.cursor/mcp.json" 2>/dev/null; }
+# agent_findings; stdin: AGENTS_JS rows. Prints ID<TAB>SEVERITY<TAB>TEXT: MA-DEVELOPER-002 once per source with bypassPermissions or
+# an allow rule for every shell command; MA-DEVELOPER-003 per hook or server with the temp flag; MA-DEVELOPER-004 once per source
+# that has servers with the unpinned flag. auto mode and skipDangerousModePermissionPrompt give no finding.
+agent_findings() { LC_ALL=C awk -F'\t' '
+  function add(a, s, v) { if (!(s in seen)) { seen[s] = 1; o[++no] = s }; a[s] = a[s] (a[s] == "" ? "" : ", ") v }
+  function flag(f, w) { return ("," f ",") ~ ("," w ",") }
+  $1 == "setting" && $3 == "defaultMode" && $4 == "bypassPermissions" { add(byp, $2, "defaultMode bypassPermissions") }
+  $1 == "setting" && $3 == "allow-all-bash" { add(byp, $2, "allow rule " $4) }
+  $1 == "hook" && flag($6, "temp") { print "MA-DEVELOPER-003\tHIGH\tAn AI agent hook in " $2 " (event " $3 ") runs a program or script from a temporary, shared, or Downloads folder: " $5 "." }
+  $1 == "mcp" && flag($6, "temp") { print "MA-DEVELOPER-003\tHIGH\tThe MCP server " $3 " in " $2 " runs a program or script from a temporary, shared, or Downloads folder: " $5 "." }
+  $1 == "mcp" && flag($6, "unpinned") { add(unp, $2, $3) }
+  END { for (i = 1; i <= no; i++) { s = o[i]
+      if (s in byp) print "MA-DEVELOPER-002\tMEDIUM\tAI agent settings in " s " let the agent act without asking: " byp[s] "."
+      if (s in unp) print "MA-DEVELOPER-004\tLOW\tMCP servers in " s " run a package with no exact version, so a start can fetch new code: " unp[s] "." } }'; }
+# agent_report FILE: the AI agent blocks, setting lines, and findings from AGENTS_JS rows in FILE; a skip for each unreadable file.
+agent_report() { local s k v p
+  awk -F'\t' '$1 == "hook" {print $2 "  " $3 "  " $4 "  " $5}' "$1" | block "AI agent hooks (source, event, type, program)"
+  awk -F'\t' '$1 == "mcp" {print $2 "  " $3 "  " $4 "  " $5}' "$1" | block "MCP servers (source, name, transport, program or host)"
+  while IFS=$'\t' read -r s k v; do say "- AI agent setting in $(mdesc "$s"): $(mdesc "$k") = $(mdesc "$v")"; done < <(awk -F'\t' '$1 == "setting" {print $2 "\t" $3 "\t" $4}' "$1")
+  agent_findings < "$1" | while IFS=$'\t' read -r id sv tx; do finding "$id" "$sv" Developer "$tx"; done
+  while IFS= read -r p; do skip "AI agent settings" "$p could not be read or parsed"; say "- AI agent settings file $(mdesc "$p"): unreadable (could not be read or parsed)"
+  done < <(awk -F'\t' '$1 == "file" && $3 == "unreadable" {print $2}' "$1"); return 0; }
 # shellcheck disable=SC2317  # exit runs when the script is executed, not sourced, with MACASSAY_LIB=1.
 [ "${MACASSAY_LIB:-}" = 1 ] && { return 0 2>/dev/null || exit 0; }
 
@@ -1747,6 +2081,10 @@ fi
 
 # ---------- 3. Updates and installs ----------
 h2 "3. Updates and installs"
+MSUP=$(macos_supported "${OSV%%.*}")
+case "$MSUP" in supported) MSL=supported ;; unsupported) MSL="not supported" ;; newer) MSL="newer than the list" ;; *) MSL=unknown ;; esac
+say "- macOS security support: $MSL (list of $MACOS_LIST_DATE)"; say ""
+[ "$MSUP" = unsupported ] && finding MA-UPDATES-012 MEDIUM Updates "$(macos_support_text "${OSV%%.*}")"
 SUP=/Library/Preferences/com.apple.SoftwareUpdate
 supd() { defaults read "$SUP" "$1" 2>/dev/null; }
 SUD=com.apple.SoftwareUpdate
@@ -1805,6 +2143,7 @@ if [ -n "$XPI" ]; then
   say "- XProtect installed: $XPI ($XPD days ago)"
   [ "$XPD" -gt 60 ] && finding MA-UPDATES-005 MEDIUM Updates "XProtect was last updated $XPD days ago."
 else skip "XProtect version" "xprotect version failed or gave no date (exit $XPRC)"; say "- XProtect installed: unreadable (xprotect version gave no date)"; fi
+xprotect_report
 plutil -p /Library/Receipts/InstallHistory.plist 2>/dev/null | recent_installs "$(date -u -v-30d +%Y-%m-%d)" > "$TMP/inst"
 say "- Non-Apple installer packages recorded: $(pkgutil --pkgs 2>/dev/null | grep -vc '^com\.apple\.')"
 if [ -s "$TMP/inst" ]; then block "Non-Apple installs in the last 30 days (date, name, version)" < "$TMP/inst"
@@ -1985,7 +2324,15 @@ remote_places "" "$THOME" | remote_installed > "$TMP/rai"
 cut -f1,3 "$TMP/rai" | sed 's/	/: /' | block "Remote-access tools installed (where found)"
 remote_installed_findings "$RST" < "$TMP/rai" | while IFS=$'\t' read -r id sv tool pl; do
   finding "$id" "$sv" Sharing "A remote-access tool is installed but not running: $tool ($pl)."; done
-[ -f "$THOME/.ssh/authorized_keys" ] && ssh-keygen -l -f "$THOME/.ssh/authorized_keys" 2>&1 | block "SSH authorized_keys (bits, fingerprint, comment, type)"
+ssh_modes_report /etc/ssh
+AK="$THOME/.ssh/authorized_keys"
+if [ -f "$AK" ]; then
+  ssh-keygen -l -f "$AK" > "$TMP/akl" 2>&1
+  block "SSH authorized_keys (bits, fingerprint, comment, type)" < "$TMP/akl"
+  ak_options < "$AK" > "$TMP/ako"
+  [ -s "$TMP/ako" ] && block "SSH authorized_keys options (key type, option names)" < "$TMP/ako"
+  keygen_rows - < "$TMP/akl" | key_findings authorized_keys | while IFS=$'\t' read -r id sv tx; do finding "$id" "$sv" Credentials "$tx"; done
+fi
 
 # ---------- 7. Network exposure ----------
 h2 "7. Network exposure"
@@ -2045,11 +2392,8 @@ while read -r addr proc; do
   tgt="$host"; [ "$host" = "*" ] && tgt="$LANIP"; case "$tgt" in *:*) tgt="[$tgt]";; esac
   code=000; [ -n "$tgt" ] && code=$(/usr/bin/curl -q --noproxy '*' -s -o /dev/null -m 3 -w '%{http_code}' "http://$tgt:$port/" 2>/dev/null)
   say "| \`$(mdcode "$addr")\` | \`$(mdcode "$path")\` | $(mdesc "$pid") | $(mdesc "$s") | $code |"
-  case "$s" in Apple) ;; *)
-    [ "$host" = "*" ] && NWL=$((NWL + 1))
-    case "$code" in 200) finding MA-NETWORK-001 MEDIUM Network "Non-Apple listener answers HTTP 200 without a login on $addr ($path). Check whether it needs authentication.";;
-                    *) [ "$host" = "*" ] && finding MA-NETWORK-002 INFO Network "Non-Apple listener on all interfaces: $addr ($(basename "$path"), HTTP $code)." ;; esac ;;
-  esac
+  case "$s" in Apple) ;; *) [ "$host" = "*" ] && NWL=$((NWL + 1)) ;; esac
+  listener_findings tcp "$host" "$port" "$path" "$s" "$code" | while IFS=$'\t' read -r id sv tx; do finding "$id" "$sv" Network "$tx"; done
 done < "$TMP/lis"
 [ "$LSOFL" -eq 0 ] && say "" && say "Without the macassay sudo rules, ports owned by root may show without a process name."
 h3 "UDP listeners reachable from other devices"
@@ -2069,7 +2413,8 @@ if [ -s "$TMP/udp" ]; then
     case "$path" in /*) ;; *) [ -n "$pid" ] && cwd=$(txtpath "$pid") && [ -n "$cwd" ] && path="$cwd" ;; esac
     s=$(sig "$path")
     say "| \`$(mdcode "$addr")\` | \`$(mdcode "$path")\` | $(mdesc "$pid") | $(mdesc "$s") |"
-    case "$s" in Apple) ;; *) [ "$host" = "*" ] && { NWU=$((NWU + 1)); finding MA-NETWORK-009 INFO Network "Non-Apple UDP listener on all interfaces: $addr ($(basename "$path"))."; } ;; esac
+    case "$s" in Apple) ;; *) [ "$host" = "*" ] && NWU=$((NWU + 1)) ;; esac
+    listener_findings udp "$host" "$port" "$path" "$s" - | while IFS=$'\t' read -r id sv tx; do finding "$id" "$sv" Network "$tx"; done
   done < "$TMP/udp"
 else say ""; say "- UDP listeners: none found"; fi
 [ "$UPART" = 1 ] && say "" && say "Without the macassay sudo rules and without netstat, this table shows only your own processes."
@@ -2092,6 +2437,9 @@ netstat -anv -p tcp > "$TMP/nettcp" 2>/dev/null
 if tcp_listed < "$TMP/nettcp"; then
   grep ESTABLISHED "$TMP/nettcp" | outbound_conns "$TMP/psmap" | sort | uniq -c | sort -rn | head -30 | block "Established outbound TCP connections (count, process, remote address; top 30)"
 else skip "Outbound connections" "netstat lists no TCP sockets for this account"; say "- Outbound connections: skipped ($(skip_reason "Outbound connections"))"; fi
+h3 "Wi-Fi and network shares"
+wifi_report "$TMP/hwp"
+shares_report
 
 # ---------- 8. Startup and persistence ----------
 h2 "8. Startup and persistence"
@@ -2103,6 +2451,13 @@ for d in /Library/LaunchDaemons /Library/LaunchAgents "$THOME/Library/LaunchAgen
     elif [ -r "$f" ]; then s="-"; pl="no program"
     else s="-"; pl="unreadable"; fi
     say "| \`$d\` | $(mdesc "$(basename "$f")") | $pl | $(mdesc "$s") | $m |"
+    lbl=$(plutil -extract Label raw -o - "$f" 2>/dev/null)
+    case "$lbl" in com.apple.*) sc="-"; ss="-"
+      if interp_prog "$prog"; then sc=$(plutil -extract ProgramArguments.1 raw -o - "$f" 2>/dev/null); case "$sc" in /*) ss=$(sig "$sc") ;; *) sc="-" ;; esac; fi
+      at=""; [ "$sc" = - ] || at=" with $sc ($ss)"
+      apple_label_judge "$lbl" "$prog" "$s" "$sc" "$ss" | while IFS=$'\t' read -r id sv; do
+        finding "$id" "$sv" Persistence "Launch item $f uses the Apple label $lbl, but runs ${prog:-no program} ($s)$at."; done ;;
+    esac
     if startup_unusual "$prog"; then finding MA-PERSISTENCE-001 HIGH Persistence "Startup item runs from an unusual path: $f -> $prog"; fi
     [ "$s" = missing ] && [ -n "$prog" ] && case "$prog" in /*) finding MA-PERSISTENCE-002 LOW Persistence "Startup item points to a missing program: $f -> $prog";; esac
     if [ -n "$(find "$f" -mtime -14 2>/dev/null)" ]; then case "$s" in unsigned|"ad hoc") case "$prog" in /opt/homebrew/*|/usr/local/*) sv=LOW;; *) sv=MEDIUM;; esac
@@ -2124,6 +2479,7 @@ for f in /Library/LaunchDaemons/*.plist; do [ -e "$f" ] || continue
 done
 say ""; say "- Root daemons with a program or folder that a non-root account can change: $NRW"
 ls -l /Library/PrivilegedHelperTools 2>/dev/null | tail -n +2 | while read -r l; do f="/Library/PrivilegedHelperTools/${l##* }"; echo "$l  [$(sig "$f")]"; done | block "Privileged helper tools"
+helpers_report /Library/PrivilegedHelperTools
 LH=$(defaults read com.apple.loginwindow LoginHook 2>/dev/null; defaults read /Library/Preferences/com.apple.loginwindow LoginHook 2>/dev/null); LH_S=local
 if MLH=$(managed_val com.apple.loginwindow LoginHook); then LH="$MLH"; LH_S=managed; fi
 LHM=""; [ "$LH_S" = managed ] && LHM=" (managed)"
@@ -2197,6 +2553,8 @@ collect_accounts | other_accounts "$TUSER" 2>/dev/null > "$TMP/others"
 while read -r n u h; do
   say ""; say "**Account $(mdesc "$n")** (\`$(mdcode "$h")\`)"; say ""
   privblk "SSH authorized_keys fingerprints ($n)" "authorized_keys ($n)" /usr/bin/ssh-keygen -l -f "$h/.ssh/authorized_keys"
+  # privblk leaves the command output in $TMP/pb; the file is empty when priv skipped the check.
+  keygen_rows - < "$TMP/pb" | key_findings "authorized_keys of $n" | while IFS=$'\t' read -r id sv tx; do finding "$id" "$sv" Credentials "$tx"; done
   privblk "LaunchAgents ($n)" "LaunchAgents ($n)" /bin/ls -ln "$h/Library/LaunchAgents"
   RCF=(); for f in $RC_FILES; do RCF+=("$h/$f"); done
   if priv "shell startup files ($n)" /bin/ls -lnd "${RCF[@]}" > "$TMP/rcl" 2>/dev/null; then
@@ -2332,6 +2690,7 @@ run "Recent logins" sh -c 'last -25 | grep -v "^$"'
 pref com.apple.loginwindow GuestEnabled "$(defaults read /Library/Preferences/com.apple.loginwindow GuestEnabled 2>/dev/null)"; GU="$PV"
 if [ "$PSRC" = managed ]; then say "- Guest account enabled: $(mdesc "$GU") (managed)"; else say "- Guest account enabled: $(mdesc "${GU:-not set (off)}")"; fi
 [ "$GU" = 1 ] && finding MA-ACCOUNTS-004 LOW Accounts "The guest account is enabled." "$PSRC"
+pw_report
 ls -l /etc/sudoers.d 2>&1 | block "/etc/sudoers.d"
 OTHERSD=$(for f in /etc/sudoers.d/*; do [ -e "$f" ] && [ "${f##*/}" != macassay ] && echo "${f##*/}"; done | paste -sd, -)
 [ -n "$OTHERSD" ] && finding MA-ACCOUNTS-001 INFO Accounts "Files present in /etc/sudoers.d: $OTHERSD"
@@ -2386,8 +2745,7 @@ for f in "$THOME"/.ssh/*.pub; do [ -f "$f" ] || continue
 done
 if [ -s "$TMP/pub" ]; then
   awk -F'\t' '{print $1 ": " $2 " " $3}' "$TMP/pub" | block "SSH public keys (file, bits, type)"
-  KW=$(awk -F'\t' '$3 == "(DSA)" || ($3 == "(RSA)" && $2 < 2048) {print $1}' "$TMP/pub" | paste -sd, -)
-  [ -n "$KW" ] && finding MA-CREDENTIALS-005 MEDIUM Credentials "Weak SSH keys (DSA, or RSA under 2048 bits): $KW"
+  key_findings pub < "$TMP/pub" | while IFS=$'\t' read -r id sv tx; do finding "$id" "$sv" Credentials "$tx"; done
 fi
 SSH_SEEN=""
 { ssh_cfg "$THOME/.ssh/config" 1 all; ssh_cfg /etc/ssh/ssh_config 1 all
@@ -2409,6 +2767,8 @@ h2 "12. Shell, developer and AI tools"
 HP=$(for f in "$THOME/.gitconfig" "$THOME/.config/git/config"; do [ -f "$f" ] && git_hooks_path "$f"; done | paste -sd, -)
 say "- Git global hooksPath: $(mdesc "${HP:-not set}")"
 [ -n "$HP" ] && finding MA-DEVELOPER-001 LOW Developer "Git runs hooks from a global hooksPath for every repository: $HP"
+if agent_rows "$THOME" > "$TMP/agents"; then agent_report "$TMP/agents"
+else skip "AI agent settings" "osascript failed"; say "- AI agent settings: unreadable (osascript failed)"; fi
 
 # ---------- 13. Trust and privacy ----------
 h2 "13. Trust and privacy"
