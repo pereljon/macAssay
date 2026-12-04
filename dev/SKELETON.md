@@ -57,6 +57,8 @@ Enforced by: review, and two measured checks before each release. Run both in th
 
 Rule: without `--offline`, the audit contacts only Apple's update and Gatekeeper services and Homebrew's update service. With `--offline`, no traffic leaves the Mac. Remote mode adds the SSH connection to the remote Mac.
 
+Open exception: `trustd` traffic seen in three `--offline` runs, cause not verified (`docs/ISSUES.md`, the `trustd` item). Until the cause is known, `README.md` (Limits) states the sightings next to the promise.
+
 Reason: the user decided this on 2026-11-26 (decisions A7 and A9 in `dev/features/checks-1.4.md`). A check that breaks the promise needs the user's approval.
 
 Enforced by: the `OFFLINE` tests around `softwareupdate -l`, `brew outdated`, and the Gatekeeper loop. Checks that need Homebrew data read local files (`brew_receipts`, `brew_taps`), because `brew info` can download API data. Manual test M2 in `dev/features/checks-1.4-tests.md`.
