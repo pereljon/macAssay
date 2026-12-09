@@ -32,6 +32,14 @@ The existing P19 cases check that every skip label has a row and that every ID i
 
 - M1. In the user's terminal, where `netstat` lists sockets, a run records neither new skip. Passed 2026-12-04: a `--quick --offline --skip-du` run of 1.7.0+dev in iTerm, with the reinstalled rules, recorded neither skip, and all 14 privileged checks ran.
 
+## Release checks
+
+Run by the user in iTerm on 2026-12-09 with the 1.7.1 build and the sudo rules installed (`dev/SKELETON.md`, The audit changes nothing on the Mac; decision D3).
+
+- R1. Login records: `last` counted 247 rows before and 247 after `script -q /dev/null ./macassay --quick --offline --skip-du`. Pass.
+- R2. Network: `nettop -P -x -L 240 -s 1` logged a full `--offline` run from 00:38:31. Pass: the audit's processes with traffic were the `nc` probes (12 bytes in), the `curl` probes of the Mac's own listeners (at most about 200 bytes in), and the `ssh` probe as `nobody` to 127.0.0.1 (about 3 KB each way, answered by `sshd-auth`). No `softwareupdate`, `brew`, or `syspolicyd` row. `trustd` sent 42 bytes in 4 minutes, so no burst; the run started during 00:38, so the log may have missed its first seconds. Other traffic came from processes the audit does not start (inferred from names and start times).
+- R3. Second Mac: a full run from the Mac mini against the MacBook (`--host`): 14 privileged checks ran, one skip (the user TCC database, as before), and neither new skip. Pass.
+
 ## Review findings
 
 Pre-merge review, 2026-12-04 (opus, high effort), of commit `e483478`. Each line gives the finding, its outcome, and the reason.

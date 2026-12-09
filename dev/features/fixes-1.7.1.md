@@ -1,7 +1,7 @@
 ---
 kind: feature
-lifecycle: building
-status: merged to master 2026-12-04, not released
+lifecycle: shipped
+status: shipped in v1.7.1 (2026-12-09)
 ---
 
 # Listener skips that name their findings (version 1.7.1)

@@ -2,6 +2,19 @@
 
 Released versions of macassay and what changed in each, in the Keep a Changelog format. Current behavior is in `README.md`; open work is in `docs/ISSUES.md`.
 
+## [1.7.1] - 2026-12-09
+
+The sudo rules are the same as in 1.7.0; an upgrade needs no new install of them.
+
+### Fixed
+
+- `--compare` no longer reports listener findings as resolved when the run could not see every listener. When `netstat` lists no sockets for the account and the sudo rules are absent, the TCP listener table records a skip that names MA-NETWORK-001, -002, -008, and -010. The UDP `lsof` skip now names MA-NETWORK-008, -009, and -010.
+- The TFTP check records a skip that names MA-SHARING-001 when `netstat` lists no UDP sockets, instead of finding nothing.
+
+### Changed
+
+- `README.md` (Limits) states that macOS's `trustd` exchanged data with the network in three `--offline` runs, cause not yet known.
+
 ## [1.7.0] - 2026-12-03
 
 The sudo rules are the same as in 1.6.0; an upgrade needs no new install of them.
