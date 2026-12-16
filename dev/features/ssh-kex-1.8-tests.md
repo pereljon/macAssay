@@ -15,11 +15,11 @@ The cases go in `dev/test.sh`, labeled "1.8 K". They need no root and no network
 | K3 | `mlkem768nistp256-sha256` | Hybrid first |
 | K4 | `ecdh-sha2-nistp256,mlkem768x25519-sha256` (Apple's order) | Not hybrid first; first method `ecdh-sha2-nistp256` |
 | K5 | `ecdh-sha2-nistp256` (Apple's FIPS file) | Not hybrid first |
-| K6 | Empty list | Not judged; the caller records the skip |
+| K6 | Empty list, as `KexAlgorithms -*` gives | `kex_first` fails; `kex_client_report` records the skip with MA-CREDENTIALS-011 |
 
 ### Reading the configuration
 
-Each case writes configuration files under a temporary home folder and runs `ssh_cfg` and the general-value step.
+Each case writes configuration files under a temporary home folder and runs `ssh_cfg` and `kex_client_report`. Cases C1, C4, C6, C11, C15, and C19 depend on the installed OpenSSH, because `ssh` computes the list.
 
 | Case | Files | Pass |
 |------|-------|------|
@@ -35,6 +35,17 @@ Each case writes configuration files under a temporary home folder and runs `ssh
 | C10 | General value `bogus-kex` | Skip with MA-CREDENTIALS-011; no finding |
 | C11 | General value `-mlkem*,sntrup*` | Effective list has no hybrid; MA-CREDENTIALS-011 |
 | C12 | A file name in the source path with Markdown and a backtick | Evidence and finding text keep it in a code span or table cell (existing escaping) |
+| C13 | One `Include` glob matches three files that each set a general value, named so that `compgen -G` returns them out of byte order | General value from the first file in byte order |
+| C14 | Apple's chain: system config with `Include dir/*`; `dir/100-macos.conf` with `Host *` and `Include` of a link to a file with `KexAlgorithms ^ecdh-sha2-nistp256` | MA-CREDENTIALS-011 naming `ecdh-sha2-nistp256` |
+| C15 | User config: top-level `KexAlgorithms +diffie-hellman-group1-sha1`; Apple's chain | Hybrid first; no finding |
+| C16 | User config: `Include` of a file that holds Host blocks, then a top-level `KexAlgorithms` line | Result equals the oracle (O1) |
+| C17 | User config: `Host example.com`, then `Include` of a file with `Host *` and `KexAlgorithms ^mlkem768x25519-sha256`; Apple's chain | Not the general value; MA-CREDENTIALS-011 from Apple's value |
+| C18 | A file in an `Include` folder whose name holds a tab followed by `^mlkem768x25519-sha256 #`, setting a classical general value | MA-CREDENTIALS-011; the file name does not change the value |
+| C19 | The guidance block (`Host *` with the hybrid line) at the end of a user config that has a `Host old` block with `KexAlgorithms +diffie-hellman-group1-sha1`; Apple's chain | No finding; the oracle for host `old` still lists `diffie-hellman-group1-sha1` |
+
+### Oracle
+
+- O1. For each C case without `Match exec`, write a config that includes the user file and then the system file. The list from `kex_client_report` must equal the list from `/usr/bin/ssh -F <that config> -G x`. `ssh -G` makes no connection. This compares the parser with OpenSSH itself, not with the design's rule.
 
 ### Server
 
@@ -43,6 +54,7 @@ Each case writes configuration files under a temporary home folder and runs `ssh
 | S1 | `KexAlgorithms ecdh-sha2-nistp256,mlkem768x25519-sha256,...` (stock) | No MA-SHARING-028; the line appears in the settings block |
 | S2 | `KexAlgorithms ecdh-sha2-nistp256` | MA-SHARING-028 HIGH |
 | S3 | `KexAlgorithms curve25519-sha256,sntrup761x25519-sha512` | No MA-SHARING-028 |
+| S4 | The "Effective sshd settings" row of `SKIP_IDS` | Lists MA-SHARING-028 |
 
 ### Existing cases that cover the new IDs
 
@@ -54,16 +66,15 @@ Each case writes configuration files under a temporary home folder and runs `ssh
 
 Run in the agent's session on the development Mac.
 
-- A1. For a configuration without `Match exec`, the computed list equals the list from `/usr/bin/ssh -G` on the same files. Check the user's real configuration and `-F /etc/ssh/ssh_config`.
+- A1. The computed list equals the list from `/usr/bin/ssh -F /etc/ssh/ssh_config -G x`. Also compare the user's real configuration, but only after checking that no file it includes holds `exec`.
 - A2. A `--quick --offline --skip-du` run shows the new evidence lines and no new skip.
 
 ## Manual checks
 
-Run by the user in iTerm outside tmux.
+Run by the user in iTerm outside tmux. Record the OpenSSH version (`ssh -V`) with each result.
 
 - M1. A full run on the development Mac, whose `~/.ssh/config` puts a hybrid first: no MA-CREDENTIALS-011, and the source reads `~/.ssh/config`. With Remote Login on, the sshd block shows `KexAlgorithms`, and no MA-SHARING-028 fires.
 - M2. A run on a second Mac with a stock SSH client (decision D3): MA-CREDENTIALS-011 HIGH names `ecdh-sha2-nistp256` and `/etc/ssh/crypto.conf`.
-- M3. On the Mac from M2, apply the guidance line, run again: MA-CREDENTIALS-011 is gone.
 
 ## Release checks
 
@@ -75,4 +86,16 @@ None yet.
 
 ## Review findings
 
-None yet.
+Plan review, 2026-12-15 (Fable, high effort), of commit `45c218c`. Each line gives the finding, its outcome, and the reason.
+
+- PR1: `ssh_cfg` reads `Include` glob matches unsorted, while `ssh` reads them sorted. Fixed: sorted under `LC_ALL=C` (design, Client step 1); case C13. Reason: breaks requirement 1, with a trigger (a drop-in beside `100-macos.conf`). Verified: `compgen -G /etc/ssh/crypto/*` gives `fips.conf` first.
+- PR2: the guidance line breaks `ssh` on an OpenSSH that lacks `mlkem768x25519-sha256`. Fixed: the guidance lists only the hybrids that `ssh -Q kex` prints; manual checks record `ssh -V`. Reason: the root rule to verify assumptions; macOS 15's OpenSSH version is unverified.
+- PR3: a first-line guidance line disables later legacy Host blocks. Fixed: decision P5 (the user, A5); case C19. Verified with `ssh -F /dev/stdin -G old`.
+- PR4: no decision records that the finding fires on Apple's default. Fixed: decision P7 (the user, A4), and the `--fail-on` note for `CHANGELOG.md`.
+- PR5: `ssh_cfg` scope differs from `ssh`. Fixed: an `Include` under a specific Host block keeps the specific scope (Client step 1); case C17. Reason: requirement 1, with a trigger. The other differences (`Host foo *`, a file included twice, the `ssh_config.d` loop) are listed in Limitations; they need rare layouts.
+- PR6: the record format is unspecified, and a tab in a file name could forge the value. Fixed: the file comes last and tabs in the value become spaces (Client step 1); case C18. Reason: `dev/SKELETON.md`, Text from the audited Mac is data.
+- PR7: the test plan needs functions the design did not define. Fixed: `kex_first`, `kex_client_report`, and `sshd_kex_report`, above the `MACASSAY_LIB` line. Reason: the fixtures could not call inline code.
+- PR8: the fixtures mirror the design's rule. Fixed: oracle O1 compares with `ssh -G`; cases C14 to C17 and S4 added. Reason: `../AGENTS.md`, no tests that mirror the implementation.
+- PR9: step 7 and K6 disagreed on the empty list. Fixed: step 7 now names the empty list too. Reason: the design and test plan contradicted each other; the fix is one clause.
+- PR10 (no requirement): M3, which changed `~/.ssh/config` on the second Mac. Dropped; case C19 tests the guidance block without changing a Mac.
+- PR11 (no requirement): the count of Host and Match blocks. Kept: decision P2 (the user, A2) asks for it.
