@@ -82,7 +82,10 @@ The two measured side-effect checks in `dev/SKELETON.md` (The audit changes noth
 
 ## Results
 
-None yet.
+- 2026-12-15, before the code: 38 cases failed, as expected; the cases that expect no finding passed by default.
+- 2026-12-15, after the code: all cases pass, also under `LC_ALL=en_US.UTF-8`. ShellCheck 0.12.0 shows the 3 historical findings, 24 SC2337 warnings that the base branch also has, and no new finding (one SC2088 for the displayed literal `~` is suppressed inline as a false positive).
+- A1: the computed list equals `/usr/bin/ssh -F /etc/ssh/ssh_config -G x` (source `/etc/ssh/crypto.conf`). The user's configuration includes no file with `exec`; its computed list equals `/usr/bin/ssh -G x`, with `mlkem768x25519-sha256` first.
+- A2: a `--quick --offline --skip-du` run shows "mlkem768x25519-sha256 first (hybrid), set by ~/.ssh/config" and `KexAlgorithms` in the effective sshd settings; no MA-CREDENTIALS-011, no MA-SHARING-028, no new skip.
 
 ## Review findings
 

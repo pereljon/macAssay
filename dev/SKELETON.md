@@ -79,6 +79,11 @@ The 1.7 checks enforce the rule with these functions:
 - `apple_label_judge` decides on the label alone, so no path, signer, or program name hides MA-PERSISTENCE-025. Fixtures 1.7 L1 to L9.
 - `net_shares` splits a mount line at the last ` on ` before the last ` (`. A source or mount point that holds ` on ` therefore cannot leak a share path or a `user:password@` part. Fixtures 1.7 N1 to N4.
 
+The 1.8 SSH key exchange check enforces the rule with these functions:
+- `ssh_cfg` parses the SSH client files and never runs them. `ssh -G` on a real config is never called, because it runs `Match exec` commands (decision P1 in `dev/features/ssh-kex-1.8.md`). Fixture 1.8 C8.
+- `kex_list` passes one `KexAlgorithms` value to `/usr/bin/ssh -F /dev/null -o KexAlgorithms=VALUE -G`, which reads no config file and makes no connection. `ssh` refuses a value with extra words, so no text after the value is read as a keyword. Fixture 1.8 C9.
+- `ssh_cfg` prints the file name last and turns tabs into spaces, so a tab in a file name cannot change the value. Fixture 1.8 C18.
+
 ### No secrets in the report
 
 Rule: the report never holds a secret or a hardware identifier.

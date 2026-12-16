@@ -58,7 +58,7 @@
 # The audit never runs as root. Bash 3.2 compatible (macOS /bin/bash); stock macOS tools only.
 # Remote mode sends the script inside the SSH command; nothing is copied to the remote disk.
 
-VERSION="1.7.1 (2026-12-09)"
+VERSION="1.7.1+dev (2026-12-09)"
 # Over SSH, Full Disk Access comes from the Remote Login setting for remote users, not from a terminal app.
 FDA_HINT="needs Full Disk Access for the terminal app, or for remote users in the Remote Login settings"
 PATH=/usr/bin:/bin:/usr/sbin:/sbin; export PATH
@@ -656,7 +656,8 @@ SKIP_IDS=$(printf '%s\n' \
   $'TFTP listener\tMA-SHARING-001' \
   $'macOS version\t' \
   $'lsof program map\t' \
-  $'Effective sshd settings\tMA-SHARING-009 MA-SHARING-014 MA-SHARING-015 MA-SHARING-016 MA-SHARING-017 MA-SHARING-018' \
+  $'Effective sshd settings\tMA-SHARING-009 MA-SHARING-014 MA-SHARING-015 MA-SHARING-016 MA-SHARING-017 MA-SHARING-018 MA-SHARING-028' \
+  $'SSH client key exchange\tMA-CREDENTIALS-011' \
   $'Disk usage\t' \
   $'Time Machine backup age and encryption\tMA-BACKUPS-002 MA-BACKUPS-003 MA-BACKUPS-004' \
   $'macOS and Homebrew update checks\tMA-UPDATES-001 MA-UPDATES-002' \
@@ -744,6 +745,7 @@ GUIDANCE=$(printf '%s\n' \
   $'MA-CREDENTIALS-008\tLimit ForwardAgent yes to hosts that you fully trust, and check the Host patterns in your ssh config.' \
   $'MA-CREDENTIALS-009\tFind the hosts with StrictHostKeyChecking no in your ssh config, and remove it unless the host is a throwaway test machine.' \
   $'MA-CREDENTIALS-010\tReplace each listed RSA or ECDSA key with an Ed25519 key from ssh-keygen -t ed25519, and update the authorized_keys files that list the old key.' \
+  $'MA-CREDENTIALS-011\tAdd a Host * block at the end of ~/.ssh/config with KexAlgorithms ^mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com, using only methods that ssh -Q kex lists.' \
   $'MA-DEVELOPER-001\tRead the scripts in the global core.hooksPath folder named in your git config, because Git runs them in every repository.' \
   $'MA-DEVELOPER-002\tSet defaultMode back to default or acceptEdits and replace allow rules for all of Bash with rules for exact commands in the Claude Code settings.' \
   $'MA-DEVELOPER-003\tRead the program in the temporary, shared, or Downloads folder, then move it to a folder only you can write, or remove it.' \
@@ -838,6 +840,7 @@ GUIDANCE=$(printf '%s\n' \
   $'MA-SHARING-025\tTurn off Content Caching in System Settings, General, Sharing unless this Mac must serve Apple downloads to other devices.' \
   $'MA-SHARING-026\tFind out whether you still need the installed remote-access tool, and remove it with its own uninstaller if you do not.' \
   $'MA-SHARING-027\tRestore root ownership with sudo chown root:wheel and the standard mode with sudo chmod (600 for host keys, 644 for files, 755 for the folder).' \
+  $'MA-SHARING-028\tPut mlkem768x25519-sha256 back in the KexAlgorithms setting that sshd reads. If /etc/ssh/crypto.conf links to crypto/fips.conf, decide whether you need FIPS mode.' \
   $'MA-TRUST-001\tCheck each administrator-trusted certificate in Keychain Access against software that you installed, and set unknown ones back to Use System Defaults.' \
   $'MA-TRUST-002\tCheck each custom-trust certificate in Keychain Access against software or a workplace that needs it, and set the others back to Use System Defaults.' \
   $'MA-UPDATES-001\tInstall the listed macOS updates in System Settings, General, Software Update, at a time when a restart is acceptable.' \
@@ -1559,12 +1562,15 @@ ssh_key_state() {
   esac; }
 # ssh_pub_summary FILE: prints "file<TAB>bits<TAB>(TYPE)" for a public key, without its comment.
 ssh_pub_summary() { ssh-keygen -l -f "$1" 2>/dev/null | awk -v f="${1##*/}" '{print f "\t" $1 "\t" $NF}'; }
-# ssh_cfg FILE DEPTH SCOPE: prints "SCOPE ForwardAgent" for ForwardAgent yes, "SCOPE StrictHostKeyChecking" for
-# StrictHostKeyChecking no or off, and "block" for each Host or Match block that is not for every host.
-# SCOPE is "all" before the first Host or Match line and under Host *, and "host" elsewhere.
-# Follows Include like ssh does; the SSH_SEEN list and a depth limit of 16 stop loops. Config text is never run.
+# ssh_cfg FILE DEPTH SCOPE [CAP]: prints "SCOPE ForwardAgent" for ForwardAgent yes, "SCOPE StrictHostKeyChecking" for
+# StrictHostKeyChecking no or off, "block" for each Host or Match block that is not for every host, and
+# SCOPE<TAB>KexAlgorithms<TAB>VALUE<TAB>FILE for each KexAlgorithms line. FILE comes last, so a tab in a name cannot shift VALUE.
+# SCOPE is "all" before the first Host or Match line and under Host *, and "host" elsewhere. CAP "host" marks a file included
+# under a named host, where ssh applies a Host * block to that host only.
+# Follows Include like ssh does, with glob matches in byte order; the SSH_SEEN list and a depth limit of 16 stop loops.
+# Config text is never run.
 ssh_cfg() {
-  local f="$1" depth="$2" scope="$3" line key val pat g base
+  local f="$1" depth="$2" scope="$3" cap="${4:-}" line key val pat g base ncap
   local -a pats
   if [ "$depth" -gt 16 ] || [ ! -f "$f" ] || [ ! -r "$f" ]; then return 0; fi
   printf '%s\n' "$SSH_SEEN" | grep -qxF -- "$f" && return 0
@@ -1576,18 +1582,50 @@ ssh_cfg() {
     key=$(printf '%s' "${line%%[[:space:]=]*}" | tr '[:upper:]' '[:lower:]')
     val="${line#*[[:space:]=]}"; val="${val#"${val%%[![:space:]=]*}"}"; val="${val%"${val##*[![:space:]]}"}"
     case "$key" in
-      host) if [ "$val" = "*" ]; then scope=all; else scope=host; echo block; fi ;;
-      match) case "$(printf '%s' "$val" | tr '[:upper:]' '[:lower:]')" in all) scope=all ;; *) scope=host; echo block ;; esac ;;
+      host) if [ "$val" = "*" ]; then scope=all; [ "$cap" = host ] && scope=host; else scope=host; echo block; fi ;;
+      match) case "$(printf '%s' "$val" | tr '[:upper:]' '[:lower:]')" in all) scope=all; [ "$cap" = host ] && scope=host ;; *) scope=host; echo block ;; esac ;;
       include)
         read -ra pats <<< "$val"
+        ncap="$cap"; [ "$scope" = host ] && ncap=host
         for pat in "${pats[@]}"; do
           case "$pat" in *%*|*'$'*) continue ;; \~/*) pat="$THOME/${pat#\~/}" ;; /*) ;; *) pat="$base/$pat" ;; esac
-          while IFS= read -r g; do ssh_cfg "$g" $((depth + 1)) "$scope"; done < <(compgen -G "$pat")
+          while IFS= read -r g; do ssh_cfg "$g" $((depth + 1)) "$scope" "$ncap"; done < <(compgen -G "$pat" | LC_ALL=C sort)
         done ;;
       forwardagent) [ "$(printf '%s' "$val" | tr '[:upper:]' '[:lower:]')" = yes ] && echo "$scope ForwardAgent" ;;
       stricthostkeychecking) case "$(printf '%s' "$val" | tr '[:upper:]' '[:lower:]')" in no|off) echo "$scope StrictHostKeyChecking" ;; esac ;;
+      kexalgorithms) printf '%s\tKexAlgorithms\t%s\t%s\n' "$scope" "$(printf '%s' "$val" | tr '\t\n' '  ')" "$(printf '%s' "$f" | tr '\t\n' '  ')" ;;
     esac
   done < "$f"; }
+# kex_general SSHC: prints VALUE<TAB>FILE for the first KexAlgorithms line for every host in ssh_cfg output, the value
+# that ssh uses, since the first value wins. Fails when there is none.
+kex_general() { awk -F'\t' '$1 == "all" && $2 == "KexAlgorithms" {print $3 "\t" $4; f = 1; exit} END {exit !f}' "$1"; }
+# kex_list [VALUE]: prints the key exchange list that /usr/bin/ssh builds from VALUE, or its compiled default without VALUE.
+# -F /dev/null reads no config file, so no Match exec runs, and -G makes no connection. VALUE is one argument behind a fixed
+# keyword, so ssh refuses extra words. Fails when ssh refuses the value.
+kex_list() { local o
+  if [ $# -gt 0 ]; then o=$(/usr/bin/ssh -F /dev/null -o "KexAlgorithms=$1" -G x </dev/null 2>/dev/null) || return 1
+  else o=$(/usr/bin/ssh -F /dev/null -G x </dev/null 2>/dev/null) || return 1; fi
+  printf '%s\n' "$o" | awk 'tolower($1) == "kexalgorithms" {print $2; exit}'; }
+# kex_first LIST: prints the first method and "hybrid" (post-quantum hybrid: mlkem or sntrup) or "classical". Fails on an empty list.
+kex_first() { local m="${1%%,*}"; [ -n "$m" ] || return 1
+  case "$m" in mlkem*|sntrup*) printf '%s\thybrid\n' "$m" ;; *) printf '%s\tclassical\n' "$m" ;; esac; }
+# kex_client_report SSHC: the SSH client key exchange lines, MA-CREDENTIALS-011 when the first method is classical, and a
+# skip when ssh refuses the value or it leaves no method. Host and Match values are counted, not judged (decision P2).
+kex_client_report() { local g v src l fm kind n
+  n=$(grep -c $'^host\tKexAlgorithms\t' "$1")
+  if g=$(kex_general "$1"); then
+    v=${g%%$'\t'*}; src=${g#*$'\t'}
+    # shellcheck disable=SC2088  # a literal ~ for display; the path is never used
+    case "$src" in "$THOME"/*) src="~/${src#"$THOME"/}" ;; esac
+    l=$(kex_list "$v") || l=""
+  else src="compiled default"; l=$(kex_list) || l=""; fi
+  if fm=$(kex_first "$l"); then
+    kind=${fm#*$'\t'}; fm=${fm%%$'\t'*}
+    say "- SSH client key exchange (/usr/bin/ssh, any host): $(mdesc "$fm") first ($kind), set by $(mdesc "$src")"
+    [ "$kind" = classical ] && finding MA-CREDENTIALS-011 HIGH Credentials "The SSH client /usr/bin/ssh uses a classical key exchange first ($fm, set by $src). Recorded sessions could be decrypted later."
+  else skip "SSH client key exchange" "ssh refused the KexAlgorithms value, or the value leaves no method"
+    say "- SSH client key exchange: skipped ($(skip_reason "SSH client key exchange"))"; fi
+  say "- SSH client KexAlgorithms lines in Host or Match blocks: $n"; }
 # git_hooks_path FILE: prints each core.hooksPath value in a git config file. git itself is never run.
 git_hooks_path() { awk '/^[[:space:]]*\[/ { s = tolower($0); gsub(/[[:space:]]/, "", s); next }
   s ~ /^\[core\]/ && tolower($0) ~ /^[[:space:]]*hookspath[[:space:]]*=/ { v = $0; sub(/^[^=]*=[[:space:]]*/, "", v); print v }' "$1" 2>/dev/null; }
@@ -1695,6 +1733,10 @@ ssh_modes_report() { local r o p
     [ "$r" = HIGH ] && finding MA-SHARING-027 HIGH Sharing "An SSH server file has a risky owner or mode: $p ($o)."
   done < "$TMP/sshm"
   grep -q '^unreadable' "$TMP/sshm" && skip "SSH server file modes" "stat failed on a file that exists"; return 0; }
+# sshd_kex_report SSHDG: MA-SHARING-028 when the sshd -G output lists no post-quantum hybrid key exchange. The client picks
+# the method, so sshd's order does not matter (decision P3).
+sshd_kex_report() { local l; l=$(awk 'tolower($1) == "kexalgorithms" {print $2; exit}' "$1"); [ -n "$l" ] || return 0
+  case ",$l" in *,mlkem*|*,sntrup*) ;; *) finding MA-SHARING-028 HIGH Sharing "sshd offers no post-quantum hybrid key exchange (KexAlgorithms $l)." ;; esac; }
 # port_risk PROTO PORT: prints SEVERITY<TAB>SERVICE for a port where a listener that other devices reach is a known risk.
 # UDP 514 is syslog, not rsh. UDP 69 (TFTP) is left out: MA-SHARING-001 covers it.
 port_risk() {
@@ -2292,7 +2334,7 @@ if listening 22; then
   else say "- SSH access group: absent (every local user may sign in)"; finding MA-SHARING-008 LOW Sharing "SSH is not limited to specific users (com.apple.access_ssh group absent)."; fi
   cat /etc/ssh/sshd_config.d/* 2>/dev/null | grep -vE '^\s*(#|$)' | block "sshd_config.d (non-comment lines)"
   if [ "$SSHDG" -eq 1 ]; then
-    grep -iE "^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin|pubkeyauthentication|allowusers|allowgroups|port|usepam|permituserenvironment|gatewayports|hostbasedauthentication|x11forwarding|maxauthtries) " "$TMP/sshdg" | block "Effective sshd settings (sshd -G)"
+    grep -iE "^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin|pubkeyauthentication|allowusers|allowgroups|port|usepam|permituserenvironment|gatewayports|hostbasedauthentication|x11forwarding|maxauthtries|kexalgorithms) " "$TMP/sshdg" | block "Effective sshd settings (sshd -G)"
     grep -qi '^permitrootlogin yes' "$TMP/sshdg" && finding MA-SHARING-009 HIGH Sharing "sshd permits root login."
     sshdv() { awk -v k="$1" 'tolower($1) == k {print $2; exit}' "$TMP/sshdg"; }
     v=$(sshdv permituserenvironment); [ -n "$v" ] && [ "$v" != no ] && finding MA-SHARING-014 MEDIUM Sharing "sshd lets clients set environment variables (PermitUserEnvironment $v)."
@@ -2300,6 +2342,7 @@ if listening 22; then
     v=$(sshdv hostbasedauthentication); [ "$v" = yes ] && finding MA-SHARING-016 MEDIUM Sharing "sshd accepts host-based authentication."
     v=$(sshdv x11forwarding); [ "$v" = yes ] && finding MA-SHARING-017 LOW Sharing "sshd allows X11 forwarding."
     v=$(sshdv maxauthtries); [ -n "$v" ] && [ "$v" -gt 6 ] 2>/dev/null && finding MA-SHARING-018 LOW Sharing "sshd allows $v authentication attempts per connection (MaxAuthTries)."
+    sshd_kex_report "$TMP/sshdg"
   else say "- Effective sshd settings: skipped ($(skip_reason "Effective sshd settings"))"; fi
 fi
 dscl . -read /Groups/com.apple.access_screensharing GroupMembership NestedGroups 2>/dev/null | block "Screen Sharing access group"
@@ -2771,6 +2814,7 @@ for opt in ForwardAgent StrictHostKeyChecking; do
   esac
 done
 say "- SSH client Host and Match blocks other than Host *: $(grep -cx block "$TMP/sshc")"
+kex_client_report "$TMP/sshc"
 
 # ---------- 12. Shell, developer and AI tools ----------
 h2 "12. Shell, developer and AI tools"

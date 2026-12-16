@@ -1,7 +1,7 @@
 ---
 kind: feature
-lifecycle: designing
-status: plan review done and decisions P2 and P4 to P7 approved 2026-12-15; next: the user approves the design and test plan
+lifecycle: building
+status: built on `feature/ssh-kex-1.8` 2026-12-15, fixtures and agent checks pass; next: the pre-merge review, then manual checks M1 and M2
 ---
 
 # SSH key exchange without a post-quantum hybrid (version 1.8)
@@ -64,7 +64,7 @@ These facts were checked on the development Mac on 2026-12-15, unless another da
 5. Write the evidence in section 11 (Credentials), after the `StrictHostKeyChecking` lines:
    - the first method and whether it is a hybrid;
    - the file that set the general value, with the home folder shown as `~`, or "compiled default";
-   - the count of Host and Match blocks that set `KexAlgorithms`.
+   - the count of `KexAlgorithms` lines in Host and Match blocks.
 6. When the first method is not a hybrid, record MA-CREDENTIALS-011 HIGH (Credentials). The text names `/usr/bin/ssh`, the first method, and the file that set it.
 7. When `ssh` refuses the value or prints an empty list, record the skip "SSH client key exchange" with MA-CREDENTIALS-011 in `SKIP_IDS`.
 
@@ -81,10 +81,10 @@ Steps 2 to 7 live in `kex_client_report FILE`, which reads the `ssh_cfg` output.
 ### Guidance and docs
 
 - Add a guidance row for each new ID:
-  - MA-CREDENTIALS-011: add `KexAlgorithms ^mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com` under a `Host *` block at the end of `~/.ssh/config`. List only the hybrids that `ssh -Q kex` prints, because `ssh` refuses a configuration with an unknown method. `ssh` reads that file before `/etc/ssh`, so the line beats Apple's `crypto.conf`, and Host blocks above it keep their own values. When a configuration file sets `KexAlgorithms` without a hybrid, put a hybrid first there.
+  - MA-CREDENTIALS-011: add a `Host *` block at the end of `~/.ssh/config` with `KexAlgorithms ^mlkem768x25519-sha256,sntrup761x25519-sha512@openssh.com`, using only methods that `ssh -Q kex` lists, because `ssh` refuses a configuration with an unknown method. `ssh` reads that file before `/etc/ssh`, so the line beats Apple's `crypto.conf`, and Host blocks above it keep their own values. Fixture P15 limits a guidance text to 25 words, so the case of a config file that sets a classical value is left to the finding text, which names that file.
   - MA-SHARING-028: put `mlkem768x25519-sha256` back in sshd's `KexAlgorithms`. When `/etc/ssh/crypto.conf` links to `crypto/fips.conf`, decide whether FIPS mode is needed.
 - Add both IDs to `docs/CHECKS.md`. Add the KEX evidence to the "SSH client" rows and to the "Effective sshd settings" row.
-- Set `VERSION` to `1.8.0+dev` on the branch. Add a `CHANGELOG.md` entry under Unreleased. The entry states that a stock Mac now gets a HIGH finding, so a `--fail-on high` run on it exits 3 (decision P7).
+- Set `VERSION` to `1.7.1+dev` on the branch, as fixture P16 requires until the release. Add a `CHANGELOG.md` entry under Unreleased. The entry states that a stock Mac now gets a HIGH finding, so a `--fail-on high` run on it exits 3 (decision P7).
 
 ## Limitations
 
@@ -100,9 +100,9 @@ Steps 2 to 7 live in `kex_client_report FILE`, which reads the `ssh_cfg` output.
 
 ## Decisions
 
-- 2026-12-15 (P1, proposed): the check never runs `ssh -G` on a configuration file from the audited Mac, because `ssh -G` runs `Match exec` commands. It parses the files with `ssh_cfg` and passes one value to `ssh -F /dev/null -o`. Rejected: `ssh -G` on the real configuration, which executes configuration text; reimplementing the `^`, `+`, and `-` rules in the shell, which duplicates OpenSSH's logic.
+- 2026-12-15 (P1, approved by the user 2026-12-15 with the design, `firm`): the check never runs `ssh -G` on a configuration file from the audited Mac, because `ssh -G` runs `Match exec` commands. It parses the files with `ssh_cfg` and passes one value to `ssh -F /dev/null -o`. Rejected: `ssh -G` on the real configuration, which executes configuration text; reimplementing the `^`, `+`, and `-` rules in the shell, which duplicates OpenSSH's logic.
 - 2026-12-15 (P2, approved by the user 2026-12-15 as A2, `firm`): the client check judges the general value only. Host and Match blocks are counted as evidence. Such a block usually serves an old device that offers only classical methods. The MA-CREDENTIALS-011 guidance states that such a block must come above the hybrid line. Rejected: a LOW finding for host-specific blocks, which needs the first-value-wins order per host.
-- 2026-12-15 (P3, proposed): the sshd finding fires only when sshd offers no hybrid, because the client chooses the method. Rejected: judging sshd's order.
+- 2026-12-15 (P3, approved by the user 2026-12-15 with the design, `firm`): the sshd finding fires only when sshd offers no hybrid, because the client chooses the method. Rejected: judging sshd's order.
 - 2026-12-15 (P4, approved by the user 2026-12-15 as A1, `firm`): MA-SHARING-028 is HIGH, like MA-CREDENTIALS-011, because the risk is the same: a recorded session can be decrypted later. Rejected: MEDIUM.
 - 2026-12-15 (P5, approved by the user 2026-12-15 as A5, `firm`; supersedes the guidance sentence of P2): the MA-CREDENTIALS-011 guidance puts the hybrid line under a `Host *` block at the end of `~/.ssh/config`. Reason: plan review finding 3, verified: a first line wins for every host and disables a later legacy Host block, while `Host *` at the end still beats Apple's `crypto.conf`. Rejected: the first line of the file, with legacy blocks moved above it.
 - 2026-12-15 (P6, approved by the user 2026-12-15 as A3, `firm`): Homebrew's OpenSSH is a limitation only, and the finding text names `/usr/bin/ssh`. Rejected: judging Homebrew's `ssh` too, which needs a second parser for its configuration files and runs a binary in a folder the user can write.
