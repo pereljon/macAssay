@@ -56,7 +56,7 @@ Section numbers refer to the report sections in [CHECKS.md](CHECKS.md). The find
 | `/usr/bin/sfltool dumpbtm` | The background task database: login items, launch agents and daemons, and their developers | `dumpbtm` only prints. The verbs that reset or clear the database are not allowed. | 8. Startup and persistence: background items |
 | `/usr/bin/profiles list -type configuration` | The configuration profiles installed for the whole Mac | `list` only prints. The verbs that remove, renew, or sync profiles are not allowed. The report keeps only names and identifiers. | 5. Device management: device configuration profiles |
 | `/usr/bin/bputil -d` | The secure boot policy of the startup disk | `-d` displays the policy. The options that change it are not allowed. | 4. Platform security: secure boot policy |
-| `/bin/cat /etc/sudoers` | The main sudo policy | `cat` only reads. The file holds policy, not secrets. | 10. Accounts and privileges: `/etc/sudoers` |
+| `/bin/cat /etc/sudoers` | The main sudo policy | `cat` only reads. Rule arguments can contain sensitive values. | 10. Accounts and privileges: `/etc/sudoers` |
 | `/bin/cat /etc/sudoers.d/FILE` | One file of sudo policy | As above. | 10. Accounts and privileges: files in `/etc/sudoers.d` |
 | `/bin/ls -ln /var/at/tabs` | The name, owner, and date of each crontab file, not its contents | `ls` only lists. The rule covers accounts added after the install. | 8. Startup and persistence: crontabs |
 | `/usr/bin/ssh-keygen -l -f HOME/.ssh/authorized_keys` | The size, fingerprint, comment, and type of each key that may log in to the account | `-l` only prints fingerprints. It prints no key and no other text of the file. | 8. Startup and persistence: other accounts |
