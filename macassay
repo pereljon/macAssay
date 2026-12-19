@@ -266,6 +266,8 @@ drop_ids() { grep -vE '[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{
 redact_ids() { LC_ALL=C sed -E 's/[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}/<UUID>/g'; }
 # strict_utf8: stdin to stdout as valid UTF-8. macOS iconv -c keeps F4 90..BF and lead bytes F5..FF with exit 0, so a tr and a sed
 # delete them and a second iconv -c drops the continuation bytes they leave. Fails when any step fails.
+# pipefail applies only inside this subshell. ShellCheck applies it to the whole file and flags each "| grep -q" elsewhere
+# as SC2337; those pipelines run without pipefail, so grep's own exit status decides them.
 strict_utf8() (
   set -o pipefail
   iconv -c -f UTF-8 -t UTF-8 | LC_ALL=C tr -d '\365-\377' | LC_ALL=C sed "s/$(printf '\364')[$(printf '\220')-$(printf '\277')]//g" | iconv -c -f UTF-8 -t UTF-8)
