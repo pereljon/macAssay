@@ -6,7 +6,7 @@ This draft sets the delivery sequence and review points. [Issues](ISSUES.md) tra
 
 ## Planning and review handoff
 
-This planning and review session defines scope, acceptance criteria and test plans. The external coding agent implements approved changes and runs the tests. Review the returned revision against the agreed scope, test evidence and outstanding limitations here.
+The Codex session in the macAssay project folder handles planning and review. Codex defines the scope, acceptance criteria and test plans. Claude Code implements approved changes, runs the tests and addresses review findings. Codex reviews the resulting revision against the agreed scope and test evidence.
 
 The first proposed handoff is the [SSH report privacy change](../dev/features/ssh-report-privacy.md) and its [test plan](../dev/features/ssh-report-privacy-tests.md). Both await approval.
 
