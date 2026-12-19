@@ -35,6 +35,7 @@ Expertise and desired protection are independent. A first-time user can want str
 6. **Keep decisions with the user.** A preference describes a goal. Only the user's informed selection of a specific change on this Mac permits that change.
 7. **Prove the outcome.** Favor reversible actions. Explain recovery before a change and check the result afterward. Show remaining uncertainty.
 8. **Make assistance optional.** Offer plain language and technical depth from the same evidence. Retain a complete path without artificial intelligence (AI), a particular provider or a graphical app.
+9. **Design for the long term and build in stages.** Start with the simplest solution that meets a real user need. Add complexity or dependencies only when they deliver a clear benefit to users.
 
 ## How we choose a check
 
