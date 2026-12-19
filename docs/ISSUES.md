@@ -146,6 +146,7 @@ Do these in the change that gives the repo a public remote.
 
 ## Next steps
 
+- [ ] Review the [product DNA](PRODUCT-DNA.md), [design specification](../dev/features/product-design.md) and [product requirements](PRD.md) in that order. Decide the pilot scope and first review interface before planning implementation. This work is separate from the 1.8 release.
 - [x] After the 1.8 merge, update `AGENTS.md` (Workflow): ShellCheck 0.12.0 also reports 24 SC2337 warnings beside the three historical findings. They are false positives, because `pipefail` is set only inside the `strict_utf8` subshell; a comment there says so (`a8d2615` on `feature/ssh-kex-1.8`). Make the change in its own commit on `master` (approved by the user 2026-12-19). (resolved 2026-12-19): updated in `AGENTS.md` (Workflow). [completion:: 2026-12-19]
 - [x] L1: read the battery condition and maximum capacity on a laptop; the `system_profiler SPPowerDataType` field names are from training knowledge (`dev/features/checks-1.3-tests.md`). (resolved 2026-11-26): pass on the MacBook.
 - [x] Build 1.5 on `feature/report-1.5` from the plan `docs/superpowers/plans/2026-11-26-report-1.5.md`, written and reviewed 2026-11-26 (review record under Plan review in `dev/features/report-1.5-tests.md`). The 135 guidance lines are part of the build (Task 4). (resolved 2026-11-26): Tasks 0 to 14 built and reviewed, and the docs written in Task 15. The manual tests and the pre-merge review are the next item.
