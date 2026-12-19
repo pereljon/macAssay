@@ -90,6 +90,7 @@ The two measured side-effect checks in `dev/SKELETON.md` (The audit changes noth
 - 2026-12-15, after the code: all cases pass, also under `LC_ALL=en_US.UTF-8`. ShellCheck 0.12.0 shows the 3 historical findings, 24 SC2337 warnings that the base branch also has, and no new finding (one SC2088 for the displayed literal `~` is suppressed inline as a false positive).
 - A1: the computed list equals `/usr/bin/ssh -F /etc/ssh/ssh_config -G x` (source `/etc/ssh/crypto.conf`). The user's configuration includes no file with `exec`; its computed list equals `/usr/bin/ssh -G x`, with `mlkem768x25519-sha256` first.
 - A2: a `--quick --offline --skip-du` run shows "mlkem768x25519-sha256 first (hybrid), set by ~/.ssh/config" and `KexAlgorithms` in the effective sshd settings; no MA-CREDENTIALS-011, no MA-SHARING-028, no new skip.
+- M1, 2026-12-19: pass. A full run of 1.7.1+dev (`a8d2615`) by the user in iTerm on the development Mac, with the sudo rules (15 privileged checks ran). Section 11 shows "mlkem768x25519-sha256 first (hybrid), set by ~/.ssh/config" and 0 `KexAlgorithms` lines in Host or Match blocks; no MA-CREDENTIALS-011. Remote Login is on: the effective sshd settings list `KexAlgorithms` with the three default hybrids, and no MA-SHARING-028. One skip, the user TCC database, as before. The `ssh -V` output was not captured.
 
 ## Review findings
 
