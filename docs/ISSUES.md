@@ -4,6 +4,10 @@ Project state: bugs, planned work, next steps, open questions, and decisions. De
 
 ## Bugs
 
+- [ ] Report privacy, SSH server configuration (2026-12-19). When port 22 listens, section 6 copies raw server settings into evidence, including possible environment values. See the [proposed fix](../dev/features/ssh-report-privacy.md) and [test plan](../dev/features/ssh-report-privacy-tests.md).
+- [ ] Report privacy, sudo rules (2026-12-19). At `3aa8b13`, `sudo_file` includes rule text in evidence. `sudoers_findings` includes it in findings. Reproduce with fictional arguments and cover all formats and the decoded bundle. Preserve judgments while excluding sensitive text. Check exact-text accepted risks and comparison input from older reports.
+- [ ] Report delivery (2026-12-19). Inspect `render_all` at `3aa8b13`. A directory destination can reach `chmod` after `cp`, and a failed stdout copy can still report success. Reproduce in disposable fixtures before changing behavior.
+- [ ] Backup evidence (2026-12-19). At `3aa8b13`, section 2 assigns `TMRC=0` after a destination query and substitutes the current time on a date parse failure. These paths can report no destination or a recent backup without proof. Test unavailable evidence under `--compare` too.
 - [x] MA-APPS-002 sends traffic to Apple, also under `--offline`, and the side effect is not listed in `dev/HANDOFF.md` or `README.md`. The check runs `spctl -a -t exec` on each app in `/Applications` and `~/Applications` (`macassay:1152`). On the development Mac on 2026-11-26, during one pass over the apps, `syspolicyd` received about 300 KB and sent about 34 KB (`nettop` byte counters), and `trustd` also grew. Cause inferred: Gatekeeper looks up notarization tickets and certificate status online. Other background traffic in the same minute is not ruled out. Blocks question A7. (resolved 2026-11-26): `--offline` skips MA-APPS-002 with a skip record, and README, HANDOFF, and the help text list the Gatekeeper lookup; built on `feature/checks-1.4` (decision A9).
 - [x] The usage line in the header says `scripts/mac-audit.sh`; the script now lives at the repo root. (resolved 2026-11-24): fixed on `feature/sudo-rules` (`dev/features/sudo-rules.md`, 1.1 fixes; root mode was removed).
 - [x] Root mode shows root's crontab as the user's when the user has none: `crontab -u USER -l || crontab -l` falls through (`mac-audit.sh:273`, ShellCheck SC2015). (resolved 2026-11-24): fixed on `feature/sudo-rules` (`dev/features/sudo-rules.md`, 1.1 fixes; root mode was removed).
@@ -146,6 +150,7 @@ Do these in the change that gives the repo a public remote.
 
 ## Next steps
 
+- [ ] Review the [SSH privacy scope](../dev/features/ssh-report-privacy.md) and [tests](../dev/features/ssh-report-privacy-tests.md) for the first independent code change. Continue product interviews while engineering proceeds. See the [roadmap](ROADMAP.md), [code map](../dev/CODEMAP.md) and [architecture evolution](../dev/ARCHITECTURE-EVOLUTION.md).
 - [ ] Review the [product DNA](PRODUCT-DNA.md), [design specification](../dev/features/product-design.md) and [product requirements](PRD.md) in that order. Decide the pilot scope and first review interface before planning implementation. This work is separate from the 1.8 release.
 - [x] After the 1.8 merge, update `AGENTS.md` (Workflow): ShellCheck 0.12.0 also reports 24 SC2337 warnings beside the three historical findings. They are false positives, because `pipefail` is set only inside the `strict_utf8` subshell; a comment there says so (`a8d2615` on `feature/ssh-kex-1.8`). Make the change in its own commit on `master` (approved by the user 2026-12-19). (resolved 2026-12-19): updated in `AGENTS.md` (Workflow). [completion:: 2026-12-19]
 - [x] L1: read the battery condition and maximum capacity on a laptop; the `system_profiler SPPowerDataType` field names are from training knowledge (`dev/features/checks-1.3-tests.md`). (resolved 2026-11-26): pass on the MacBook.
@@ -195,6 +200,8 @@ Do these in the change that gives the repo a public remote.
 
 ## Open questions
 
+- [ ] 2026-12-19. Remote assessment and repair are in scope. Decide the first reversible remote action and whether elevated repairs need local attendance, prior delegation or both. See [remote acceptance criteria](PRD.md#remote-acceptance-criteria) and the [execution boundary](../dev/ARCHITECTURE-EVOLUTION.md#remote-execution-boundary).
+- [ ] 2026-12-19. For one-off client assessments, should we allow temporary helper installation with verified removal? Review the [administrator access investigation](../dev/features/administrator-access.md) before changing the password-once proposal or existing rules. The initial read-only work can proceed separately.
 - [x] A2. Release the 1.4.0 redaction fix as 1.4.1 before 1.5? (resolved 2026-11-26): no, per the user; nobody uses macAssay yet, so the fix ships in 1.5.
 - [x] A3. Unreadable evidence: a skip record or an INFO finding? (resolved 2026-11-26): a skip record, per the user; recorded in `dev/features/report-1.5.md` (Decisions).
 - [x] A4. `--fail-on LEVEL`, opt-in, exit 3, instead of exit 2 for a HIGH finding? (resolved 2026-11-26): approved by the user.

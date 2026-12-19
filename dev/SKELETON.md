@@ -2,6 +2,8 @@
 
 This file holds the logic flow of `macassay` and the invariants that every change must keep. It does not list the checks (see `docs/CHECKS.md`) or record history and decisions (see `dev/HANDOFF.md`, `docs/ISSUES.md`, and the feature docs in `dev/features/`).
 
+See the [code map](CODEMAP.md) for function locations and the [architecture plan](ARCHITECTURE-EVOLUTION.md) for proposed changes.
+
 ## Logic Flow
 
 `macassay` is one Bash script. It runs in one of four modes, chosen by its options.

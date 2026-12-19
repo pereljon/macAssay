@@ -1,0 +1,83 @@
+# macAssay product roadmap
+
+This draft sets the delivery sequence and review points. [Issues](ISSUES.md) tracks progress and [architecture evolution](../dev/ARCHITECTURE-EVOLUTION.md) describes the proposed changes to the software.
+
+**Start with the existing audit.** Deliver useful corrections independently. Test the first personalized journey before expanding the number of checks, building a graphical application or automating changes.
+
+## Two activities every week
+
+- **Engineering** delivers the smallest independently testable improvement. Start a change once its behavior, affected interfaces and tests are agreed.
+- **Product design** works one decision ahead. Use fictional reports and short walkthroughs to test how people understand the results. Keep long-term questions open until they affect the next change.
+
+At each weekly review, demonstrate the result, record evidence in the feature test plan and update the [milestones](ISSUES.md#next-steps). Revisit estimates using actual time and remaining uncertainty. A blocked feature holds only work that depends on it.
+
+## First four weeks
+
+Product design can proceed immediately. Engineering week 1 starts with approval of the first bounded change. These are planning targets for one primary developer with artificial intelligence (AI) assistance. Allow extra time for real Mac access and user review.
+
+| Target | Engineering result | Product work alongside it | Evidence for moving on |
+| --- | --- | --- | --- |
+| Week 1 | Remove raw Secure Shell (SSH) server configuration from shared audit evidence. Reproduce the separate sudo rule disclosure with fictional values. | Walk through a travel laptop and a shared development Mac. Identify the choices that should travel between them. | The [SSH privacy cases](../dev/features/ssh-report-privacy-tests.md) pass. The sudo example identifies each affected output. |
+| Week 2 | Address sudo rule text in evidence and findings after reviewing its own test plan. Check output write failures separately. | Define what a person needs to know when the audit cannot read a setting. | Fictional sensitive arguments stay out of reports and decoded bundles. Valid findings keep their identifiers and severity. |
+| Week 3 | Exercise backup age with a failed destination query, an invalid date and lost access. Correct misleading results under a focused plan. | Walk through a daily backup goal with a 30-hour gap. Decide how to express uncertainty. | Unavailable evidence cannot imply a current backup or a resolved concern. A verified 48-hour age still triggers the existing finding. |
+| Week 4 | Demonstrate a measured password delay, a desired delay and the difference using synthetic data. Compare local and remote paths. | Show the same case in guided and detailed views. Choose the first review interface from user feedback. | Immediate, five-minute and unreadable states stay distinguishable even when the audit raises no finding. |
+
+**Existing release work runs independently.** Follow the [1.8 test plan](../dev/features/ssh-kex-1.8-tests.md#manual-checks) on the intended release revision. Access to the second Mac and measured release checks constrain release timing. They need not delay fixture work or design. Decide release contents explicitly before combining changes.
+
+## Delivery milestones
+
+These ranges estimate effort per milestone. The first four weeks above overlap the first two rows. Do not add those weeks twice. Later estimates carry more uncertainty. Replan after the first working journey and again after testing the exports.
+
+| Milestone | Working estimate | Depends on | Result and exit test |
+| --- | --- | --- | --- |
+| Audit reliability | 1 to 3 weeks | Existing audit | Resolve the disclosure paths. Verify failed writes and missing evidence. Existing local and SSH checks still work. |
+| Structured observations | 2 to 3 weeks | An agreed meaning for observed, unavailable and inapplicable states | Demonstrate password delay first. Extend to backup age and memory pressure. Compare results across local and remote runs without breaking existing readers. |
+| Personal review | 2 to 4 weeks | One reliable observation and an agreed goal | Save a profile, copy it for another user or Mac and compare a fresh result. The original stays independent. No approval transfers. |
+| Diagnostics and guidance | 3 to 5 weeks | A working profile and comparable observations | Complete the local journeys and remote assessment below. Include comprehensive and focused review with visible coverage limits. Recheck outcomes manually. |
+| Portable AI assistance | 2 to 3 weeks | Verified privacy, evidence and guidance | Preview and save a data report and separate agent instructions. Test two tools, including one using a local model. Verify that each respects the scope of a simulated approval. |
+| Graphical application | 4 to 6 weeks | Stable review behavior and an evaluated prototype | Complete the same review without a terminal or AI. Meet the [graphical review criteria](PRD.md#later-stage-acceptance-criteria) G1 and G2. |
+| Selected local changes | 4 to 8 weeks | Trusted review, fresh observations and separate permission design | Demonstrate one reversible change with confirmation, interruption, recovery and independent verification. Meet change criteria G3 through G5 before expanding. |
+| Further development | Reassess after pilot use | Observed user needs | Consider profile comparison, selective merging, linked inheritance, history and workload changes individually. |
+
+**First personalized pilot.** Require the [ten read-only criteria](PRD.md#first-stage-acceptance-criteria) and [both remote pilot cases](PRD.md#remote-acceptance-criteria) before calling the pilot complete. Earlier fixes remain independently releasable. Production graphical work can proceed once review behavior stabilizes, even if a particular AI tool is unavailable.
+
+## Remote assessment and remediation
+
+**Keep remote use in every milestone.** The existing SSH audit is the starting point. A person managing client Macs needs a complete path from assessment to verified repair. Track this separately from the graphical interface.
+
+| When | Remote deliverable | Pass condition |
+| --- | --- | --- |
+| Weeks 1 and 2 | Include the decoded remote bundle in privacy regression tests. Define standard and preauthorized coverage. | Remote collection excludes sensitive text before transfer. The operator can see which checks lack access. |
+| Weeks 3 and 4 | Test different account permissions on two example Macs and a lost connection. | A missing observation or interrupted run cannot resolve a prior concern. |
+| Personalized pilot | Review one authorized Mac over SSH with its own profile and fresh evidence. | Pass the [remote scan case](PRD.md#remote-acceptance-criteria) on a second Mac. Keep unrelated local work moving while access is unavailable. |
+| Graphical review | Select the remote Mac, inspect its identity and permissions, review findings and preview intended actions. | No action crosses between two clients with similar computer names. |
+| First remote repair | Start with a reversible user-level setting after local verification works. Require explicit selection on one connected Mac. | Test interrupted delivery, reconnection, independent verification and recovery. A remote operator can finish without changing settings on the controlling Mac. |
+| Privileged remote repair | Require an independently approved authorization path on the target. | Reject expired, revoked or out-of-scope requests. Keep the remote audit operational without write privileges. |
+
+Budget remote repair separately after choosing the first action and access model. The local estimate excludes remote changes. Defer automatic execution and multi-Mac changes. A person can operate remotely without anyone present at the target when authorization permits. Each change still needs explicit selection.
+
+## Journeys that drive development
+
+| Person | What must work | What would disprove success |
+| --- | --- | --- |
+| Consultant working remotely | Scan a client Mac, explain gaps, select a specific repair and reconnect to verify the result. | Using a different client's evidence or repeating an action after losing its response. |
+| Traveler with two Macs | Carry an immediate password requirement to a second Mac and identify its five-minute delay. | Treating no standard finding as proof of a match, or changing the display timer. |
+| Developer using a local language model | Compare memory use during an actual slowdown and preserve required services. | Diagnosing the cause from one swap reading or stopping a workload without consent. |
+| Business user with daily backups | Recognize the 30-hour gap before the standard audit threshold and verify a subsequent backup. | Calling a gap resolved after losing access to backup settings. |
+
+Use the [acceptance walkthroughs](PRD.md#acceptance-walkthroughs) to test these journeys. Compare useful missing checks from the [reference projects](../dev/features/product-design.md#decisions) as each journey needs them. Use the [product principles](PRODUCT-DNA.md#how-we-choose-a-check) to judge new ideas.
+
+## Administrator access in parallel
+
+During week 1, compare the [permission inventory](../dev/features/administrator-access.md#coverage-inventory-to-verify) with the pilot checks and remote client journey. During weeks 2 and 3, review which checks need broader access and what each extra read buys the user. Use existing authorized environments only. Record unavailable cases.
+
+Before selecting a helper or changing defaults, review the [access options and validation plan](../dev/features/administrator-access.md). Keep deployment and removal decisions separate from work on ordinary reads and missing evidence.
+
+## Decisions by deadline
+
+- **Before the first fix**, review the [limited change](../dev/features/ssh-report-privacy.md) and its tests. No profile, graphical framework or model choice affects it.
+- **Before exposing new data**, agree on the minimum fields, how to represent missing values and compatibility for the SSH bundle.
+- **Before profile exchange**, settle what travels, how to handle conflicting requirements and how to keep different users' preferences separate.
+- **Before automating a change**, agree on identity, privileges, interruption, verification and recovery for that exact action.
+
+Keep the [product design](../dev/features/product-design.md) and [requirements](PRD.md) open for revisions throughout. Write task-level plans only for the work about to start.

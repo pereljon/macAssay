@@ -24,6 +24,16 @@ Allow a review without an interview. Explain any assumptions. Ask follow-up ques
 
 Show the target Mac, the scope, expected network activity and optional permissions before an audit. Let the user continue with limited coverage. Follow the [existing network limits](../SKELETON.md) when describing offline mode.
 
+### Personalize the first review
+
+Default to a comprehensive assessment. Also let the user select one or more topics or investigate a symptom. Disclose what a focused run leaves unchecked. Distinguish an actual scope limit from filtering the display.
+
+Ask a few optional questions first. Use the results to ask only relevant follow-ups. Confirm the person's roles and workloads before tailoring advice. Installed software alone cannot establish intent.
+
+For example, a local language model might serve interactive work or an always-on service. Ask which services and agent tools must remain available. Other use cases include software development, gaming, graphics, audio and video work. Allow several workloads and a custom description.
+
+Record priorities such as performance, protection and battery life separately from explicit requirements. When a suggestion conflicts with a requirement, explain the conflict and leave that change out of the plan. Let the user revisit the requirement.
+
 ## Review the results
 
 The proposed graphical user interface (GUI) opens on a summary. The report uses the same order. Start with the highest consequence the evidence supports for this person.
@@ -111,6 +121,12 @@ Compare the chosen goals with each applicable preset rule. Explain the additiona
 
 A profile summary describes intent. The assessment shows how this Mac measures up. A stronger existing setting can satisfy a minimum without matching the suggested value exactly.
 
+### Reuse a baseline
+
+A person managing several Macs can start from one baseline and tailor copies by user, computer, workload and environment. For example, keep remote access available on a server and choose travel protections on a laptop. Preview the combined goals and surface conflicts before saving.
+
+The proposed first version saves independent copies. Editing the original leaves every copy unchanged. Consider comparison and selective merging before introducing linked updates. Keep local identity and authorization outside portable preferences.
+
 ### Bring the profile to another Mac
 
 | Travels with the profile | Stays with the individual Mac |
@@ -159,6 +175,18 @@ Use a separate component for supported changes. The read-only audit and its limi
 
 A saved profile, a prior approval, a finding marked as accepted risk and a successful command exit each establish different facts. None proves a change succeeded.
 
+## Manage a remote Mac
+
+The operator selects a Mac they own or have permission to manage. Show the target persistently throughout assessment, review, export and any eventual repair. Distinguish the connection account from the user whose setting would change. Label machine-wide actions clearly.
+
+1. Connect over SSH and verify the target. Show access limitations and whether any existing authorization applies.
+2. Scan the remote Mac. Keep the report on the operator's Mac by default. Use only this target's evidence and exceptions.
+3. Present actions available to the operator. Show why other actions require local consent, additional access or a manual step.
+4. Confirm selected changes for one target. Require that the target can enforce the agreed scope. Protect the current connection and essential services.
+5. Verify each resulting state through a fresh remote observation. Keep the outcome of a change separate from the outcome of the connection.
+
+For example, if a connection drops after a change request, show **Outcome unknown. Reconnect to verify.** If the setting now matches, report the observed match. Without proof of execution, leave who made the change unresolved. If the setting differs, show the difference and request a new decision.
+
 ## Evaluate a candidate check
 
 Start with the [prior art register](../prior-art-ideas.md). Compare the behavior each project tests against existing coverage, including the evidence used and cases the audit skips. Record a gap only when the user could make a better decision with the extra evidence.
@@ -167,6 +195,12 @@ For example, the screen lock check measures password delay. A separate question 
 
 ## Decisions
 
+- **2026-12-19.** The user requires both remote scanning and selected remote remediation over the product lifetime. A local-only repair experience would leave remote administrators dependent on separate tools. The transport for privileged actions remains open.
+- **2026-12-19.** The user chose optional onboarding with follow-up questions. A mandatory interview delays the first result. An audit alone misses personal requirements.
+- **2026-12-19.** The user chose comprehensive assessment by default with focused options. Either mode alone would rule out a requested use case.
+- **2026-12-19.** The user chose confirmed workloads, adaptive priorities and explicit constraints. A single persona or score cannot capture concurrent activities and essential services.
+- **2026-12-19.** The user chose a shared baseline with profiles for different users, computers and workloads. One universal configuration cannot meet all those needs. The update mechanism remains open.
+- **2026-12-19.** The user wants independent engineering work to proceed during product discovery. Waiting for every long-term decision would delay unrelated improvements.
 - **2026-12-19.** The user chose practical benefit as the selection rule. Reject automatic adoption of compliance levels or entire rule catalogs. Compare the [macOS Security Compliance Project](https://pages.nist.gov/macos_security/personalization/tailoring-rules/) and [Mac Advanced Compliance Editor](https://getmace.com/docs/audit/overview/) with the [check inventory](../../docs/CHECKS.md) for useful gaps.
 - **2026-12-19.** The user chose reusable personalized goals and individual change selection. Reject a fixed Custom tier and automatic application of a saved profile.
 - **2026-12-19.** The user wants both a graphical path and portable AI exports. Reject dependence on a single app or model. The [December 4 deferral](../../docs/ISSUES.md#decisions) still applies to immediate GUI implementation.
