@@ -63,7 +63,11 @@ The [permissions investigation](features/administrator-access.md) compares tempo
 
 ## Remote execution boundary
 
-Preserve the current `remote_mode` assessment over SSH. Additional software on the target must remain optional for scanning. Connect the remote review to the same observations and decisions as local review. Include remote cases in each change to collection, coverage and rendering.
+**Use agentless sessions for both assessment and approved changes.** Build on the current `remote_mode` assessment over SSH. Keep the operator interface, schedules, profiles, reports and recovery records on the operator's Mac. Defer managed agents.
+
+Use an existing authorized connection and stock tools on the target. Do not install a helper, start a persistent service or grant access to enable an operation. When authority is insufficient, explain the missing coverage or provide manual guidance. Preserve existing authorized installations without requiring them.
+
+The current audit creates temporary storage and registers an exit trap. Verify cleanup after interruptions separately from successful completion. Limit cleanup to resources attributable to that run. See the [impact checks](../docs/PRD.md#low-impact-verification).
 
 | Responsibility | Proposed boundary |
 | --- | --- |
@@ -77,7 +81,7 @@ Preserve the current `remote_mode` assessment over SSH. Additional software on t
 
 Before dispatch, an unavailable target means nothing ran. After dispatch, a missing acknowledgement leaves an unknown outcome. Stop dependent actions. Reconnect to the same verified Mac and inspect state. Do not retry a write automatically. If a new action is needed, obtain fresh approval.
 
-For the first remote trial, exclude changes to login, networking, permissions or anything needed for recovery. Evaluate a user-level operation before an elevated one. Reuse SSH for transport where practical. Decide separately whether elevated work requires local attendance or a previously authorized managed component. The [remote acceptance criteria](../docs/PRD.md#remote-acceptance-criteria) apply to either approach.
+For the first remote trial, exclude changes to login, networking, permissions or anything needed for recovery. Evaluate a user-level operation before an elevated one. Only offer an elevated repair when the target can enforce the [remote acceptance criteria](../docs/PRD.md#remote-acceptance-criteria) without installing software or expanding standing access.
 
 ## Maintaining the documentation
 

@@ -43,16 +43,16 @@ These ranges estimate effort per milestone. The first four weeks above overlap t
 
 ## Remote assessment and remediation
 
-**Keep remote use in every milestone.** The existing SSH audit is the starting point. A person managing client Macs needs a complete path from assessment to verified repair. Track this separately from the graphical interface.
+**Prioritize agentless scans and repairs in every milestone.** Use existing SSH access. Defer a managed agent until a demonstrated need justifies revisiting it. A person managing client Macs needs a complete path from assessment to verified repair. Track this separately from the graphical interface.
 
 | When | Remote deliverable | Pass condition |
 | --- | --- | --- |
 | Weeks 1 and 2 | Include the decoded remote bundle in privacy regression tests. Define standard and preauthorized coverage. | Remote collection excludes sensitive text before transfer. The operator can see which checks lack access. |
-| Weeks 3 and 4 | Test different account permissions on two example Macs and a lost connection. | A missing observation or interrupted run cannot resolve a prior concern. |
-| Personalized pilot | Review one authorized Mac over SSH with its own profile and fresh evidence. | Pass the [remote scan case](PRD.md#remote-acceptance-criteria) on a second Mac. Keep unrelated local work moving while access is unavailable. |
+| Weeks 3 and 4 | Compare access and [system impact](PRD.md#low-impact-verification) on two test Macs. Include a dropped connection. | Check temporary file cleanup and resource use. Missing evidence cannot resolve a prior concern. |
+| Personalized pilot | Review one authorized Mac over SSH with its own profile and fresh evidence. | Pass both [remote pilot cases](PRD.md#remote-acceptance-criteria) and the impact checks on a second Mac. Keep unrelated local work moving while access is unavailable. |
 | Graphical review | Select the remote Mac, inspect its identity and permissions, review findings and preview intended actions. | No action crosses between two clients with similar computer names. |
 | First remote repair | Start with a reversible user-level setting after local verification works. Require explicit selection on one connected Mac. | Test interrupted delivery, reconnection, independent verification and recovery. A remote operator can finish without changing settings on the controlling Mac. |
-| Privileged remote repair | Require an independently approved authorization path on the target. | Reject expired, revoked or out-of-scope requests. Keep the remote audit operational without write privileges. |
+| Privileged remote repair | Evaluate only actions the target can authorize without a new installation or standing grant. | Reject expired, revoked or out-of-scope requests. Keep the remote audit operational without write privileges. |
 
 Budget remote repair separately after choosing the first action and access model. The local estimate excludes remote changes. Defer automatic execution and multi-Mac changes. A person can operate remotely without anyone present at the target when authorization permits. Each change still needs explicit selection.
 
@@ -71,7 +71,7 @@ Use the [acceptance walkthroughs](PRD.md#acceptance-walkthroughs) to test these 
 
 During week 1, compare the [permission inventory](../dev/features/administrator-access.md#coverage-inventory-to-verify) with the pilot checks and remote client journey. During weeks 2 and 3, review which checks need broader access and what each extra read buys the user. Use existing authorized environments only. Record unavailable cases.
 
-Before selecting a helper or changing defaults, review the [access options and validation plan](../dev/features/administrator-access.md). Keep deployment and removal decisions separate from work on ordinary reads and missing evidence.
+Review the [access options and validation plan](../dev/features/administrator-access.md) before changing defaults. Document which operations require manual completion under the agentless model. Helper research can wait.
 
 ## Decisions by deadline
 

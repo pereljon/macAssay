@@ -150,6 +150,7 @@ Do these in the change that gives the repo a public remote.
 
 ## Next steps
 
+- [ ] Measure the [impact of agentless operation](PRD.md#low-impact-verification) on an authorized test Mac, including cancellation and disconnection. Record remaining files, jobs, access changes and resource use separately from approved repair effects.
 - [ ] Review the [SSH privacy scope](../dev/features/ssh-report-privacy.md) and [tests](../dev/features/ssh-report-privacy-tests.md) for the first independent code change. Continue product interviews while engineering proceeds. See the [roadmap](ROADMAP.md), [code map](../dev/CODEMAP.md) and [architecture evolution](../dev/ARCHITECTURE-EVOLUTION.md).
 - [ ] Review the [product DNA](PRODUCT-DNA.md), [design specification](../dev/features/product-design.md) and [product requirements](PRD.md) in that order. Decide the pilot scope and first review interface before planning implementation. This work is separate from the 1.8 release.
 - [x] After the 1.8 merge, update `AGENTS.md` (Workflow): ShellCheck 0.12.0 also reports 24 SC2337 warnings beside the three historical findings. They are false positives, because `pipefail` is set only inside the `strict_utf8` subshell; a comment there says so (`a8d2615` on `feature/ssh-kex-1.8`). Make the change in its own commit on `master` (approved by the user 2026-12-19). (resolved 2026-12-19): updated in `AGENTS.md` (Workflow). [completion:: 2026-12-19]
@@ -201,7 +202,7 @@ Do these in the change that gives the repo a public remote.
 ## Open questions
 
 - [ ] 2026-12-19. Remote assessment and repair are in scope. Decide the first reversible remote action and whether elevated repairs need local attendance, prior delegation or both. See [remote acceptance criteria](PRD.md#remote-acceptance-criteria) and the [execution boundary](../dev/ARCHITECTURE-EVOLUTION.md#remote-execution-boundary).
-- [ ] 2026-12-19. For one-off client assessments, should we allow temporary helper installation with verified removal? Review the [administrator access investigation](../dev/features/administrator-access.md) before changing the password-once proposal or existing rules. The initial read-only work can proceed separately.
+- [x] 2026-12-19. For one-off client assessments, should we allow temporary helper installation with verified removal? Review the [administrator access investigation](../dev/features/administrator-access.md) before changing the password-once proposal or existing rules. The initial read-only work can proceed separately. (resolved 2026-12-19): keep the initial workflow agentless. Defer installed helpers. [completion:: 2026-12-19]
 - [x] A2. Release the 1.4.0 redaction fix as 1.4.1 before 1.5? (resolved 2026-11-26): no, per the user; nobody uses macAssay yet, so the fix ships in 1.5.
 - [x] A3. Unreadable evidence: a skip record or an INFO finding? (resolved 2026-11-26): a skip record, per the user; recorded in `dev/features/report-1.5.md` (Decisions).
 - [x] A4. `--fail-on LEVEL`, opt-in, exit 3, instead of exit 2 for a HIGH finding? (resolved 2026-11-26): approved by the user.

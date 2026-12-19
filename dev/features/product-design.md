@@ -179,6 +179,8 @@ A saved profile, a prior approval, a finding marked as accepted risk and a succe
 
 The operator selects a Mac they own or have permission to manage. Show the target persistently throughout assessment, review, export and any eventual repair. Distinguish the connection account from the user whose setting would change. Label machine-wide actions clearly.
 
+Use existing access. If the Mac is unreachable or lacks a required permission, explain the gap and offer a manual next step. Keep schedules, profiles and reports on the operator's Mac. Repeat visits use fresh connections.
+
 1. Connect over SSH and verify the target. Show access limitations and whether any existing authorization applies.
 2. Scan the remote Mac. Keep the report on the operator's Mac by default. Use only this target's evidence and exceptions.
 3. Present actions available to the operator. Show why other actions require local consent, additional access or a manual step.
@@ -195,6 +197,7 @@ For example, the screen lock check measures password delay. A separate question 
 
 ## Decisions
 
+- **2026-12-19.** The user chose agentless scanning and selected repairs to minimize impact on each Mac. Defer managed agents. The [remote boundary](../ARCHITECTURE-EVOLUTION.md#remote-execution-boundary) excludes temporary helper installation from the initial design.
 - **2026-12-19.** The user requires both remote scanning and selected remote remediation over the product lifetime. A local-only repair experience would leave remote administrators dependent on separate tools. The transport for privileged actions remains open.
 - **2026-12-19.** The user chose optional onboarding with follow-up questions. A mandatory interview delays the first result. An audit alone misses personal requirements.
 - **2026-12-19.** The user chose comprehensive assessment by default with focused options. Either mode alone would rule out a requested use case.

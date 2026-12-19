@@ -28,7 +28,7 @@ Review these against the [administrator access investigation](../dev/features/ad
 - A person can complete a standard assessment without installing anything or granting macAssay elevated access.
 - Before requesting additional access, explain which question it answers, who grants it, what persists and how to revoke it.
 - If access is denied or withdrawn, finish the available checks. Report missing coverage without declaring a previous concern resolved.
-- On a client Mac, disclose any continuing access and obtain separate authorization before installation. A remote audit cannot silently install a helper.
+- Use existing access for remote scans and supported repairs. Install no agent, temporary helper, scheduled job or new access grant on the target.
 - A reusable profile contains no credentials or grants. Permission to inspect a setting never authorizes a change.
 
 ## Proposed delivery order
@@ -106,6 +106,19 @@ Remote scanning and remediation are product requirements. The [current SSH mode]
 | S6. Remote recovery, later | Confirm a supported reversal separately. Restore only the intended setting on the same Mac, verify it and report the outcome. If recovery needs physical access, state that before offering the original change. |
 
 Test S1 and S2 on a second Mac before claiming remote pilot readiness. For S3 through S6 use simulations first, followed by a separately authorized test Mac with a recovery path. No production client is a test target.
+
+### Low-impact verification
+
+Apply these checks to both local and remote assessments. Repeat them for each proposed remediation. Compare a test Mac before and after normal completion, cancellation, denied access and a dropped remote connection.
+
+| Area | Pass condition |
+| --- | --- |
+| Configuration | No changes to accounts, login settings, keys, sudo rules, privacy grants, services or scheduled jobs to enable a run. A repair changes only what the user approved. |
+| Session cleanup | After the run ends, no macAssay process or temporary workspace remains. Keep remote reports, profiles and history on the operator's Mac. If inspection is impossible, mark cleanup unverified until rechecked. |
+| Operational impact | Compare elapsed time, processor load, disk activity and network use with the existing audit under comparable conditions. Explain regressions and disclose expensive or networked checks before the run. |
+| Incidental effects | Account for [documented effects](../dev/SKELETON.md#the-audit-changes-nothing-on-the-mac) such as system logs and cache refreshes. Preserve audit logs. Investigate unexpected activity before claiming the check passed. |
+
+For a lost connection, reconnect and verify both the target state and cleanup independently. A successful repair can still leave a cleanup issue. These are proposed tests. The current audit's behavior after abrupt termination still needs measurement.
 
 ## Acceptance walkthroughs
 
