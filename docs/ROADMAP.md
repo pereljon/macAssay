@@ -4,6 +4,12 @@ This draft sets the delivery sequence and review points. [Issues](ISSUES.md) tra
 
 **Start with the existing audit.** Deliver useful corrections independently. Test the first personalized journey before expanding the number of checks, building a graphical application or automating changes.
 
+## Planning and review handoff
+
+This planning and review session defines scope, acceptance criteria and test plans. The external coding agent implements approved changes and runs the tests. Review the returned revision against the agreed scope, test evidence and outstanding limitations here.
+
+The first proposed handoff is the [SSH report privacy change](../dev/features/ssh-report-privacy.md) and its [test plan](../dev/features/ssh-report-privacy-tests.md). Both await approval.
+
 ## Two activities every week
 
 - **Engineering** delivers the smallest independently testable improvement. Start a change once its behavior, affected interfaces and tests are agreed.
@@ -48,7 +54,7 @@ These ranges estimate effort per milestone. The first four weeks above overlap t
 | When | Remote deliverable | Pass condition |
 | --- | --- | --- |
 | Weeks 1 and 2 | Include the decoded remote bundle in privacy regression tests. Define standard and preauthorized coverage. | Remote collection excludes sensitive text before transfer. The operator can see which checks lack access. |
-| Weeks 3 and 4 | Compare access and [system impact](PRD.md#low-impact-verification) on two test Macs. Include a dropped connection. | Check temporary file cleanup and resource use. Missing evidence cannot resolve a prior concern. |
+| Weeks 3 and 4 | Compare access and [system impact](PRD.md#low-impact-verification) on two test Macs. Include a dropped connection. | Check resource use and unintended persistent access. Missing evidence cannot resolve a prior concern. |
 | Personalized pilot | Review one authorized Mac over SSH with its own profile and fresh evidence. | Pass both [remote pilot cases](PRD.md#remote-acceptance-criteria) and the impact checks on a second Mac. Keep unrelated local work moving while access is unavailable. |
 | Graphical review | Select the remote Mac, inspect its identity and permissions, review findings and preview intended actions. | No action crosses between two clients with similar computer names. |
 | First remote repair | Start with a reversible user-level setting after local verification works. Require explicit selection on one connected Mac. | Test interrupted delivery, reconnection, independent verification and recovery. A remote operator can finish without changing settings on the controlling Mac. |
@@ -72,6 +78,10 @@ Use the [acceptance walkthroughs](PRD.md#acceptance-walkthroughs) to test these 
 During week 1, compare the [permission inventory](../dev/features/administrator-access.md#coverage-inventory-to-verify) with the pilot checks and remote client journey. During weeks 2 and 3, review which checks need broader access and what each extra read buys the user. Use existing authorized environments only. Record unavailable cases.
 
 Review the [access options and validation plan](../dev/features/administrator-access.md) before changing defaults. Document which operations require manual completion under the agentless model. Helper research can wait.
+
+## Later option
+
+Consider user-selected removal of eligible logs, temporary files and cached data after the pilot. Keep it independent of the [low-impact checks](PRD.md#low-impact-verification) and ordinary remediation.
 
 ## Decisions by deadline
 

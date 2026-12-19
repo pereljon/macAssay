@@ -67,7 +67,7 @@ The [permissions investigation](features/administrator-access.md) compares tempo
 
 Use an existing authorized connection and stock tools on the target. Do not install a helper, start a persistent service or grant access to enable an operation. When authority is insufficient, explain the missing coverage or provide manual guidance. Preserve existing authorized installations without requiring them.
 
-The current audit creates temporary storage and registers an exit trap. Verify cleanup after interruptions separately from successful completion. Limit cleanup to resources attributable to that run. See the [impact checks](../docs/PRD.md#low-impact-verification).
+The current audit creates temporary storage and registers an exit trap. Retain this behavior. Normal logs, temporary files and cache activity fall within the [impact criteria](../docs/PRD.md#low-impact-verification). Keep any future user-selected removal separate from session termination, verification and recovery.
 
 | Responsibility | Proposed boundary |
 | --- | --- |

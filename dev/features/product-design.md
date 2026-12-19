@@ -197,6 +197,7 @@ For example, the screen lock check measures password delay. A separate question 
 
 ## Decisions
 
+- **2026-12-19.** The user accepts normal logging, temporary files and cache activity. This supersedes the proposed requirement to verify removal of every temporary file. Defer additional removal to a future user choice. Keep the [agentless boundary](../ARCHITECTURE-EVOLUTION.md#remote-execution-boundary).
 - **2026-12-19.** The user chose agentless scanning and selected repairs to minimize impact on each Mac. Defer managed agents. The [remote boundary](../ARCHITECTURE-EVOLUTION.md#remote-execution-boundary) excludes temporary helper installation from the initial design.
 - **2026-12-19.** The user requires both remote scanning and selected remote remediation over the product lifetime. A local-only repair experience would leave remote administrators dependent on separate tools. The transport for privileged actions remains open.
 - **2026-12-19.** The user chose optional onboarding with follow-up questions. A mandatory interview delays the first result. An audit alone misses personal requirements.

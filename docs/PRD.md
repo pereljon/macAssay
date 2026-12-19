@@ -114,11 +114,13 @@ Apply these checks to both local and remote assessments. Repeat them for each pr
 | Area | Pass condition |
 | --- | --- |
 | Configuration | No changes to accounts, login settings, keys, sudo rules, privacy grants, services or scheduled jobs to enable a run. A repair changes only what the user approved. |
-| Session cleanup | After the run ends, no macAssay process or temporary workspace remains. Keep remote reports, profiles and history on the operator's Mac. If inspection is impossible, mark cleanup unverified until rechecked. |
+| Session lifetime | No resident macAssay process, scheduled job or new standing access remains after a session. Keep remote reports, profiles and history on the operator's Mac. |
 | Operational impact | Compare elapsed time, processor load, disk activity and network use with the existing audit under comparable conditions. Explain regressions and disclose expensive or networked checks before the run. |
-| Incidental effects | Account for [documented effects](../dev/SKELETON.md#the-audit-changes-nothing-on-the-mac) such as system logs and cache refreshes. Preserve audit logs. Investigate unexpected activity before claiming the check passed. |
+| Incidental effects | Normal logging, temporary files and cache activity are acceptable. Their presence alone does not fail an assessment or repair. Protect sensitive data and investigate unexpected effects. |
 
-For a lost connection, reconnect and verify both the target state and cleanup independently. A successful repair can still leave a cleanup issue. These are proposed tests. The current audit's behavior after abrupt termination still needs measurement.
+After a dropped connection, reconnect to verify the target state and check for unintended persistent access or running processes. Report anything that could not be verified. The [existing audit](../dev/SKELETON.md#the-audit-changes-nothing-on-the-mac) already removes its temporary workspace on normal exit.
+
+Additional cleanup is a future, optional feature. Show eligible items and consequences before the user chooses what to remove. Assessment and repair success never depend on this choice.
 
 ## Acceptance walkthroughs
 

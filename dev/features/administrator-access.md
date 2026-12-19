@@ -77,7 +77,7 @@ These groups describe current code paths. A privileged call in the script does n
 | Setting | Proposed behavior | What may persist |
 | --- | --- | --- |
 | Standard review | Allow a genuine no-elevation run even on a Mac with existing rules. Explain any missing evidence. | No new privilege grant. Pre-existing grants remain in effect outside the audit. |
-| One-time local or client review | Default to standard access. Offer specific extra reads with local administrator participation if a safe method proves practical. | No continuing macAssay authorization. Report incomplete cleanup explicitly. Disclose operating system logs and privacy choices separately. |
+| One-time local or client review | Default to standard access. Offer specific extra reads with local administrator participation if a safe method proves practical. | No continuing macAssay authorization. Report any unrevoked access explicitly. Normal logs, temporary files and cache activity are acceptable. |
 | Recurring assessment | Initiate each session from the operator's Mac. Use existing authorized access. Record an unavailable target as unchecked. | Any schedule and history stay on the operator's Mac. No new grant on the target. |
 | Remote review over existing SSH | Use available SSH account permissions. Never forward an administrator password or install access silently. Offer local completion for missing checks. | No new target grant. |
 | Selected repair | Confirm individual actions, verify the target, recheck prerequisites and request only the authority each needs. | User-approved configuration changes and an explicit recovery record where appropriate. No reusable approval. |

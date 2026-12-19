@@ -150,7 +150,7 @@ Do these in the change that gives the repo a public remote.
 
 ## Next steps
 
-- [ ] Measure the [impact of agentless operation](PRD.md#low-impact-verification) on an authorized test Mac, including cancellation and disconnection. Record remaining files, jobs, access changes and resource use separately from approved repair effects.
+- [ ] Measure the [impact of agentless operation](PRD.md#low-impact-verification) on an authorized test Mac, including cancellation and disconnection. Check for unintended jobs or access changes and measure resource use. Normal logs, temporary files and cache activity are acceptable.
 - [ ] Review the [SSH privacy scope](../dev/features/ssh-report-privacy.md) and [tests](../dev/features/ssh-report-privacy-tests.md) for the first independent code change. Continue product interviews while engineering proceeds. See the [roadmap](ROADMAP.md), [code map](../dev/CODEMAP.md) and [architecture evolution](../dev/ARCHITECTURE-EVOLUTION.md).
 - [ ] Review the [product DNA](PRODUCT-DNA.md), [design specification](../dev/features/product-design.md) and [product requirements](PRD.md) in that order. Decide the pilot scope and first review interface before planning implementation. This work is separate from the 1.8 release.
 - [x] After the 1.8 merge, update `AGENTS.md` (Workflow): ShellCheck 0.12.0 also reports 24 SC2337 warnings beside the three historical findings. They are false positives, because `pipefail` is set only inside the `strict_utf8` subshell; a comment there says so (`a8d2615` on `feature/ssh-kex-1.8`). Make the change in its own commit on `master` (approved by the user 2026-12-19). (resolved 2026-12-19): updated in `AGENTS.md` (Workflow). [completion:: 2026-12-19]
@@ -234,6 +234,7 @@ Do these in the change that gives the repo a public remote.
 
 ## Decisions
 
+- 2026-12-19: the user assigned coding to an external agent. Keep this session focused on planning and review. See the [handoff](ROADMAP.md#planning-and-review-handoff).
 - 2026-11-24: Project created from the network-manager handoff. `mac-audit.sh` version 1.1 copied unchanged (sha256 `1810ee55…a187a`). The handoff copy replaces two local account names with role names.
 - 2026-11-24: Keep Homebrew's auto-update before `brew outdated`, and list it as a side effect. Rejected: `HOMEBREW_NO_AUTO_UPDATE=1`, which makes the outdated count compare against stale package lists. Conviction: `firm` ("Updating brew is safe enough").
 - 2026-11-24: The project is renamed `macassay`. Checked on 2026-11-24: no Homebrew formula or cask, no GitHub user, org, or repo, `macassay.com` unregistered (whois), and no `.dev`, `.io`, or `.app` DNS records. Web search found no product with the name; no formal USPTO search was done. Rejected: macwitness (a 2011 Mac security app named Witness), macdossier, macreceipt, macledger, maccensus, macreckon, macnotary, macfathom, macplumb, macaffirm. Conviction: `firm`.
