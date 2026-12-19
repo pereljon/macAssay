@@ -14,7 +14,7 @@ The sudo rules are the same as in 1.7.1; an upgrade needs no new install of them
 
 ### Fixed
 
-- The SSH client checks read the files that an `Include` pattern matches in the order that `ssh` reads them. Before, the order could differ, which changes which value wins.
+- A `Host *` or `Match all` line with a trailing comment, such as `Host * # every host`, now counts for every host, as in `ssh`. Before, it read as a named host for `ForwardAgent` and `StrictHostKeyChecking`.
 - A `Host *` block in a file included under a named Host block now counts for that host only, as in `ssh`. Before, `ForwardAgent yes` there read as on for every host (MA-CREDENTIALS-006) instead of for some hosts (MA-CREDENTIALS-008), and the same for `StrictHostKeyChecking`.
 
 ## [1.7.1] - 2026-12-09

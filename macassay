@@ -1567,20 +1567,21 @@ ssh_pub_summary() { ssh-keygen -l -f "$1" 2>/dev/null | awk -v f="${1##*/}" '{pr
 # SCOPE<TAB>KexAlgorithms<TAB>VALUE<TAB>FILE for each KexAlgorithms line. FILE comes last, so a tab in a name cannot shift VALUE.
 # SCOPE is "all" before the first Host or Match line and under Host *, and "host" elsewhere. CAP "host" marks a file included
 # under a named host, where ssh applies a Host * block to that host only.
-# Follows Include like ssh does, with glob matches in byte order; the SSH_SEEN list and a depth limit of 16 stop loops.
+# Follows Include like ssh does, with glob matches in byte order. SSH_SEEN holds each file with the scope it was read in, so a
+# file read under a named host is read again for every host; it and a depth limit of 16 stop loops. A " #" starts a comment.
 # Config text is never run.
 ssh_cfg() {
   local f="$1" depth="$2" scope="$3" cap="${4:-}" line key val pat g base ncap
   local -a pats
   if [ "$depth" -gt 16 ] || [ ! -f "$f" ] || [ ! -r "$f" ]; then return 0; fi
-  printf '%s\n' "$SSH_SEEN" | grep -qxF -- "$f" && return 0
-  SSH_SEEN="$SSH_SEEN"$'\n'"$f"
+  printf '%s\n' "$SSH_SEEN" | grep -qxF -- "$scope $f" && return 0
+  SSH_SEEN="$SSH_SEEN"$'\n'"$scope $f"
   case "$f" in /etc/ssh/*) base=/etc/ssh ;; *) base="$THOME/.ssh" ;; esac
   while IFS= read -r line || [ -n "$line" ]; do
     line="${line#"${line%%[![:space:]]*}"}"
     case "$line" in ''|'#'*) continue ;; esac
     key=$(printf '%s' "${line%%[[:space:]=]*}" | tr '[:upper:]' '[:lower:]')
-    val="${line#*[[:space:]=]}"; val="${val#"${val%%[![:space:]=]*}"}"; val="${val%"${val##*[![:space:]]}"}"
+    val="${line#*[[:space:]=]}"; val="${val#"${val%%[![:space:]=]*}"}"; val="${val%%[[:space:]]#*}"; val="${val%"${val##*[![:space:]]}"}"
     case "$key" in
       host) if [ "$val" = "*" ]; then scope=all; [ "$cap" = host ] && scope=host; else scope=host; echo block; fi ;;
       match) case "$(printf '%s' "$val" | tr '[:upper:]' '[:lower:]')" in all) scope=all; [ "$cap" = host ] && scope=host ;; *) scope=host; echo block ;; esac ;;
@@ -1593,7 +1594,7 @@ ssh_cfg() {
         done ;;
       forwardagent) [ "$(printf '%s' "$val" | tr '[:upper:]' '[:lower:]')" = yes ] && echo "$scope ForwardAgent" ;;
       stricthostkeychecking) case "$(printf '%s' "$val" | tr '[:upper:]' '[:lower:]')" in no|off) echo "$scope StrictHostKeyChecking" ;; esac ;;
-      kexalgorithms) printf '%s\tKexAlgorithms\t%s\t%s\n' "$scope" "$(printf '%s' "$val" | tr '\t\n' '  ')" "$(printf '%s' "$f" | tr '\t\n' '  ')" ;;
+      kexalgorithms) printf '%s\tKexAlgorithms\t%s\t%s\n' "$scope" "$(printf '%s' "$val" | LC_ALL=C tr '\t\n' '  ')" "$(printf '%s' "$f" | LC_ALL=C tr '\t\n' '  ')" ;;
     esac
   done < "$f"; }
 # kex_general SSHC: prints VALUE<TAB>FILE for the first KexAlgorithms line for every host in ssh_cfg output, the value

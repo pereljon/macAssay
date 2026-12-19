@@ -2491,7 +2491,19 @@ EOF
 kx c19
 check "1.8 C19 the guidance block gives no finding" [ ! -s "$X/c19/find" ]
 check "1.8 C19 a legacy Host block above it keeps its value" [ -n "$(/usr/bin/ssh -F "$X/c19/top" -G old </dev/null 2>/dev/null | grep -i '^kexalgorithms .*diffie-hellman-group1-sha1')" ]
-for c in c1 c2 c3 c4 c5 c7 c11 c12 c13 c15 c16 c17 c18 c19; do check "1.8 O1 $c list equals ssh -G" oracle "$c"; done
+kcfg r1 <<'EOF'
+Host * # every host
+  KexAlgorithms ^mlkem768x25519-sha256
+EOF
+kx r1
+check "1.8 R1 a comment on the Host * line keeps it for every host" [ ! -s "$X/r1/find" ]
+printf 'KexAlgorithms ^ecdh-sha2-nistp384\377\n' | kcfg r2
+( LC_ALL=en_US.UTF-8; kx r2 ) 2> "$X/r2.err"
+check "1.8 R2 an invalid byte in the value gives the skip under a UTF-8 locale, as ssh refuses it" [ "$(cut -f2 "$X/r2/skips")$(wc -l < "$X/r2/find" | tr -d ' ')" = "SSH client key exchange0" ]
+printf 'Host legacy\n  Include %s/sys/crypto.conf\n' "$X" | kcfg r3
+kx r3
+check "1.8 R3 a system file included under a named host is still read for every host" grep -q $'\tMA-CREDENTIALS-011\t' "$X/r3/find"
+for c in c1 c2 c3 c4 c5 c7 c11 c12 c13 c15 c16 c17 c18 c19 r1 r3; do check "1.8 O1 $c list equals ssh -G" oracle "$c"; done
 
 printf 'port 22\nkexalgorithms ecdh-sha2-nistp256,mlkem768x25519-sha256,sntrup761x25519-sha512\n' > "$X/s1"
 printf 'port 22\nkexalgorithms ecdh-sha2-nistp256\n' > "$X/s2"

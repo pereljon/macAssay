@@ -43,9 +43,13 @@ Each case writes configuration files under a temporary home folder and runs `ssh
 | C18 | A file in an `Include` folder whose name holds a tab followed by `^mlkem768x25519-sha256 #`, setting a classical general value | MA-CREDENTIALS-011; the file name does not change the value |
 | C19 | The guidance block (`Host *` with the hybrid line) at the end of a user config that has a `Host old` block with `KexAlgorithms +diffie-hellman-group1-sha1`; Apple's chain | No finding; the oracle for host `old` still lists `diffie-hellman-group1-sha1` |
 
+| R1 | User config: `Host * # every host` with `KexAlgorithms ^mlkem768x25519-sha256` | No finding (pre-merge review finding 1) |
+| R2 | User config: `KexAlgorithms ^ecdh-sha2-nistp384` followed by byte 0xFF, under `LC_ALL=en_US.UTF-8` | Skip, no finding, as `ssh` refuses the value (finding 2) |
+| R3 | User config: `Host legacy` with `Include` of the system `crypto.conf` | MA-CREDENTIALS-011 from the system chain (finding 3) |
+
 ### Oracle
 
-- O1. For each C case without `Match exec`, write a config that includes the user file and then the system file. The list from `kex_client_report` must equal the list from `/usr/bin/ssh -F <that config> -G x`. `ssh -G` makes no connection. This compares the parser with OpenSSH itself, not with the design's rule.
+- O1. For each C case without `Match exec`, and for R1 and R3, write a config that includes the user file and then the system file. The list from `kex_client_report` must equal the list from `/usr/bin/ssh -F <that config> -G x`. `ssh -G` makes no connection. This compares the parser with OpenSSH itself, not with the design's rule.
 
 ### Server
 
@@ -102,3 +106,15 @@ Plan review, 2026-12-15 (Fable, high effort), of commit `45c218c`. Each line giv
 - PR9: step 7 and K6 disagreed on the empty list. Fixed: step 7 now names the empty list too. Reason: the design and test plan contradicted each other; the fix is one clause.
 - PR10 (no requirement): M3, which changed `~/.ssh/config` on the second Mac. Dropped; case C19 tests the guidance block without changing a Mac.
 - PR11 (no requirement): the count of Host and Match blocks. Kept: decision P2 (the user, A2) asks for it.
+
+Pre-merge review, 2026-12-18 (Opus, high effort), of commit `9347336`. Each line gives the finding, its outcome, and the reason.
+
+- PM1: a `Host *` line with a trailing comment counted as a named host, which gave a false MA-CREDENTIALS-011. Fixed: ` #` starts a comment in `ssh_cfg`; case R1. Reason: requirement 1, with a trigger (a comment on the guidance block).
+- PM2: under a UTF-8 locale, an invalid byte cut the value short in `tr`, so the check gave a finding instead of the skip. Fixed: `LC_ALL=C tr`; case R2. Reason: `../AGENTS.md`, match the surrounding idiom (BSD tools run under `LC_ALL=C`).
+- PM3: the read-once rule hid Apple's value when a user file included a system file under a named host. Fixed: `SSH_SEEN` keys each file by scope; case R3. Reason: requirement 1, with a trigger.
+- PM4: `docs/CHECKS.md` named only the refused value as a skip cause, not the empty list. Fixed. Reason: docs must describe the final code (`../AGENTS.md`, Change Checklist).
+- PM5: the first `CHANGELOG.md` Fixed entry overstated the effect of the glob order on 1.7.1. Fixed: replaced with the comment fix, which does change 1.7.1 results. Reason: doc accuracy.
+- PM6 (coverage): no fixture for the `ForwardAgent` change of a `Host *` in an include under a named host. Dropped: no bug; case C17 covers the same scope code, and the reviewer verified the claim with `ssh -G`.
+- PM7 (coverage): the `kx` helper leaves out the section 11 `ssh_config.d` loop. Dropped: no trigger; agent check A2 covers the call site.
+- PM8 (no requirement): `\n` in the `tr` set for the value, and `</dev/null` on the `ssh` calls. Kept: harmless; the `\n` covers a file name with a newline.
+

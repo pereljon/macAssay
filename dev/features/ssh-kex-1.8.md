@@ -1,7 +1,7 @@
 ---
 kind: feature
 lifecycle: building
-status: built on `feature/ssh-kex-1.8` 2026-12-15, fixtures and agent checks pass; next: the pre-merge review, then manual checks M1 and M2
+status: built and pre-merge reviewed on `feature/ssh-kex-1.8` (2026-12-18); next: manual checks M1 and M2, then the user's merge decision
 ---
 
 # SSH key exchange without a post-quantum hybrid (version 1.8)
@@ -57,7 +57,8 @@ These facts were checked on the development Mac on 2026-12-15, unless another da
 1. Extend `ssh_cfg`, which already follows `Include` and tracks Host scope for `ForwardAgent` and `StrictHostKeyChecking`. It never runs the text. Make three changes:
    - For each `KexAlgorithms` line, print `SCOPE<TAB>KexAlgorithms<TAB>VALUE<TAB>FILE`. Turn tabs in the value into spaces. The file comes last, so a tab in a file name cannot shift the value.
    - Read the matches of an `Include` glob in sorted order under `LC_ALL=C`, as `ssh` does.
-   - Pass the scope into an included file as a limit. Under a specific Host block, a `Host *` line in the included file stays specific, as in `ssh`.
+   - Pass the scope into an included file as a limit. Under a specific Host block, a `Host *` or `Match all` line in the included file stays specific, as in `ssh`.
+   - Read a file again when it is included in a different scope, and treat ` #` as the start of a comment (pre-merge review findings 1 and 3).
 2. Take the general value: the first `KexAlgorithms` line with scope `all`, in the order that `ssh_cfg` reads the files. That order is `~/.ssh/config`, then `/etc/ssh/ssh_config` with its includes. The section 11 loop then reads each file in `/etc/ssh/ssh_config.d` that the Include did not already read. The first value wins, as in `ssh`.
 3. Compute the effective list with `/usr/bin/ssh -F /dev/null -o "KexAlgorithms=VALUE" -G x`. Without a general value, run the same command without `-o` to get the compiled default.
 4. Judge the list with `kex_first LIST`, which prints the first method and `hybrid` or `classical`, and fails on an empty list. A method is a hybrid when its name starts with `mlkem` or `sntrup`. The check passes when the first method is a hybrid.
@@ -91,7 +92,7 @@ Steps 2 to 7 live in `kex_client_report FILE`, which reads the `ssh_cfg` output.
 - The check fires on every stock Mac, because Apple's `crypto.conf` puts a classical method first (decision P7).
 - `KexAlgorithms` values under a Host or Match block are counted, not judged. Which value wins for one host depends on the order of the files and blocks, because the first value wins.
 - A Host pattern other than a bare `*` counts as a specific-host block, although `ssh` applies some of them to every host: `* !example` excepts one host, while `Host foo *`, `Host "*"`, and `Match host *` match all. A `Match` line other than `Match all` also counts as specific.
-- `ssh_cfg` reads a file only once. `ssh` reads a file again when two `Include` lines name it.
+- `ssh_cfg` reads a file once for each scope it is included in. `ssh` reads a file again each time an `Include` line names it, so a value under a later Host block in the same scope is not seen twice; the first value wins, so this does not change the general value.
 - The section 11 loop reads `/etc/ssh/ssh_config.d` even when `/etc/ssh/ssh_config` has lost its `Include` line, which `ssh` would not do.
 - The check was verified on macOS 27.2.1 only. The layout of Apple's `crypto.conf` on macOS 15 and 26 is not verified.
 - `ssh_cfg` skips an `Include` path that holds `%` or `$` tokens, as it does today.
