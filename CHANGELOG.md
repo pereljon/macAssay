@@ -2,6 +2,21 @@
 
 Released versions of macassay and what changed in each, in the Keep a Changelog format. Current behavior is in `README.md`; open work is in `docs/ISSUES.md`.
 
+## Unreleased
+
+The sudo rules are the same as in 1.7.1; an upgrade needs no new install of them.
+
+### Added
+
+- Section 11 reports the SSH client's key exchange: the first method that `/usr/bin/ssh` uses for any host, the file that set it, and the number of `KexAlgorithms` lines in Host or Match blocks. MA-CREDENTIALS-011 (HIGH) fires when the first method is not a post-quantum hybrid (a method whose name starts with `mlkem` or `sntrup`). Recorded sessions with a classical key exchange could be decrypted later.
+- Apple's `/etc/ssh/crypto.conf` puts `ecdh-sha2-nistp256` first, so a Mac with a stock SSH client gets MA-CREDENTIALS-011, and a `--fail-on high` run on it now exits 3. The guidance gives the one block for `~/.ssh/config` that clears it.
+- Section 6 shows sshd's `KexAlgorithms` in the effective sshd settings. MA-SHARING-028 (HIGH) fires when sshd offers no post-quantum hybrid, as with Apple's `crypto/fips.conf`.
+
+### Fixed
+
+- A `Host *` or `Match all` line with a trailing comment, such as `Host * # every host`, now counts for every host, as in `ssh`. Before, it read as a named host for `ForwardAgent` and `StrictHostKeyChecking`.
+- A `Host *` block in a file included under a named Host block now counts for that host only, as in `ssh`. Before, `ForwardAgent yes` there read as on for every host (MA-CREDENTIALS-006) instead of for some hosts (MA-CREDENTIALS-008), and the same for `StrictHostKeyChecking`.
+
 ## [1.7.1] - 2026-12-09
 
 The sudo rules are the same as in 1.7.0; an upgrade needs no new install of them.
