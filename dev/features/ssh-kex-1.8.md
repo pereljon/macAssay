@@ -1,7 +1,7 @@
 ---
 kind: feature
 lifecycle: building
-status: built and pre-merge reviewed on `feature/ssh-kex-1.8` (2026-12-18); next: manual checks M1 and M2, then the user's merge decision
+status: built, pre-merge reviewed, and M1 passed on `feature/ssh-kex-1.8` (2026-12-19); next: the user's merge decision; M2 runs with the release's second-Mac check
 ---
 
 # SSH key exchange without a post-quantum hybrid (version 1.8)

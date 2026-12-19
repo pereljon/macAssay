@@ -78,7 +78,7 @@ Run in the agent's session on the development Mac.
 Run by the user in iTerm outside tmux. Record the OpenSSH version (`ssh -V`) with each result.
 
 - M1. A full run on the development Mac, whose `~/.ssh/config` puts a hybrid first: no MA-CREDENTIALS-011, and the source reads `~/.ssh/config`. With Remote Login on, the sshd block shows `KexAlgorithms`, and no MA-SHARING-028 fires.
-- M2. A run on a second Mac with a stock SSH client (decision D3): MA-CREDENTIALS-011 HIGH names `ecdh-sha2-nistp256` and `/etc/ssh/crypto.conf`.
+- M2. A run on a second Mac with a stock SSH client (decision D3): MA-CREDENTIALS-011 HIGH names `ecdh-sha2-nistp256` and `/etc/ssh/crypto.conf`. On hold since 2026-12-19: no second Mac is available. It runs with the D3 second-Mac release check before the 1.8 release (the user, 2026-12-19). Agent check A1 and case C2/C14 cover the stock case on this Mac's real Apple files.
 
 ## Release checks
 
