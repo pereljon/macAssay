@@ -21,6 +21,8 @@ Success means the Mac serves its owner better. Keeping a necessary service, inve
 
 ## Who comes first
 
+Start with Mac owners, operators and security experts comfortable in Terminal. Keep results understandable to the people whose Macs they assess. The [design](../dev/features/product-design.md#first-audience) shows an example.
+
 | Person | What macAssay owes them |
 | --- | --- |
 | Someone who wants help with a slow or unreliable Mac | A short explanation of what matters, a safe first step and a way to check the result. |

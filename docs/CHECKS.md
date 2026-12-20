@@ -2,7 +2,7 @@
 
 This file lists the checks that macAssay runs, grouped by report section, with the options and privileges that affect each one and the finding IDs each can give. It does not explain how to fix a finding or describe report formatting.
 
-A check is a test that the script runs. A finding is a judged result of a check, with a severity (HIGH, MEDIUM, LOW, INFO) and a stable ID such as `MA-SHARING-026`. The report lists findings in its Findings section. A check marked "none" under Findings gives evidence only. The code in `macassay` is the source of truth.
+A check is a test that the script runs. A finding is a judged result of a check, with a severity (HIGH, MEDIUM, LOW, INFO) and an [ID](../dev/SKELETON.md#stable-finding-ids) such as `MA-SHARING-026`. The report lists findings in its Findings section. A check marked "none" under Findings gives evidence only. The code in `macassay` is the source of truth.
 
 ## Options and privileges
 

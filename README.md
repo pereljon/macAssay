@@ -68,7 +68,7 @@ Check Limitations for missing evidence, including files the terminal app cannot 
 
 [docs/CHECKS.md](docs/CHECKS.md) lists every check by section, with what it reads, the option or sudo rule it depends on, and the findings it can give.
 
-A finding ID has the form `MA-<LABEL>-NNN`, such as `MA-PLATFORM-006`. The label is the section label of the check, in capitals. An ID names one kind of risk and never changes, so you can track a finding across runs and across Macs. Section 5 has no findings yet, so no ID uses its label.
+A finding ID has the form `MA-<LABEL>-NNN`, such as `MA-PLATFORM-006`. The label is the section label of the check, in capitals. An ID names one kind of risk. During development, IDs and formats can change between versions. Check the [compatibility policy](docs/ISSUES.md#decisions) before comparing reports across versions. Section 5 has no findings yet, so no ID uses its label.
 
 | # | Section | Label |
 |---|---|---|

@@ -24,14 +24,16 @@ These are responsibilities. The number of programs, language for the graphical a
 
 ## Migration sequence
 
-| Step | Existing code to start from | Smallest proposed change | Compatibility proof and fallback |
+These are engineering steps. The [first personalized milestone](../docs/PRD.md#first-review-scope) requires password delay, backup age and performance together. Repeat the transfer and review checks for each before calling that milestone complete.
+
+| Step | Existing code to start from | Smallest proposed change | Verification and failure handling |
 | --- | --- | --- | --- |
 | Protect evidence | `block`, `sudo_file`, `sudoers_findings`, `render_all` | Remove unsafe source text before writing evidence or finding rows. Check final write failures separately. | Exercise synthetic secrets in reports and decoded bundles. Retain safe observations and findings. Never restore unsafe output as a fallback. |
-| Measure one setting | Section 4, `screen_lock_sev`, `skip_row` | Capture password delay independently of the severity decision. Represent off, known delay and unavailable state distinctly. | Compare current thresholds at 300 and 3600 seconds. Preserve standard findings. Keep legacy reports available if personalization lacks evidence. |
-| Transfer evidence | `write_bundle`, `read_bundle`, `validate_all`, `render_all` | First test a local representation. Specify and validate a separate version before transferring additional fields over SSH. | Keep the original bundle intact. Reject malformed input. Mark unavailable evidence explicitly for older input. Never infer success from missing fields. |
-| Compare goals | `accept_rows`, `REPORT_JS` and standard finding rows | Compare typed measurements with preferences outside the standard assessment. Leave accepted risks and historical comparisons independent. | An older report still compares by finding identifier. A new personal goal changes neither the original finding nor its severity. |
+| Measure one setting | Section 4, `screen_lock_sev`, `skip_row` | Capture password delay independently of the severity decision. Represent off, known delay and unavailable state distinctly. | Compare current thresholds at 300 and 3600 seconds. Preserve standard findings. Keep the ordinary audit usable when a goal lacks evidence. |
+| Transfer evidence | `write_bundle`, `read_bundle`, `validate_all`, `render_all` | Test local observations first. Update both ends together when changing the bundle. The operator sends the collector on each run. | Validate the expected version and fields. Reject malformed or unsupported input. Never infer success from missing fields. |
+| Compare goals | `accept_rows`, `REPORT_JS` and standard finding rows | Compare typed measurements with preferences outside the standard assessment. Leave accepted risks and historical comparisons independent. | A goal cannot change severity, accept a risk or authorize action. Lost coverage cannot prove resolution. |
 | Extend coverage | Sections 1 and 2, `SKIP_IDS`, `limits_lines` | Add backup age, swap and memory pressure. Preserve sample time and context. Explain omissions in a focused assessment. | Test loss of access, invalid dates and single samples. Keep existing comprehensive runs available. |
-| Present and export | `render_one`, `out_paths`, `REPORT_NOTICE` | Offer a local review and a preview of selected data. Generate instructions from trusted project text separately. | Preserve all five formats and existing exit statuses. A failed optional export cannot count as success. Manual review remains available. |
+| Present and export | `render_one`, `out_paths`, `REPORT_NOTICE` | Offer a local review and a preview of selected data. Generate instructions from trusted project text separately. | Test each supported format under the [format decisions](../docs/ISSUES.md#decisions). Report any failed export. Manual review remains available. |
 | Add the graphical application | The same validated observations, decisions and coverage | Add guided and detailed views over the shared review. Keep independent copies of profiles initially. | Compare the same fixtures in each view. The command still runs without the application. |
 | Add controlled changes | Read-only audit as independent verifier | Start with one reversible action behind a distinct permission boundary. Recheck the plan before execution. | Stop on drift or risk to access. Confirm recovery separately. Disable that action if verification is unreliable. Keep manual guidance. |
 
@@ -45,7 +47,26 @@ These are responsibilities. The number of programs, language for the graphical a
 | Off | Medium severity | Differs | Explain exposure and ask what the person wants. |
 | Unreadable | Skip | Unknown | Explain the gap and how to verify it. |
 
-The observation needs a stable check reference, a scope, a time, a source and either a value with units or a reason for absence. A finding identifier alone cannot identify a successful observation. Settle field names and serialization in the first observation design.
+### Proposed observation contract
+
+This draft defines meaning for the [first assessment features](../docs/FEATURES.md#assessment-and-personalization). The first feature design will settle field names, storage and input syntax. A check can succeed without producing a finding.
+
+| Concept | Proposed rule |
+| --- | --- |
+| Check | Use a descriptive reference independent of report ordering, such as `platform.screen-lock-delay`. Keep the finding ID separate. Define units, allowable values and export eligibility once per check. |
+| Subject | Associate each observation with the selected Mac and a machine or account scope. Identify repeated instances when the check can return several. Verify the affected account independently of the connection account. |
+| Evidence | Record time, source, transport, coverage and any evidence of management. Use an observed typed value or a reason for absence. Keep identifiers local to the operator. |
+| Status | Distinguish observed, unavailable, excluded and inapplicable. Unknown output or an unverified subject produces unavailable. A focused run marks deliberately omitted checks as excluded. |
+| Goal | Use a typed comparison such as a maximum delay in seconds. Treat off as a separate state. Store required capabilities such as continued remote access separately from preferences. |
+| Result | Compare only reliable observations for the intended subject. Show unknown for unavailable or excluded evidence and does not apply for confirmed inapplicability. Without a goal, show the evidence and standard judgment alone. |
+
+**A looser goal.** A 600-second delay meets a personal maximum of 600 seconds. It still produces a LOW finding under the current rule. A user can accept that risk separately on this Mac. Copying the goal never copies an acceptance.
+
+**A required service.** If the user needs Remote Login, omit a suggestion to disable it. Explain the constraint and review access instead. A portable requirement contains no account name, host key or grant.
+
+**A repeat check.** A saved assessment can support a different explanation. Verification requires a fresh observation from the same subject with adequate coverage. Treat lost or invalid evidence as unknown. Keep the operator's target association separate from self-reported host names and exported data.
+
+Before selecting a file syntax, test immediate protection, 300 seconds, 301 seconds, off, malformed text, a managed setting and a different account. Compare local and remote results. Test a fresh match followed by denied access. Confirm no display timer changes and no implicit approvals.
 
 ## Boundaries to preserve
 

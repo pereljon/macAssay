@@ -6,6 +6,8 @@ This draft defines what the proposed product must deliver and how to judge succe
 
 ## Problem and outcome
 
+The first personalized review serves Mac owners, operators and security experts comfortable in Terminal. The [first audience walkthrough](../dev/features/product-design.md#first-audience) illustrates how to keep the explanation useful to anyone reading their report.
+
 People need to know what threatens security, slows work down or puts reliability at risk. A finding alone cannot tell them what to change. For example, a remote administrator may depend on a service another user can safely turn off.
 
 The product succeeds when people can explain their top concern, choose a response that fits their workload and verify the outcome. They can reuse a goal on another Mac without transferring authority to make changes.
@@ -45,7 +47,9 @@ Test the graphical experience with a simple walkthrough during the first stage. 
 
 ### First review scope
 
-Exercise three existing [checks](CHECKS.md) in depth. Keep the rest of the audit available. Mark which results support personalized interpretation.
+**The first personalized milestone includes all three cases together in Terminal.** Exercise the existing [checks](CHECKS.md) locally and over SSH. Keep the rest of the audit available. Mark which results support personalized interpretation.
+
+For each case, show the observed state or coverage gap, the user's goal or symptom, the next step and a fresh recheck on the same Mac and account. Demonstrate a difference from the goal, a lost reading and an inconclusive sample using the cases below. Keep the Mac unchanged. The broader pilot adds profiles, guided choices and exports.
 
 | Use case | Existing evidence | New decision to support |
 | --- | --- | --- |
@@ -61,7 +65,7 @@ Every row is required for the proposed pilot. Use fictional data for repeatable 
 
 | Requirement | Pass condition |
 | --- | --- |
-| R1. Independent audit | The existing command runs locally and over Secure Shell (SSH) without an app, profile or artificial intelligence (AI) service. Existing [format contracts](FORMATS.md) remain valid. |
+| R1. Independent audit | The existing command runs locally and over Secure Shell (SSH) without an app, profile or artificial intelligence (AI) service. Validate supported [formats](FORMATS.md) under the [compatibility policy](ISSUES.md#decisions). Reject unsupported versions clearly. |
 | R2. Evidence | Each pilot result identifies the check, observation time, source, coverage and measured value or reason for missing evidence. A skipped check never proves resolution. |
 | R3. Personalization | The user can start with a preset or undecided. They can answer, decline or defer each protection, including protections already in place. The summary explains each difference from a preset. |
 | R4. Portability | Saving, reopening and importing a profile preserves choices and unresolved questions. A second Mac receives no device facts, local exceptions or approvals. Invalid imports leave the active profile intact. |
@@ -135,7 +139,7 @@ These scenarios specify expected outcomes. They are pending validation.
 5. **Local review (R1, R6, R10, G1, G2).** Complete the same review without an AI provider using both views. Explain the most important concern, a tradeoff and the next check. Confirm no setting changes.
 6. **Personal backup deadline (R3 to R6, R8).** Review a 30-hour gap against a daily goal, then against a two-day goal. Only the daily goal warrants an alert about the missed deadline. Verify that both the manual review and the AI export explain the difference using the same evidence. Preserve the standard 48-hour finding threshold.
 7. **Interrupted plan (G3 to G5).** Select two changes and leave a third unchecked. Simulate success on the first and a changed prerequisite on the second. Verify only the first, explain the stop and offer recovery.
-8. **Assistant control (R8 to R10).** Use a simulated assistant with two proposed changes. Approve one. Confirm that the instructions limit execution to that choice and require a fresh check. Repeat without tools and expect manual guidance only.
+8. **Assistant control (R8 to R10).** Simulate two proposals. Select one. Confirm only that one appears in the plan and a fresh check is required. Test manual guidance without tools. At export design, define the additional tests for the chosen execution policy.
 9. **Remote client visit (S1 through S6).** Give two clients the same computer name. Select a reversible change on one Mac. Interrupt the connection after the change succeeds but before the operator receives confirmation. Reconnect, verify the observed state and show that the other Mac stayed untouched. Repeat with authority revoked and require refusal.
 
 ## How to decide whether to expand
@@ -147,6 +151,7 @@ In an observed walkthrough, ask each participant to distinguish a saved goal fro
 ## Open decisions
 
 - Which preset names and tradeoffs do people understand without explanation?
-- Should the first usable review start in an interactive local report, a terminal interview or a graphical prototype?
+- How should operators supply a goal in Terminal for one run or for repeated use?
+- At export design, should instructions stop at advice and a selected plan or also guide a capable external tool through approved actions?
 - Which minimum evidence fields does a local assistant need for each pilot check? Which can the user safely omit?
 - Which reversible action has enough evidence for a first GUI trial, including recovery on a second Mac?

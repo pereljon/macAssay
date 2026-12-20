@@ -1,16 +1,16 @@
 # macAssay product roadmap
 
-This draft sets the delivery sequence and review points. [Issues](ISSUES.md) tracks progress and [architecture evolution](../dev/ARCHITECTURE-EVOLUTION.md) describes the proposed changes to the software.
+This draft sets the delivery sequence and review points. The [feature inventory](FEATURES.md) maps prerequisites and verification for each deliverable. [Issues](ISSUES.md) tracks progress and [architecture evolution](../dev/ARCHITECTURE-EVOLUTION.md) describes the proposed changes to the software.
 
-**Start with the existing audit.** Deliver useful corrections independently. Test the first personalized review before expanding coverage, building a graphical application or automating changes.
+**Start with the existing audit.** Deliver useful corrections independently. Test the first personalized review with [operators comfortable in Terminal](../dev/features/product-design.md#first-audience) before expanding coverage, building a graphical application or automating changes.
 
 Design the [AI-ready report and separate instructions](../dev/features/product-design.md#review-locally-or-export-for-an-assistant) alongside the first personal review. Use fictional evidence to compare what a person and an assistant can conclude. Enable export only after the [privacy checks](PRD.md#export-readiness) pass.
 
 ## Planning and review handoff
 
-The Codex session in the macAssay project folder handles planning and review. Codex defines the scope, acceptance criteria and test plans. Claude Code implements approved changes, runs the tests and addresses review findings. Codex reviews the resulting revision against the agreed scope and test evidence.
+The Codex session in the macAssay project folder handles planning and review. Codex defines the scope, acceptance criteria and test plans. Claude Code checks that the proposed tests reach the affected behavior, implements approved changes and runs the tests. It reports the revision, pre-fix failures, preservation checks and pending manual checks. It addresses review findings. Codex reviews the resulting revision against the agreed scope and test evidence.
 
-The first proposed handoff is the [SSH report privacy change](../dev/features/ssh-report-privacy.md) and its [test plan](../dev/features/ssh-report-privacy-tests.md). Both await approval.
+**Ready for Claude Code.** On 2026-12-19 the user approved the [SSH report privacy change](../dev/features/ssh-report-privacy.md) and its [test plan](../dev/features/ssh-report-privacy-tests.md). Implementation and verification remain pending. The separate sudo disclosure needs its own plan.
 
 ## Two activities every week
 
@@ -21,14 +21,14 @@ At each weekly review, demonstrate the result, record evidence in the feature te
 
 ## First four weeks
 
-Product design can proceed immediately. Engineering week 1 starts with approval of the first bounded change. These are planning targets for one primary developer with artificial intelligence (AI) assistance. Allow extra time for real Mac access and user review.
+Product design can proceed immediately. Engineering week 1 starts with the approved SSH change. These are planning targets for one primary developer with artificial intelligence (AI) assistance. Allow extra time for real Mac access and user review.
 
 | Target | Engineering result | Product work alongside it | Evidence for moving on |
 | --- | --- | --- | --- |
 | Week 1 | Remove raw Secure Shell (SSH) server configuration from shared audit evidence. Reproduce the separate sudo rule disclosure with fictional values. | Walk through a travel laptop and a shared development Mac. Identify the choices that should travel between them. | The [SSH privacy cases](../dev/features/ssh-report-privacy-tests.md) pass. The sudo example identifies each affected output. |
-| Week 2 | Address sudo rule text in evidence and findings after reviewing its own test plan. Check output write failures separately. | Define what a person needs to know when the audit cannot read a setting. | Fictional sensitive arguments stay out of reports and decoded bundles. Valid findings keep their identifiers and severity. |
+| Week 2 | Test report destinations and failed writes. Address sudo rule text separately, including text from comparisons. | Define what a person needs to know when the audit cannot read a setting. | Failed writes report an error. Fictional sensitive arguments stay out of reports and decoded bundles. Valid judgments survive. |
 | Week 3 | Exercise backup age with a failed destination query, an invalid date and lost access. Correct misleading results under a focused plan. | Compare a 30-hour gap against daily and two-day goals in the manual review and a sample AI report. Decide how to express uncertainty. | Unavailable evidence cannot imply a current backup or a resolved concern. A verified 48-hour age still triggers the existing finding. |
-| Week 4 | Demonstrate a measured password delay, a desired delay and the difference using synthetic data. Compare local and remote paths. | Show the same case in guided and detailed views. Choose the first review interface from user feedback. | Immediate, five-minute and unreadable states stay distinguishable even when the audit raises no finding. |
+| Week 4 | Prototype password delay with synthetic data. Compare local and remote paths. Prepare backup and performance examples for the same review. | Ask operators to explain the result and inspect the supporting evidence in the Terminal workflow. | Immediate, five-minute and unreadable states stay distinguishable even when the audit raises no finding. |
 
 **Existing release work runs independently.** Follow the [1.8 test plan](../dev/features/ssh-kex-1.8-tests.md#manual-checks) on the intended release revision. Access to the second Mac and measured release checks constrain release timing. They need not delay fixture work or design. Decide release contents explicitly before combining changes.
 
@@ -39,10 +39,10 @@ These ranges estimate effort per milestone. The first four weeks above overlap t
 | Milestone | Working estimate | Depends on | Result and exit test |
 | --- | --- | --- | --- |
 | Audit reliability | 1 to 3 weeks | Existing audit | Resolve the disclosure paths. Verify failed writes and missing evidence. Existing local and SSH checks still work. |
-| Structured observations | 2 to 3 weeks | An agreed meaning for observed, unavailable and inapplicable states | Demonstrate password delay first. Extend to backup age and memory pressure. Compare results across local and remote runs without breaking existing readers. |
-| Personal review | 2 to 4 weeks | One reliable observation and an agreed goal | Save a profile, copy it for another user or Mac and compare a fresh result. The original stays independent. No approval transfers. |
-| Diagnostics and guidance | 3 to 5 weeks | A working profile and comparable observations | Complete the local journeys and remote assessment below. Include comprehensive and focused review with visible coverage limits. Recheck outcomes manually. |
-| Portable AI assistance | 2 to 3 weeks | Verified privacy, evidence and guidance | Preview and save a data report and separate agent instructions. Test two tools, including one using a local model. Verify that each respects the scope of a simulated approval. |
+| Structured observations | 2 to 3 weeks | An agreed meaning for observed, unavailable and inapplicable states | Demonstrate password delay first. Extend to backup age and memory pressure. Compare local and remote results and reject unsupported inputs under the [format decisions](ISSUES.md#decisions). |
+| First personalized milestone | 2 to 4 weeks | All three observations, verified target and user context | Complete the [three Terminal cases](PRD.md#first-review-scope) locally and over SSH. Recheck each case. A password delay demo alone is incomplete. |
+| Profiles, diagnostics and guidance | 3 to 5 weeks | Comparable observations and agreed goals | Guide the user through choices, save a profile and copy it independently without transferring approvals. Complete the local journeys and remote assessment below. Include comprehensive and focused review with visible coverage limits. Recheck outcomes manually. |
+| Portable AI assistance | 2 to 3 weeks | Verified privacy, evidence and guidance | Preview and save a data report and separate agent instructions. Test two tools, including one using a local model. Verify the selected plan and the limits agreed during export design. |
 | Graphical application | 4 to 6 weeks | Stable review behavior and an evaluated prototype | Complete the same review without a terminal or AI. Meet the [graphical review criteria](PRD.md#later-stage-acceptance-criteria) G1 and G2. |
 | Selected local changes | 4 to 8 weeks | Trusted review, fresh observations and separate permission design | Demonstrate one reversible change with confirmation, interruption, recovery and independent verification. Meet change criteria G3 through G5 before expanding. |
 | Further development | Reassess after pilot use | Observed user needs | Consider profile comparison, selective merging, linked inheritance, history and workload changes individually. |
@@ -57,6 +57,7 @@ These ranges estimate effort per milestone. The first four weeks above overlap t
 | --- | --- | --- |
 | Weeks 1 and 2 | Include the decoded remote bundle in privacy regression tests. Define standard and preauthorized coverage. | Remote collection excludes sensitive text before transfer. The operator can see which checks lack access. |
 | Weeks 3 and 4 | Compare access and [system impact](PRD.md#low-impact-verification) on two test Macs. Include a dropped connection. | Check resource use and unintended persistent access. Missing evidence cannot resolve a prior concern. |
+| First personalized milestone | Run all three cases on one authorized Mac locally and over SSH. | Verify the target and affected account, explain differences in coverage and recheck each case. |
 | Personalized pilot | Review one authorized Mac over SSH with its own profile and fresh evidence. | Pass both [remote pilot cases](PRD.md#remote-acceptance-criteria) and the impact checks on a second Mac. Keep unrelated local work moving while access is unavailable. |
 | Graphical review | Select the remote Mac, inspect its identity and permissions, review findings and preview intended actions. | No action crosses between two clients with similar computer names. |
 | First remote repair | Start with a reversible user-level setting after local verification works. Require explicit selection on one connected Mac. | Test interrupted delivery, reconnection, independent verification and recovery. A remote operator can finish without changing settings on the controlling Mac. |
@@ -87,8 +88,8 @@ Consider user-selected removal of eligible logs, temporary files and cached data
 
 ## Decisions by deadline
 
-- **Before the first fix**, review the [limited change](../dev/features/ssh-report-privacy.md) and its tests. No profile, graphical framework or model choice affects it.
-- **Before exposing new data**, agree on the minimum fields, how to represent missing values and compatibility for the SSH bundle.
+- **At export design**, decide whether instructions stop at advice or can guide external execution. Define how to test the limits.
+- **Before exposing new data**, agree on the minimum fields, missing values and validation of the current SSH bundle.
 - **Before profile exchange**, settle what travels, how to handle conflicting requirements and how to keep different users' preferences separate.
 - **Before automating a change**, agree on identity, privileges, interruption, verification and recovery for that exact action.
 
