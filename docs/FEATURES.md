@@ -34,8 +34,9 @@ Run relevant preservation tests when making changes. A full baseline fixture is 
 | F06c Performance evidence | F05, F17 | Connect symptoms, sample times and workload context. An isolated reading warrants investigation only. | Section 1, R6 |
 | F07 Assessment data | F05, F06a | Save and validate one typed observation, coverage and run context. A saved result can explain a decision. Only a fresh check verifies a change. | `write_meta`, `validate_all`, `REPORT_JS` |
 | F18 Required primary AI report | F01a, F01b, F01c, F07 | Preview and save selected observations locally. Pass the [early report test](PRD.md#required-early-ai-report) with a known and an unavailable reading. Exclude secrets, raw prose from the Mac and unnecessary identifiers. | R8 report portion, R9, `REPORT_NOTICE` |
+| F19 Early advisory instructions | F18 | Draft alongside F18. Compare the same cases with and without the separate, versioned instructions. Reject mismatches. Keep the text independent of report content. Verify a user-selected manual plan without execution. | [Draft](../dev/features/product-design.md#first-advisory-instructions), R8 |
 | F12 Goals and constraints | F06a | Apply a goal without changing the standard judgment. Exclude suggestions that conflict with an essential service. | [Worked example](../dev/ARCHITECTURE-EVOLUTION.md#one-setting-through-the-proposed-system), R3 |
-| F13 Personal review | F12, F06b, F06c, F18 | For all three Terminal cases, explain evidence, outcome, uncertainty, cost, next step and recheck. A person can identify what stays unchanged. | `render_md`, R5 to R7 |
+| F13 Personal review | F12, F06b, F06c, F19 | For all three Terminal cases, explain evidence, outcome, uncertainty, cost, next step and recheck. A person can identify what stays unchanged. | `render_md`, R5 to R7 |
 | F03 Focused assessment | F05 | Select topics and record exclusions. Retain required shared inputs, including section 6 socket data for section 7. | [Assessment scope](PRD.md#product-requirements-across-milestones), `sect_end` |
 | F11 Portable profiles | F12 | Copy a baseline for another person, workload or Mac. Preserve unanswered choices. Exclude local facts, exceptions and authority. | [Profile design](../dev/features/product-design.md#build-a-personal-profile), R4 |
 | F14 Guided choices | F11 | Skip onboarding, confirm workloads and choose a preset or custom interview. Show the resulting level, differences and unresolved choices. | R3 and [onboarding](../dev/features/product-design.md#personalize-the-first-review) |
@@ -43,7 +44,7 @@ Run relevant preservation tests when making changes. A full baseline fixture is 
 | F21 Coverage research | None | Recommend a check only when its practical benefit justifies the cost, access and false positives. | [Prior art](../dev/prior-art-ideas.md), [coverage criteria](PRD.md#requirements-for-expanding-coverage) |
 | F34 OCSF enhancement | F07 | Map selected evidence to the Open Cybersecurity Schema Framework in a later release. Keep personal differences separate from compliance judgments. | [Existing OCSF](FORMATS.md#ocsf), `REPORT_JS` |
 
-**First personalized milestone.** Develop each example independently. Demonstrate all three together in Terminal locally (F13) and over SSH (F38) with a fresh recheck for each. See the [scope and outcomes](PRD.md#first-review-scope). Extend the required primary report (F18) to include confirmed goals, constraints and gaps for all three cases on both paths. Test with fictional evidence using the [report acceptance case](PRD.md#first-review-scope). Profiles, companion instructions and the optional plain-language report can follow independently.
+**First personalized milestone.** Develop each example independently. Demonstrate all three together in Terminal locally (F13) and over SSH (F38) with a fresh recheck for each. See the [scope and outcomes](PRD.md#first-review-scope). Extend the required primary report (F18) to include confirmed goals, constraints and gaps for all three cases on both paths. Test with fictional evidence using the [report acceptance case](PRD.md#first-review-scope). Test the advisory instructions (F19) with all three cases. Profiles and the optional plain-language report can follow independently.
 
 ## Access, remote review and history
 
@@ -65,8 +66,7 @@ F39 is a later option. Ordinary session cleanup and verification remain independ
 | ID and scope | Requires | Evidence of completion | Starting point |
 | --- | --- | --- | --- |
 | F42 Optional plain-language report | F18 | Render the same selected evidence without a model or another scan. Preserve judgments and gaps. Explain impact and next steps. | [Example](../dev/features/product-design.md#optional-plain-language-report) |
-| F19 Agent instructions | F18 | Pair trusted project text with the expected report version. Reject mismatches. Confirm that report content cannot change the instructions. | [Export design](../dev/features/product-design.md#review-locally-or-export-for-an-assistant), R8 |
-| F20 Assistant evaluation | F19 | Test missing data, misleading text, limited context and incompatible versions. Compare a local model and a second tool without granting access to real systems. | [Export readiness](PRD.md#export-readiness) |
+| F20 Broader assistant evaluation | F19 | Test missing data, misleading text, limited context and incompatible versions. Compare a local model and a second tool without granting access to real systems. | [Export readiness](PRD.md#export-readiness) |
 | F24 Interface walkthrough | None | Test guided and detailed views with fictional results and readers of different experience levels. Record misunderstandings. | [Review design](../dev/features/product-design.md#review-the-results) |
 | F26 Application interface | F07 | Provide progress, errors and cancellation to another program without parsing report prose. | `sect_end`, `total_status`, `render_all` |
 | F25 Graphical review | F11, F14, F19, F24, F26, F38 | Complete local and remote review, export and recheck without Terminal or a model. Test accessibility and distribution. | G1 and G2 |
@@ -104,9 +104,9 @@ flowchart TD
     F37 --> F38[Remote review]
     F13 --> F38
     F07 --> F18[Required primary AI report]
-    F18 --> F13
+    F19 --> F13
     F18 --> F42[Optional plain-language report]
-    F18 --> F19[Trusted instructions]
+    F18 --> F19[Early advisory instructions]
     F19 --> F20[Assistant evaluation]
     F19 --> F25[Graphical review]
     F14 --> F25

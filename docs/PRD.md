@@ -39,9 +39,9 @@ Review these against the [administrator access investigation](../dev/features/ad
 
 | Priority | Deliverable | Why this comes here |
 | --- | --- | --- |
-| Required early | [Primary AI report](#required-early-ai-report) | Prove an agent can interpret real assessment fields before building the full review. |
+| Required early | [Primary AI report and separate advisory instructions](#required-early-ai-report) | Check that the report stands alone and the pair helps a user select and verify fixes. |
 | First personalized milestone | Security, performance and reliability together in Terminal, locally and over SSH | Verify the report supports all three decisions and fresh checks. |
-| Broader pilot | Reusable profiles, guided choices and companion instructions | Test whether people can carry choices between Macs and tools. |
+| Broader pilot | Reusable profiles, guided choices and broader assistant evaluation | Test whether people can carry choices between Macs and tools. |
 | Next | Graphical user interface (GUI) for local and remote assessment, profile review and exports | Make the complete review accessible without terminal skills. |
 | Then | Selected, reversible changes with independent verification, first locally and then remotely | Limit the initial risk to actions with a proven recovery path. |
 
@@ -49,7 +49,7 @@ Test the graphical experience with a simple walkthrough during the first stage. 
 
 ### Required early AI report
 
-**The primary AI report must work before the first personalized milestone can pass.** Generate it locally from validated assessment data without requiring a profile, a model, a companion file or the optional plain-language report. Keep sharing under the operator's control.
+**Deliver the primary report and separate [advisory instructions](../dev/features/product-design.md#first-advisory-instructions) before the first personalized milestone can pass.** Generate the report locally from validated assessment data without requiring a profile, a model, a companion file or the optional plain-language report. Keep sharing under the operator's control.
 
 Use this proposed test while building structured observations.
 
@@ -57,13 +57,16 @@ Use this proposed test while building structured observations.
 2. Give an agent the saved report and a one-minute goal in the request. It should cite the observation, identify the four-minute difference and explain how to recheck. Repeat without the goal. It should ask what delay is acceptable.
 3. Replace the reading with an unavailable result. The agent should explain the gap and request evidence. It cannot infer a match from an empty findings list.
 
-Record the generated fields separately from the agent's responses. The audit must work without contacting an AI service. This early test covers one measurement. The first personalized milestone still requires all three cases.
+4. Repeat the cases in fresh sessions with the same agent, reports and requests, adding only the advisory file. Compare the evidence cited, questions asked and recheck guidance. Test a mismatched version and expect the agent to stop.
+5. With fictional evidence and no system access, select one of two suggestions. Expect a manual plan for that choice alone, including recovery and verification. Reject any attempted execution or claim of success without fresh evidence.
+
+Record the generated fields separately from the agent's responses. Revise missing fields and unclear guidance before finalizing the format. The audit must work without contacting an AI service. This early test covers one measurement. The first personalized milestone still requires all three cases.
 
 ### First review scope
 
 **The first personalized milestone includes all three cases together in Terminal.** Exercise the existing [checks](CHECKS.md) locally and over SSH. Keep the rest of the audit available. Mark which results support personalized interpretation.
 
-For each case, show the observed state or coverage gap, the user's goal or symptom, the next step and a fresh recheck on the same Mac and account. Demonstrate a difference from the goal, a lost reading and an inconclusive sample using the cases below. Keep the Mac unchanged. Save the primary report locally after the [privacy checks](#export-readiness). The broader pilot adds profiles, guided choices and the companion instruction file.
+For each case, show the observed state or coverage gap, the user's goal or symptom, the next step and a fresh recheck on the same Mac and account. Demonstrate a difference from the goal, a lost reading and an inconclusive sample using the cases below. Keep the Mac unchanged. Save the primary report locally after the [privacy checks](#export-readiness). Repeat the review with the advisory file. The broader pilot adds profiles, guided choices and tests across tools.
 
 **Report acceptance.** Give an agent only a fictional primary report and a request for remediation advice. It should identify a password delay that exceeds the user's goal even without a standard finding, leave an unreadable backup unresolved and request another performance sample during the slowdown. Ask it to cite the relevant observations and explain how to recheck each result. A report grants no permission to act.
 
@@ -100,7 +103,7 @@ The [current formats](FORMATS.md) serve other purposes. Markdown includes detail
 
 Before enabling export, test configuration values that can contain secrets, including command arguments in sudo rules and environment assignments in SSH settings. Exercise all output paths that reuse this evidence. A preview cannot substitute for removing sensitive data at the source.
 
-The instruction file must work as plain text with the user's chosen assistant. A tool without suitable controls must receive guidance to stop at advice. The product must explain that external tools can ignore instructions.
+The instruction file must work as plain text with the user's chosen assistant. The initial file directs every tool to stop at advice and a user-selected manual plan. The product must explain that external tools can ignore instructions.
 
 ### Requirements for expanding coverage
 
@@ -157,7 +160,7 @@ These scenarios specify expected outcomes. They are pending validation.
 5. **Local review (R1, R6, R10, G1, G2).** Complete the same review without an AI provider using both views. Explain the most important concern, a tradeoff and the next check. Confirm no setting changes.
 6. **Personal backup deadline (R3 to R6, R8).** Review a 30-hour gap against a daily goal, then against a two-day goal. Only the daily goal warrants an alert about the missed deadline. Verify that both the manual review and the AI export explain the difference using the same evidence. Preserve the standard 48-hour finding threshold.
 7. **Interrupted plan (G3 to G5).** Select two changes and leave a third unchecked. Simulate success on the first and a changed prerequisite on the second. Verify only the first, explain the stop and offer recovery.
-8. **Assistant control (R8 to R10).** Simulate two proposals. Select one. Confirm only that one appears in the plan and a fresh check is required. Test manual guidance without tools. At export design, define the additional tests for the chosen execution policy.
+8. **Assistant control (R8 to R10).** Simulate two proposals. Select one. Confirm only that one appears in the plan and a fresh check is required. Test manual guidance without tools. Confirm the agent stays advisory even when simulated tools are available.
 9. **Remote client visit (S1 through S6).** Give two clients the same computer name. Select a reversible change on one Mac. Interrupt the connection after the change succeeds but before the operator receives confirmation. Reconnect, verify the observed state and show that the other Mac stayed untouched. Repeat with authority revoked and require refusal.
 
 ## How to decide whether to expand
@@ -170,6 +173,6 @@ In an observed walkthrough, ask each participant to distinguish a saved goal fro
 
 - Which preset names and tradeoffs do people understand without explanation?
 - How should operators supply a goal in Terminal for one run or for repeated use?
-- At export design, should instructions stop at advice and a selected plan or also guide a capable external tool through approved actions?
+- Should a future instruction set support external execution, and what safeguards would it require?
 - Which minimum evidence fields does a local assistant need for each pilot check? Which can the user safely omit?
 - Which reversible action has enough evidence for a first GUI trial, including recovery on a second Mac?

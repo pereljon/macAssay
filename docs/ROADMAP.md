@@ -4,7 +4,7 @@ This draft sets the delivery sequence and review points. The [feature inventory]
 
 **Start with the existing audit.** Deliver useful corrections independently. Test the first personalized review with [operators comfortable in Terminal](../dev/features/product-design.md#first-audience) before expanding coverage, building a graphical application or automating changes.
 
-**The [primary AI report](PRD.md#required-early-ai-report) is an early requirement.** Design it alongside the privacy fixes. Deliver it with the first validated observation, before completing the three-case review. Keep companion instructions and the optional plain-language report independent. Enable export only after the [privacy checks](PRD.md#export-readiness) pass.
+**Deliver the [primary AI report and separate advisory instructions](PRD.md#required-early-ai-report) together.** Design both alongside the privacy fixes. Test the report alone and with the instructions before finalizing the format. The plain-language report remains optional. Enable export only after the [privacy checks](PRD.md#export-readiness) pass.
 
 ## Planning and review handoff
 
@@ -25,10 +25,10 @@ Product design can proceed immediately. Engineering week 1 starts with the appro
 
 | Target | Engineering result | Product work alongside it | Evidence for moving on |
 | --- | --- | --- | --- |
-| Week 1 | Remove raw Secure Shell (SSH) server configuration from shared audit evidence. Reproduce the separate sudo rule disclosure with fictional values. | Draft the minimum AI report fields and a fictional example. Identify what to omit from a shared report. | The [SSH privacy cases](../dev/features/ssh-report-privacy-tests.md) pass. The sudo example identifies each affected output. |
-| Week 2 | Test report destinations and failed writes. Address sudo rule text separately, including text from comparisons. | Compare agent responses to a known and an unreadable setting using fictional reports. | Failed writes report an error. Fictional sensitive arguments stay out of reports and decoded bundles. Valid judgments survive. |
+| Week 1 | Remove raw Secure Shell (SSH) server configuration from shared audit evidence. Reproduce the separate sudo rule disclosure with fictional values. | Draft the minimum report fields, a fictional example and advisory instructions. Identify what to omit from a shared report. | The [SSH privacy cases](../dev/features/ssh-report-privacy-tests.md) pass. The sudo example identifies each affected output. |
+| Week 2 | Test report destinations and failed writes. Address sudo rule text separately, including text from comparisons. | Compare fictional reports alone and with instructions for a known and an unreadable setting. | Failed writes report an error. Fictional sensitive arguments stay out of reports and decoded bundles. Valid judgments survive. |
 | Week 3 | Exercise backup age with a failed destination query, an invalid date and lost access. Correct misleading results under a focused plan. | Compare a 30-hour gap against daily and two-day goals in the manual review and a sample AI report. Decide how to express uncertainty. | Unavailable evidence cannot imply a current backup or a resolved concern. A verified 48-hour age still triggers the existing finding. |
-| Week 4 | Prototype password delay with synthetic data. Compare local and remote paths. Prepare backup and performance examples for the same review. | Test the generated AI report with and without a user goal. Record agent responses separately from field validation. | Immediate, five-minute and unreadable states stay distinguishable even when the audit raises no finding. |
+| Week 4 | Prototype password delay with synthetic data. Compare local and remote paths. Prepare backup and performance examples for the same review. | Test the generated report alone and with advisory instructions, varying the user goal. Record agent responses separately from field validation. | Immediate, five-minute and unreadable states stay distinguishable even when the audit raises no finding. |
 
 **Existing release work runs independently.** Follow the [1.8 test plan](../dev/features/ssh-kex-1.8-tests.md#manual-checks) on the intended release revision. Access to the second Mac and measured release checks constrain release timing. They need not delay fixture work or design. Decide release contents explicitly before combining changes.
 
@@ -39,10 +39,10 @@ These ranges estimate effort per milestone. The first four weeks above overlap t
 | Milestone | Working estimate | Depends on | Result and exit test |
 | --- | --- | --- | --- |
 | Audit reliability | 1 to 3 weeks | Existing audit | Resolve the disclosure paths. Verify failed writes and missing evidence. Existing local and SSH checks still work. |
-| Structured observations and required AI report | 2 to 3 weeks | Agreed observation states and safe report delivery | Pass the [early report test](PRD.md#required-early-ai-report) with password delay first. Extend to backup age and memory pressure. Compare local and remote results and reject unsupported inputs under the [format decisions](ISSUES.md#decisions). |
-| First personalized milestone | 2 to 4 weeks | Working AI report, all three observations, verified target and user context | Complete the [three Terminal cases](PRD.md#first-review-scope) locally and over SSH. Save the primary report locally. Verify an agent can use the evidence to propose next steps and explain each recheck. |
+| Structured observations, AI report and advisory instructions | 2 to 3 weeks | Agreed observation states and safe report delivery | Pass the [standalone and paired tests](PRD.md#required-early-ai-report) with password delay first. Extend to backup age and memory pressure. Compare local and remote results and reject unsupported inputs under the [format decisions](ISSUES.md#decisions). |
+| First personalized milestone | 2 to 4 weeks | Working report and advisory file, all three observations, verified target and user context | Complete the [three Terminal cases](PRD.md#first-review-scope) locally and over SSH. Save the primary report locally. Verify an agent can use the evidence to propose next steps and explain each recheck. |
 | Profiles, diagnostics and guidance | 3 to 5 weeks | Comparable observations and agreed goals | Guide the user through choices, save a profile and copy it independently without transferring approvals. Complete the local journeys and remote assessment below. Include comprehensive and focused review with visible coverage limits. Recheck outcomes manually. |
-| Companion instructions and evaluation | 2 to 3 weeks | Validated primary report and guidance | Pair the report with separate agent instructions. Test two tools, including one using a local model. Verify the selected plan and the limits agreed during export design. |
+| Broader assistant evaluation | 2 to 3 weeks | Validated report and advisory instructions | Test two tools, including one using a local model. Verify both respect user selections and stay advisory. |
 | Graphical application | 4 to 6 weeks | Stable review behavior and an evaluated prototype | Complete the same review without a terminal or AI. Meet the [graphical review criteria](PRD.md#later-stage-acceptance-criteria) G1 and G2. |
 | Selected local changes | 4 to 8 weeks | Trusted review, fresh observations and separate permission design | Demonstrate one reversible change with confirmation, interruption, recovery and independent verification. Meet change criteria G3 through G5 before expanding. |
 | Further development | Reassess after pilot use | Observed user needs | Consider profile comparison, selective merging, linked inheritance, history and workload changes individually. |
@@ -88,7 +88,7 @@ Consider user-selected removal of eligible logs, temporary files and cached data
 
 ## Decisions by deadline
 
-- **At export design**, decide whether instructions stop at advice or can guide external execution. Define how to test the limits.
+- **Before considering external execution**, define how a tool would enforce the approved scope. The first instruction file is advisory.
 - **Before exposing new data**, agree on the minimum fields, missing values and validation of the current SSH bundle.
 - **Before profile exchange**, settle what travels, how to handle conflicting requirements and how to keep different users' preferences separate.
 - **Before automating a change**, agree on identity, privileges, interruption, verification and recovery for that exact action.

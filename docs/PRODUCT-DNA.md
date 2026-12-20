@@ -40,7 +40,7 @@ Expertise and desired protection are independent. A first-time user can want str
 5. **Protect privacy.** Keep analysis local by default. Collect the minimum useful evidence and show what an export reveals before it leaves the user's control.
 6. **Keep decisions with the user.** A preference describes a goal. Only the user's informed selection of a specific change on this Mac permits that change.
 7. **Prove the outcome.** Favor reversible actions. Explain recovery before a change and check the result afterward. Show remaining uncertainty.
-8. **Design the primary report for AI-assisted remediation.** Give the user's chosen agent the evidence, goals and limits it needs to help them select and verify fixes. Keep instructions separate. Offer an optional plain-language report from the same assessment. Preserve manual review without a model.
+8. **Design the primary report for AI-assisted remediation.** Give the user's chosen agent the evidence, goals and limits it needs to help them select and verify fixes. Deliver a separate advisory instruction file alongside the first report. Users choose which changes to pursue. Offer an optional plain-language report from the same assessment. Preserve manual review without a model.
 9. **Design for the long term and build in stages.** Start with the simplest solution that meets a real user need. Add complexity or dependencies only when they deliver a clear benefit to users.
 10. **Minimize impact on the Mac.** Prefer agentless operation. Limit temporary work, network traffic and resource use. Reserve lasting configuration changes for actions the user explicitly approves.
 
