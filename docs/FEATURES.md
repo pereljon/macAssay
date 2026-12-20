@@ -42,7 +42,7 @@ Run relevant preservation tests when making changes. A full baseline fixture is 
 | F21 Coverage research | None | Recommend a check only when its practical benefit justifies the cost, access and false positives. | [Prior art](../dev/prior-art-ideas.md), [coverage criteria](PRD.md#requirements-for-expanding-coverage) |
 | F34 OCSF enhancement | F07 | Map selected evidence to the Open Cybersecurity Schema Framework in a later release. Keep personal differences separate from compliance judgments. | [Existing OCSF](FORMATS.md#ocsf), `REPORT_JS` |
 
-**First personalized milestone.** Develop each example independently. Demonstrate all three together in Terminal locally (F13) and over SSH (F38) with a fresh recheck for each. See the [scope and outcomes](PRD.md#first-review-scope). A profile import is optional for this milestone.
+**First personalized milestone.** Develop each example independently. Demonstrate all three together in Terminal locally (F13) and over SSH (F38) with a fresh recheck for each. See the [scope and outcomes](PRD.md#first-review-scope). Include the primary report (F18) for both paths. Test with fictional evidence using the [report acceptance case](PRD.md#first-review-scope). Profiles, companion instructions and the optional plain-language report can follow independently.
 
 ## Access, remote review and history
 
@@ -63,7 +63,8 @@ F39 is a later option. Ordinary session cleanup and verification remain independ
 
 | ID and scope | Requires | Evidence of completion | Starting point |
 | --- | --- | --- | --- |
-| F18 Selected AI report | F01a, F01b, F01c, F07, F13 | Preview only selected, necessary fields with supporting evidence. Exclude secrets, untrusted prose and unnecessary identifiers. Save locally. | R8 and R9, `REPORT_NOTICE` |
+| F18 Primary report for AI-assisted remediation | F01a, F01b, F01c, F07, F13 | Preview and save selected evidence locally. An agent can cite observations, goals, constraints and gaps to explain options and rechecks. Exclude secrets, raw prose from the Mac and unnecessary identifiers. | R8 and R9, `REPORT_NOTICE` |
+| F42 Optional plain-language report | F18 | Render the same selected evidence without a model or another scan. Preserve judgments and gaps. Explain impact and next steps. | [Example](../dev/features/product-design.md#optional-plain-language-report) |
 | F19 Agent instructions | F18 | Pair trusted project text with the expected report version. Reject mismatches. Confirm that report content cannot change the instructions. | [Export design](../dev/features/product-design.md#review-locally-or-export-for-an-assistant), R8 |
 | F20 Assistant evaluation | F19 | Test missing data, misleading text, limited context and incompatible versions. Compare a local model and a second tool without granting access to real systems. | [Export readiness](PRD.md#export-readiness) |
 | F24 Interface walkthrough | None | Test guided and detailed views with fictional results and readers of different experience levels. Record misunderstandings. | [Review design](../dev/features/product-design.md#review-the-results) |
@@ -102,8 +103,9 @@ flowchart TD
     F36[Target and subject] --> F37
     F37 --> F38[Remote review]
     F13 --> F38
-    F13 --> F18[Selected AI report]
+    F13 --> F18[Primary report for AI agents]
     F07 --> F18
+    F18 --> F42[Optional plain-language report]
     F18 --> F19[Trusted instructions]
     F19 --> F20[Assistant evaluation]
     F19 --> F25[Graphical review]

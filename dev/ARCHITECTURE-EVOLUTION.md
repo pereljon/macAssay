@@ -16,7 +16,7 @@ This gap makes a measured value the first useful addition. Scraping prose would 
 
 1. The audit reads the Mac and records observations and coverage. Existing checks still judge the standard findings.
 2. A local review compares validated observations with the user's confirmed requirements. It keeps personal differences separate from the audit's severity judgments.
-3. The report and graphical application present the same review. A separate export offers selected data and a compatible instruction file.
+3. Render the primary report for the user's AI agent from selected, validated data. Derive the optional plain-language report and graphical view from the same assessment. Generate instructions separately from trusted project text.
 4. The user chooses individual actions. Only a separate change component may request write access.
 5. A fresh audit verifies state. The user confirms whether the original symptom improved.
 
@@ -33,7 +33,7 @@ These are engineering steps. The [first personalized milestone](../docs/PRD.md#f
 | Transfer evidence | `write_bundle`, `read_bundle`, `validate_all`, `render_all` | Test local observations first. Update both ends together when changing the bundle. The operator sends the collector on each run. | Validate the expected version and fields. Reject malformed or unsupported input. Never infer success from missing fields. |
 | Compare goals | `accept_rows`, `REPORT_JS` and standard finding rows | Compare typed measurements with preferences outside the standard assessment. Leave accepted risks and historical comparisons independent. | A goal cannot change severity, accept a risk or authorize action. Lost coverage cannot prove resolution. |
 | Extend coverage | Sections 1 and 2, `SKIP_IDS`, `limits_lines` | Add backup age, swap and memory pressure. Preserve sample time and context. Explain omissions in a focused assessment. | Test loss of access, invalid dates and single samples. Keep existing comprehensive runs available. |
-| Present and export | `render_one`, `out_paths`, `REPORT_NOTICE` | Offer a local review and a preview of selected data. Generate instructions from trusted project text separately. | Test each supported format under the [format decisions](../docs/ISSUES.md#decisions). Report any failed export. Manual review remains available. |
+| Present and export | `render_one`, `out_paths`, `REPORT_NOTICE` | Preview and save the primary report locally. Keep the optional plain-language version independent of any model. Compare both outputs against the same observations. | Test each supported format under the [format decisions](../docs/ISSUES.md#decisions). Report any failed export. Manual review remains available. |
 | Add the graphical application | The same validated observations, decisions and coverage | Add guided and detailed views over the shared review. Keep independent copies of profiles initially. | Compare the same fixtures in each view. The command still runs without the application. |
 | Add controlled changes | Read-only audit as independent verifier | Start with one reversible action behind a distinct permission boundary. Recheck the plan before execution. | Stop on drift or risk to access. Confirm recovery separately. Disable that action if verification is unreliable. Keep manual guidance. |
 

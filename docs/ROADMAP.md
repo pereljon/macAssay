@@ -4,7 +4,7 @@ This draft sets the delivery sequence and review points. The [feature inventory]
 
 **Start with the existing audit.** Deliver useful corrections independently. Test the first personalized review with [operators comfortable in Terminal](../dev/features/product-design.md#first-audience) before expanding coverage, building a graphical application or automating changes.
 
-Design the [AI-ready report and separate instructions](../dev/features/product-design.md#review-locally-or-export-for-an-assistant) alongside the first personal review. Use fictional evidence to compare what a person and an assistant can conclude. Enable export only after the [privacy checks](PRD.md#export-readiness) pass.
+Include the [primary report for AI-assisted remediation](../dev/features/product-design.md#review-locally-or-export-for-an-assistant) in the first personalized milestone. Test it with fictional evidence before adding companion instructions. Plan the optional plain-language report independently. Enable export only after the [privacy checks](PRD.md#export-readiness) pass.
 
 ## Planning and review handoff
 
@@ -40,9 +40,9 @@ These ranges estimate effort per milestone. The first four weeks above overlap t
 | --- | --- | --- | --- |
 | Audit reliability | 1 to 3 weeks | Existing audit | Resolve the disclosure paths. Verify failed writes and missing evidence. Existing local and SSH checks still work. |
 | Structured observations | 2 to 3 weeks | An agreed meaning for observed, unavailable and inapplicable states | Demonstrate password delay first. Extend to backup age and memory pressure. Compare local and remote results and reject unsupported inputs under the [format decisions](ISSUES.md#decisions). |
-| First personalized milestone | 2 to 4 weeks | All three observations, verified target and user context | Complete the [three Terminal cases](PRD.md#first-review-scope) locally and over SSH. Recheck each case. A password delay demo alone is incomplete. |
+| First personalized milestone | 2 to 4 weeks | All three observations, verified target and user context | Complete the [three Terminal cases](PRD.md#first-review-scope) locally and over SSH. Save the primary report locally. Verify an agent can use the evidence to propose next steps and explain each recheck. |
 | Profiles, diagnostics and guidance | 3 to 5 weeks | Comparable observations and agreed goals | Guide the user through choices, save a profile and copy it independently without transferring approvals. Complete the local journeys and remote assessment below. Include comprehensive and focused review with visible coverage limits. Recheck outcomes manually. |
-| Portable AI assistance | 2 to 3 weeks | Verified privacy, evidence and guidance | Preview and save a data report and separate agent instructions. Test two tools, including one using a local model. Verify the selected plan and the limits agreed during export design. |
+| Companion instructions and evaluation | 2 to 3 weeks | Validated primary report and guidance | Pair the report with separate agent instructions. Test two tools, including one using a local model. Verify the selected plan and the limits agreed during export design. |
 | Graphical application | 4 to 6 weeks | Stable review behavior and an evaluated prototype | Complete the same review without a terminal or AI. Meet the [graphical review criteria](PRD.md#later-stage-acceptance-criteria) G1 and G2. |
 | Selected local changes | 4 to 8 weeks | Trusted review, fresh observations and separate permission design | Demonstrate one reversible change with confirmation, interruption, recovery and independent verification. Meet change criteria G3 through G5 before expanding. |
 | Further development | Reassess after pilot use | Observed user needs | Consider profile comparison, selective merging, linked inheritance, history and workload changes individually. |

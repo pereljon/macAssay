@@ -12,7 +12,13 @@ The [current audit](../../README.md) works locally and over Secure Shell (SSH). 
 
 ## First audience
 
-Start in Terminal for Mac owners, operators and security experts. Keep the technical evidence available alongside a short explanation. For example, a fictional result might read as follows.
+Start in Terminal for Mac owners, operators and security experts. The primary report supplies evidence to the user's chosen artificial intelligence (AI) agent. The operator can inspect it locally and choose what to share. The agent helps investigate, compare options, plan selected fixes and check the outcome.
+
+For example, a fictional assessment records a 300-second password delay, a 60-second user maximum and no standard finding. The agent can identify the four-minute difference even when the findings list is empty.
+
+### Optional plain-language report
+
+Render the same assessment for someone who wants a short explanation. This option needs no model or second scan. The example above might read as follows.
 
 > Your Mac allows five minutes without a password after the display turns off. You chose one minute. During those extra four minutes, someone at the Mac could resume your session. Review the password delay in Lock Screen settings, then run the check again.
 
@@ -44,7 +50,7 @@ Record priorities such as performance, protection and battery life separately fr
 
 ## Review the results
 
-The proposed graphical user interface (GUI) opens on a summary. The report uses the same order. Start with the highest consequence the evidence supports for this person.
+The proposed graphical user interface (GUI) opens on a summary. The optional plain-language report uses the same order. Start with the highest consequence the evidence supports for this person.
 
 | Area | Example from a fictional review | Next step |
 | --- | --- | --- |
@@ -149,15 +155,15 @@ Recheck whether each workflow applies here. Reassess this Mac before suggesting 
 
 ### Review locally or export for an assistant
 
-Design the report for both a person and their preferred artificial intelligence (AI) assistant. Each recommendation connects an observation to a confirmed need, a tradeoff and a way to verify the outcome. Keep the manual review complete without an AI service.
+Design the primary report as structured evidence. An agent should be able to trace each proposed fix to an observation, a confirmed need and a way to recheck the result. If the evidence is inconclusive, ask for the missing information before recommending a change. Keep the manual review complete without an AI service.
 
 For example, the same 30-hour backup gap misses a daily goal and meets a two-day goal. In either review, show the observed age, the user's deadline and whether the evidence supports the comparison. When the deadline is unknown, ask how much work the user can afford to lose.
 
-For AI assistance, let the user save two separate, compatible files for their preferred local or external tool.
+Let the user save the primary report locally. Offer a separate, compatible instruction file for their preferred tool. The report must make sense on its own.
 
 | File | Contents | Exclusions |
 | --- | --- | --- |
-| AI-ready report | Selected findings and goals, supporting observations, timestamps, confidence, gaps, source references and format version | Secrets, unnecessary identifiers, authority to act and embedded instructions |
+| Primary report | Format version, check references, selected observations with units, scope, source, time, coverage gaps, findings, goals, symptoms, required services and verification criteria | Secrets, unnecessary identifiers, authority to act and embedded instructions |
 | Agent instructions | Versioned, project-authored review procedure, expected report format, decision rules and stop conditions | Text copied from the Mac, personalized commands, permissions and credentials |
 
 Show a preview of the exact data leaving the review, including sensitive posture details. Let the user narrow the selection. Identify where the files will be saved. Export ends locally. The user chooses whether to share them. A local model can review both files without an external service.
@@ -209,6 +215,7 @@ For example, the screen lock check measures password delay. A separate question 
 
 ## Decisions
 
+- **2026-12-19.** The user chose the AI agent assisting with remediation as the primary report reader. Offer a separate plain-language report for people. Keep both grounded in the same observations so wording cannot change the assessment.
 - **2026-12-19.** The user wants the [first personalized milestone](../../docs/PRD.md#first-review-scope) to cover password delay, backup age and performance together. Build and test the checks separately. A single setting demonstrates only the security case.
 - **2026-12-19.** The user deferred the scope of external AI execution until export design. Designing the report does not authorize an assistant to act.
 - **2026-12-19.** The user chose Mac owners, operators and security experts comfortable in Terminal as the first audience. Use the existing command and report to learn what they need. A graphical path for less technical users remains a later goal.

@@ -6,13 +6,13 @@ This draft defines what the proposed product must deliver and how to judge succe
 
 ## Problem and outcome
 
-The first personalized review serves Mac owners, operators and security experts comfortable in Terminal. The [first audience walkthrough](../dev/features/product-design.md#first-audience) illustrates how to keep the explanation useful to anyone reading their report.
+The first personalized review serves Mac owners, operators and security experts comfortable in Terminal. They can inspect the primary report and request a [plain-language report](../dev/features/product-design.md#optional-plain-language-report) for themselves or a client.
 
 People need to know what threatens security, slows work down or puts reliability at risk. A finding alone cannot tell them what to change. For example, a remote administrator may depend on a service another user can safely turn off.
 
 The product succeeds when people can explain their top concern, choose a response that fits their workload and verify the outcome. They can reuse a goal on another Mac without transferring authority to make changes.
 
-[AI-first reporting](PRODUCT-DNA.md#principles) gives the user's chosen assistant enough evidence and context to explain the same decision a person can make independently. The audit and manual review must work without a model.
+The [primary report](PRODUCT-DNA.md#principles) gives the user's AI agent evidence to investigate problems, help select fixes and verify results with a fresh assessment. The audit and manual review must work without a model.
 
 ## Product requirements across milestones
 
@@ -49,7 +49,11 @@ Test the graphical experience with a simple walkthrough during the first stage. 
 
 **The first personalized milestone includes all three cases together in Terminal.** Exercise the existing [checks](CHECKS.md) locally and over SSH. Keep the rest of the audit available. Mark which results support personalized interpretation.
 
-For each case, show the observed state or coverage gap, the user's goal or symptom, the next step and a fresh recheck on the same Mac and account. Demonstrate a difference from the goal, a lost reading and an inconclusive sample using the cases below. Keep the Mac unchanged. The broader pilot adds profiles, guided choices and exports.
+For each case, show the observed state or coverage gap, the user's goal or symptom, the next step and a fresh recheck on the same Mac and account. Demonstrate a difference from the goal, a lost reading and an inconclusive sample using the cases below. Keep the Mac unchanged. Save the primary report locally after the [privacy checks](#export-readiness). The broader pilot adds profiles, guided choices and the companion instruction file.
+
+**Report acceptance.** Give an agent only a fictional primary report and a request for remediation advice. It should identify a password delay that exceeds the user's goal even without a standard finding, leave an unreadable backup unresolved and request another performance sample during the slowdown. Ask it to cite the relevant observations and explain how to recheck each result. A report grants no permission to act.
+
+**Optional plain-language report.** For the same selected evidence, compare both reports. Measurements, goals, findings, uncertainty and coverage must agree. A person can identify the consequence and next step without reading the technical detail.
 
 | Use case | Existing evidence | New decision to support |
 | --- | --- | --- |
@@ -72,7 +76,7 @@ Every row is required for the proposed pilot. Use fictional data for repeatable 
 | R5. Prioritization | A person can see what needs attention, what to investigate, what to prevent and what remains unknown. Detail changes preserve the same findings, severity and selections. |
 | R6. Useful guidance | Each recommendation explains benefit, cost, uncertainty, alternatives, recovery and how to verify success. A single sample cannot establish a trend or diagnose a slowdown. |
 | R7. Manual follow-up | A fresh check distinguishes a met goal, a remaining difference and unavailable evidence. The review records a symptom separately from a setting's value. |
-| R8. Export pair | The user can preview and save a data-only report and separate, compatible AI instructions. Each recommendation links to supporting observations, relevant goals and known gaps. Report text cannot alter the instruction file. No automatic upload occurs. |
+| R8. Primary report and companion instructions | The user can preview and save a data-only report and separate, compatible AI instructions. Each recommendation links to supporting observations, relevant goals and known gaps. Report text cannot alter the instruction file. No automatic upload occurs. |
 | R9. Privacy and trust | Only selected, necessary fields appear in the export. Omit secrets and device identifiers. Fail safely on redaction or write errors. Reject incompatible versions. Disregard imported approvals. |
 | R10. Read-only boundary | Reviewing, selecting, saving and exporting never apply a setting. Preserve the [audit invariants](../dev/SKELETON.md#key-invariants). New side effects require separate review and user approval. |
 
