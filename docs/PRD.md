@@ -39,11 +39,25 @@ Review these against the [administrator access investigation](../dev/features/ad
 
 | Priority | Deliverable | Why this comes here |
 | --- | --- | --- |
-| First | Read-only personalized review, reusable profile, manual guidance, fresh assessment and two local exports | Test whether people can make informed decisions before automating any change. |
+| Required early | [Primary AI report](#required-early-ai-report) | Prove an agent can interpret real assessment fields before building the full review. |
+| First personalized milestone | Security, performance and reliability together in Terminal, locally and over SSH | Verify the report supports all three decisions and fresh checks. |
+| Broader pilot | Reusable profiles, guided choices and companion instructions | Test whether people can carry choices between Macs and tools. |
 | Next | Graphical user interface (GUI) for local and remote assessment, profile review and exports | Make the complete review accessible without terminal skills. |
 | Then | Selected, reversible changes with independent verification, first locally and then remotely | Limit the initial risk to actions with a proven recovery path. |
 
 Test the graphical experience with a simple walkthrough during the first stage. Include people who rarely use technical tools and people who administer several Macs.
+
+### Required early AI report
+
+**The primary AI report must work before the first personalized milestone can pass.** Generate it locally from validated assessment data without requiring a profile, a model, a companion file or the optional plain-language report. Keep sharing under the operator's control.
+
+Use this proposed test while building structured observations.
+
+1. Generate a report from a fictional 300-second password delay with no standard finding. Include the check, scope, source, time, units and coverage. Preview and save the same selected data after the [privacy and delivery checks](#export-readiness).
+2. Give an agent the saved report and a one-minute goal in the request. It should cite the observation, identify the four-minute difference and explain how to recheck. Repeat without the goal. It should ask what delay is acceptable.
+3. Replace the reading with an unavailable result. The agent should explain the gap and request evidence. It cannot infer a match from an empty findings list.
+
+Record the generated fields separately from the agent's responses. The audit must work without contacting an AI service. This early test covers one measurement. The first personalized milestone still requires all three cases.
 
 ### First review scope
 

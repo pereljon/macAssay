@@ -215,6 +215,7 @@ For example, the screen lock check measures password delay. A separate question 
 
 ## Decisions
 
+- **2026-12-19.** The user requires the [primary AI report](../../docs/PRD.md#required-early-ai-report) early. Test it with the first structured observation so missing evidence surfaces before the full personal review depends on it.
 - **2026-12-19.** The user chose the AI agent assisting with remediation as the primary report reader. Offer a separate plain-language report for people. Keep both grounded in the same observations so wording cannot change the assessment.
 - **2026-12-19.** The user wants the [first personalized milestone](../../docs/PRD.md#first-review-scope) to cover password delay, backup age and performance together. Build and test the checks separately. A single setting demonstrates only the security case.
 - **2026-12-19.** The user deferred the scope of external AI execution until export design. Designing the report does not authorize an assistant to act.
