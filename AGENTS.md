@@ -2,7 +2,9 @@
 
 ## Project
 
-**macAssay**: `macassay`, a read-only macOS health and security audit in Bash. It writes a report in Markdown for a person or an LLM to review, and in JSON, OCSF, HTML, or CSV on request. It runs locally, or on a remote Mac over SSH. The script came from the network-manager project; `dev/HANDOFF.md` records its requirements, history, and verified facts.
+macAssay helps people assess security, performance and reliability in the context of how they use their Macs. The [product DNA](docs/PRODUCT-DNA.md) defines the goals. The [roadmap](docs/ROADMAP.md) covers proposed profiles, AI exports and user-approved repairs.
+
+The current Bash script, `macassay`, runs a read-only audit locally or over SSH. It writes Markdown for people and AI assistants, with JSON, OCSF, HTML and CSV available on request. `dev/HANDOFF.md` records the script's origins in network-manager, requirements, history and verified facts.
 
 ## Design Principles
 

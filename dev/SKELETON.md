@@ -130,11 +130,11 @@ Enforced by: review, and test runs under `/bin/bash`.
 
 ### Stable finding IDs
 
-Rule: each finding ID (`MA-<LABEL>-NNN`) names one risk, never changes, and is never reused. `docs/CHECKS.md` lists every ID.
+Each finding ID (`MA-<LABEL>-NNN`) names one risk within the current report format. [Checks](../docs/CHECKS.md) lists every ID. The [compatibility policy](../docs/ISSUES.md#decisions) governs changes across versions.
 
-Reason: users track findings across runs and Macs, and `--compare` matches runs by ID.
+Users track findings across runs and Macs. `--compare` matches runs by ID. A change in meaning requires a review of comparison and accepted-risk inputs.
 
-Enforced by: fixtures F15 and F16 (every `finding` call names a valid literal ID), and D1 (`docs/CHECKS.md` and the script list the same IDs).
+Fixtures F15 and F16 check ID syntax and shared call sites. D1 checks that the script and inventory list the same IDs. Reviewers check meaning.
 
 ### The status line holds counts only
 
