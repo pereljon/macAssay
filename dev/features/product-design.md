@@ -141,7 +141,11 @@ Recheck whether each workflow applies here. Reassess this Mac before suggesting 
 
 ### Review locally or export for an assistant
 
-Offer manual guidance without an artificial intelligence (AI) service. For AI assistance, let the user save two separate, compatible files for their preferred local or external tool.
+Design the report for both a person and their preferred artificial intelligence (AI) assistant. Each recommendation connects an observation to a confirmed need, a tradeoff and a way to verify the outcome. Keep the manual review complete without an AI service.
+
+For example, the same 30-hour backup gap misses a daily goal and meets a two-day goal. In either review, show the observed age, the user's deadline and whether the evidence supports the comparison. When the deadline is unknown, ask how much work the user can afford to lose.
+
+For AI assistance, let the user save two separate, compatible files for their preferred local or external tool.
 
 | File | Contents | Exclusions |
 | --- | --- | --- |
@@ -197,6 +201,7 @@ For example, the screen lock check measures password delay. A separate question 
 
 ## Decisions
 
+- **2026-12-19.** The user chose personalized security, performance and reliability as the basis for assessment, diagnostics and remediation. Compliance status alone cannot establish whether a Mac meets its user's needs. Design reports for AI review from the start while keeping AI optional. Reject requiring a particular assistant or treating its advice as authorization.
 - **2026-12-19.** The user accepts normal logging, temporary files and cache activity. This supersedes the proposed requirement to verify removal of every temporary file. Defer additional removal to a future user choice. Keep the [agentless boundary](../ARCHITECTURE-EVOLUTION.md#remote-execution-boundary).
 - **2026-12-19.** The user chose agentless scanning and selected repairs to minimize impact on each Mac. Defer managed agents. The [remote boundary](../ARCHITECTURE-EVOLUTION.md#remote-execution-boundary) excludes temporary helper installation from the initial design.
 - **2026-12-19.** The user requires both remote scanning and selected remote remediation over the product lifetime. A local-only repair experience would leave remote administrators dependent on separate tools. The transport for privileged actions remains open.

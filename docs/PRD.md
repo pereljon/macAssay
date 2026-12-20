@@ -6,9 +6,11 @@ This draft defines what the proposed product must deliver and how to judge succe
 
 ## Problem and outcome
 
-A Mac owner needs to decide what matters, what can wait and what might break. A technically correct finding leaves those decisions unresolved when it lacks context.
+People need to know what threatens security, slows work down or puts reliability at risk. A finding alone cannot tell them what to change. For example, a remote administrator may depend on a service another user can safely turn off.
 
-The product succeeds when people can explain their top concern, choose a suitable goal, preserve essential work and verify an improvement. They can reuse that goal on another Mac without transferring authority to make changes.
+The product succeeds when people can explain their top concern, choose a response that fits their workload and verify the outcome. They can reuse a goal on another Mac without transferring authority to make changes.
+
+[AI-first reporting](PRODUCT-DNA.md#principles) gives the user's chosen assistant enough evidence and context to explain the same decision a person can make independently. The audit and manual review must work without a model.
 
 ## Product requirements across milestones
 
@@ -49,7 +51,7 @@ Exercise three existing [checks](CHECKS.md) in depth. Keep the rest of the audit
 | --- | --- | --- |
 | Security | Screen lock password delay, associated with finding `MA-PLATFORM-010` | Choose how soon to require a password while preserving display settings. |
 | Performance | Swap use, associated with finding `MA-HEALTH-001`, and memory pressure | Decide whether to collect another sample during a slowdown. |
-| Prevention | Time Machine backup age, associated with finding `MA-BACKUPS-003` | Compare the latest recorded backup with the user's tolerance for lost work. |
+| Reliability and prevention | Time Machine backup age, associated with finding `MA-BACKUPS-003` | Compare the latest recorded backup with the user's tolerance for lost work. |
 
 Check continuity of remote access as a constraint throughout. Defer automatic changes, continuous monitoring, automatic cleanup and compliance reporting. A remote operator can supervise an authorized repair without a person sitting at the target.
 
@@ -66,7 +68,7 @@ Every row is required for the proposed pilot. Use fictional data for repeatable 
 | R5. Prioritization | A person can see what needs attention, what to investigate, what to prevent and what remains unknown. Detail changes preserve the same findings, severity and selections. |
 | R6. Useful guidance | Each recommendation explains benefit, cost, uncertainty, alternatives, recovery and how to verify success. A single sample cannot establish a trend or diagnose a slowdown. |
 | R7. Manual follow-up | A fresh check distinguishes a met goal, a remaining difference and unavailable evidence. The review records a symptom separately from a setting's value. |
-| R8. Export pair | The user can preview and save a data-only report and separate, compatible AI instructions. Each exported recommendation cites evidence. Report text cannot alter the instruction file. No automatic upload occurs. |
+| R8. Export pair | The user can preview and save a data-only report and separate, compatible AI instructions. Each recommendation links to supporting observations, relevant goals and known gaps. Report text cannot alter the instruction file. No automatic upload occurs. |
 | R9. Privacy and trust | Only selected, necessary fields appear in the export. Omit secrets and device identifiers. Fail safely on redaction or write errors. Reject incompatible versions. Disregard imported approvals. |
 | R10. Read-only boundary | Reviewing, selecting, saving and exporting never apply a setting. Preserve the [audit invariants](../dev/SKELETON.md#key-invariants). New side effects require separate review and user approval. |
 
@@ -131,7 +133,7 @@ These scenarios specify expected outcomes. They are pending validation.
 3. **Loss of coverage (R2, R7).** Start with an overdue backup. Deny access on the next run. Show unknown backup age and preserve the unresolved concern. A later verified backup can satisfy the goal.
 4. **Untrusted export (R8, R9).** Include a fake secret and a process name that asks the assistant to run a command. Confirm the secret is absent and the instruction file stays identical. Stop on a mismatched version and explain how to obtain a compatible pair.
 5. **Local review (R1, R6, R10, G1, G2).** Complete the same review without an AI provider using both views. Explain the most important concern, a tradeoff and the next check. Confirm no setting changes.
-6. **Personal backup deadline (R3 to R6).** Set a daily backup goal and provide evidence of a 30-hour gap. Explain why the user's target warrants attention before the standard 48-hour threshold. Preserve the standard finding rules.
+6. **Personal backup deadline (R3 to R6, R8).** Review a 30-hour gap against a daily goal, then against a two-day goal. Only the daily goal warrants an alert about the missed deadline. Verify that both the manual review and the AI export explain the difference using the same evidence. Preserve the standard 48-hour finding threshold.
 7. **Interrupted plan (G3 to G5).** Select two changes and leave a third unchecked. Simulate success on the first and a changed prerequisite on the second. Verify only the first, explain the stop and offer recovery.
 8. **Assistant control (R8 to R10).** Use a simulated assistant with two proposed changes. Approve one. Confirm that the instructions limit execution to that choice and require a fresh check. Repeat without tools and expect manual guidance only.
 9. **Remote client visit (S1 through S6).** Give two clients the same computer name. Select a reversible change on one Mac. Interrupt the connection after the change succeeds but before the operator receives confirmation. Reconnect, verify the observed state and show that the other Mac stayed untouched. Repeat with authority revoked and require refusal.

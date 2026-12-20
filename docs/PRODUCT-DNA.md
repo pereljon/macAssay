@@ -2,7 +2,11 @@
 
 This document defines the purpose and principles of macAssay. The [product design](../dev/features/product-design.md) describes the experience and the [requirements](PRD.md) define how to evaluate it.
 
-**macAssay helps people understand, improve, secure and maintain their Macs through personalized assessments, preventive diagnostics and changes they control.**
+**macAssay helps people make their Macs more secure, responsive and reliable while preserving the work they depend on.**
+
+Our goal is a personalized assessment that connects diagnostics, prevention, AI-first reporting and user-approved remediation. A profile describes the user's work, the services they rely on and the tradeoffs they accept. The same observation can lead to different advice on a travel laptop and a Mac hosting a service.
+
+A compliance review measures a Mac against a chosen set of requirements. We judge success by whether people can identify a problem, choose a practical response and verify the result. The [roadmap](ROADMAP.md) separates the current read-only audit from planned capabilities.
 
 ## The promise
 
@@ -34,7 +38,7 @@ Expertise and desired protection are independent. A first-time user can want str
 5. **Protect privacy.** Keep analysis local by default. Collect the minimum useful evidence and show what an export reveals before it leaves the user's control.
 6. **Keep decisions with the user.** A preference describes a goal. Only the user's informed selection of a specific change on this Mac permits that change.
 7. **Prove the outcome.** Favor reversible actions. Explain recovery before a change and check the result afterward. Show remaining uncertainty.
-8. **Make assistance optional.** Offer plain language and technical depth from the same evidence. Retain a complete path without artificial intelligence (AI), a particular provider or a graphical app.
+8. **Design reports for AI review from the start.** Give people and their chosen AI tools the same evidence, goals and limits. Offer plain language and technical detail. Keep agent instructions separate from report data. Preserve a complete manual path without a model, provider or graphical app.
 9. **Design for the long term and build in stages.** Start with the simplest solution that meets a real user need. Add complexity or dependencies only when they deliver a clear benefit to users.
 10. **Minimize impact on the Mac.** Prefer agentless operation. Limit temporary work, network traffic and resource use. Reserve lasting configuration changes for actions the user explicitly approves.
 

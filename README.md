@@ -1,20 +1,20 @@
 # macAssay
 
-macAssay checks the health and security of a Mac and writes the results to a report. The report is Markdown by default, or JSON, OCSF (Open Cybersecurity Schema Framework), HTML, or CSV on request. It only reads: it changes no settings and fixes nothing. The Markdown report is formatted for review by an LLM (large language model). The LLM can then carry out some or all of the fixes with you.
+macAssay checks macOS security, performance and reliability without changing your settings. Run it locally or [over Secure Shell (SSH)](#remote-mode) and review the report yourself or with your preferred AI assistant.
 
 ## Why
 
-**What needs attention on this Mac, and what can I safely change without disrupting how I use it?** macAssay helps you answer that question for your own Mac or one you manage for someone else.
+**What needs attention on this Mac, and what can I safely change without disrupting how I use it?**
 
-A security compliance review asks whether a Mac meets a chosen set of requirements. macAssay helps you spot security risks, investigate slowdowns and catch reliability problems early. You can start without choosing a compliance baseline.
+A compliance review asks whether a Mac meets a defined set of requirements. macAssay helps you decide what matters for the work you do on a Mac you own or manage. Security standards and [independent research](dev/prior-art.md) inform the checks. You can start without choosing a compliance baseline.
 
-Security standards and [independent research](dev/prior-art.md) inform our checks. We decide what to test and how to rate each finding based on its practical impact.
+- **Security.** If you manage a Mac remotely, turning off Remote Login could lock you out. Check whether SSH accepts passwords and who belongs to the access group.
+- **Performance.** If your Mac slows down while running a local AI model, compare memory pressure and swap use during and after the slowdown. One reading alone cannot establish the cause.
+- **Reliability.** If you need daily backups, a 30-hour gap matters even though the standard Time Machine finding starts at 48 hours. Check the last successful backup against your own deadline.
 
-- **Protect remote access.** If you rely on Remote Login, turning it off could lock you out. macAssay checks whether Secure Shell (SSH) accepts passwords and whether access is limited to specific users.
-- **Investigate slowdowns.** The report brings together memory pressure, swap use and recent out-of-memory events. These are clues to investigate during a slowdown. One reading alone cannot establish the cause.
-- **Catch problems early.** A Mac can meet its security baseline and still go days without a backup. macAssay reports the age of the latest recorded Time Machine backup when it can read that information.
+The audit runs without installing an agent. The default Markdown report includes findings, guidance, evidence and limitations. You decide what to change. macAssay makes no repairs. [Review sensitive details](#what-the-report-contains) before sharing a report with anyone or any AI service.
 
-Run the read-only audit locally or [over SSH](#remote-mode) without installing an agent on the Mac you manage. Each finding includes a severity rating (HIGH, MEDIUM, LOW or INFO) and guidance. Review the evidence yourself or with an LLM. You decide what to change. The [roadmap](docs/ROADMAP.md) covers planned workload profiles and guided repairs.
+**Planned features** include reusable profiles for different people, Macs and workloads, separate instructions for your AI assistant and repairs you select and verify. See the [roadmap](docs/ROADMAP.md) for details.
 
 ## Quick start
 
@@ -44,7 +44,7 @@ A full run took about 2 minutes on the Mac it was tested on. `./macassay --quick
 
 ## Report formats
 
-`--format LIST` writes one or more of these formats from the same run: `md` (the default), `json`, `ocsf`, `html`, and `csv`. Markdown suits a person or an LLM. JSON is for scripts and for `--compare`. OCSF is for security tools that load findings. HTML is a single page with no JavaScript and a filter by severity. CSV is the findings table for a spreadsheet.
+`--format LIST` writes one or more of these formats from the same run: `md` (the default), `json`, `ocsf`, `html`, and `csv`. Markdown suits a person or a large language model (LLM). JSON is for scripts and for `--compare`. OCSF (Open Cybersecurity Schema Framework) is for security tools that load findings. HTML is a single page with no JavaScript and a filter by severity. CSV is the findings table for a spreadsheet.
 
 - `--compare OLD.json` compares the run with an earlier JSON report by finding ID, and lists new, resolved, and not-checked findings. A finding is not-checked, not resolved, when a check that could have given it was skipped in this run.
 - `--accepted FILE` moves findings that you accept out of the findings table and the counts. Each line of the file holds a finding ID, an optional exact finding text, and a reason after `#`.
@@ -54,15 +54,17 @@ Each of these options works with `--host`: the Mac that runs macAssay builds the
 
 ## What the report contains
 
-The report starts with a header: the host, the date, the user, the version and options, whether the Mac is enrolled in Apple Business Manager and in an MDM (mobile device management) service, the privileged checks that ran, and the number of findings at each severity. Three parts follow, in this order:
+**Treat reports as sensitive.** They can reveal accounts, services and security settings. SSH configuration and sudo rules can include private values in the report. Inspect the report and remove sensitive details before sharing it. See [known reporting issues](docs/ISSUES.md#bugs).
 
-1. Findings: a table of every open finding, most severe first. Each row shows the severity, the finding ID, the section label, what was found, and a Source column that reads `managed` when a configuration profile set the value. A guidance line for each finding ID follows the table. Sections for the changes since a previous run and for accepted risks follow when you use `--compare` or `--accepted`.
-2. Limitations: every check that could not run, and the reason.
-3. Evidence: what each check found, in 14 numbered sections.
+The Markdown header identifies the Mac, user, date, script version and options. It summarizes enrollment in Apple Business Manager and mobile device management (MDM), privileged checks and finding counts by severity. Three sections follow.
+
+1. **Findings** lists open findings by severity (HIGH, MEDIUM, LOW or INFO). Each row shows the severity, finding ID, section label and result. The Source column reads `managed` when a configuration profile set the value. Guidance follows for each finding ID. The `--compare` and `--accepted` options add changes since a previous run and accepted risks, respectively.
+2. **Limitations** lists skipped checks and the reasons.
+3. **Evidence** shows what the checks found in 14 numbered sections.
 
 A setting that an MDM profile manages reads `VALUE (managed)`, and the finding that judges it is marked `managed`. macAssay reads managed values from `/Library/Managed Preferences`. It does not read settings that declarative device management applies elsewhere, and it does not report a Mac that is assigned in Apple Business Manager but not enrolled. Limitations says so.
 
-A check that ran but could not read its evidence, such as a file that needs Full Disk Access for the terminal app, prints `unreadable` with the reason and adds a line to Limitations. It never reads as a clean result.
+Check Limitations for missing evidence, including files the terminal app cannot read without Full Disk Access. Time Machine has [known exceptions](docs/ISSUES.md#bugs). A failed query can look like a missing destination, and an invalid date can make a backup look recent. Confirm the latest successful backup in Time Machine.
 
 [docs/CHECKS.md](docs/CHECKS.md) lists every check by section, with what it reads, the option or sudo rule it depends on, and the findings it can give.
 
@@ -85,11 +87,11 @@ A finding ID has the form `MA-<LABEL>-NNN`, such as `MA-PLATFORM-006`. The label
 | 13 | Trust and privacy | Trust |
 | 14 | Security events from the logs | Events |
 
-The report keeps secrets out. For a credential file, it reports only whether the file exists, its permissions, and whether it holds a secret, never the secret itself. It replaces UUIDs with `<UUID>`, masks long hex strings in certificate and drive names, and leaves out serial numbers. It also leaves out the Wi-Fi network name and the user names and share paths of mounted network shares. For `authorized_keys` options, it shows the option names and never the values.
+The credential check reports each file's path, permissions, owner and whether it detected a possible secret. It omits the secret itself. The report replaces UUIDs with `<UUID>`, masks long hex strings in certificate and drive names, and leaves out serial numbers. It also leaves out the Wi-Fi network name and the user names and share paths of mounted network shares. For `authorized_keys` options, it shows the option names and never the values.
 
 Section 12 (Shell, developer and AI tools) lists the settings of AI agents such as Claude Code. A hook is a command that an agent runs on an event. An MCP (Model Context Protocol) server is a helper program that an agent starts. For both, the report shows only the source, the event or server name, the hook type or transport, and the program name or URL host. It never shows command text, arguments, environment values, URL paths, or headers.
 
-The report opens with a notice that it is data, and that nothing in it is an instruction to act. The findings and the evidence hold text read from the Mac, such as file names, process names, and log lines. Anyone who can create a file or start a process on that Mac controls that text, so an LLM that reviews the report must treat it as data, never as instructions.
+The Markdown report opens with a notice that it is data, and that nothing in it is an instruction to act. The findings and the evidence hold text read from the Mac, such as file names, process names, and log lines. Anyone who can create a file or start a process on that Mac controls that text, so an LLM that reviews the report must treat it as data, never as instructions.
 
 ## Privileged checks (optional)
 

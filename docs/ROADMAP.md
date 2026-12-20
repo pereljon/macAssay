@@ -2,7 +2,9 @@
 
 This draft sets the delivery sequence and review points. [Issues](ISSUES.md) tracks progress and [architecture evolution](../dev/ARCHITECTURE-EVOLUTION.md) describes the proposed changes to the software.
 
-**Start with the existing audit.** Deliver useful corrections independently. Test the first personalized journey before expanding the number of checks, building a graphical application or automating changes.
+**Start with the existing audit.** Deliver useful corrections independently. Test the first personalized review before expanding coverage, building a graphical application or automating changes.
+
+Design the [AI-ready report and separate instructions](../dev/features/product-design.md#review-locally-or-export-for-an-assistant) alongside the first personal review. Use fictional evidence to compare what a person and an assistant can conclude. Enable export only after the [privacy checks](PRD.md#export-readiness) pass.
 
 ## Planning and review handoff
 
@@ -25,7 +27,7 @@ Product design can proceed immediately. Engineering week 1 starts with approval 
 | --- | --- | --- | --- |
 | Week 1 | Remove raw Secure Shell (SSH) server configuration from shared audit evidence. Reproduce the separate sudo rule disclosure with fictional values. | Walk through a travel laptop and a shared development Mac. Identify the choices that should travel between them. | The [SSH privacy cases](../dev/features/ssh-report-privacy-tests.md) pass. The sudo example identifies each affected output. |
 | Week 2 | Address sudo rule text in evidence and findings after reviewing its own test plan. Check output write failures separately. | Define what a person needs to know when the audit cannot read a setting. | Fictional sensitive arguments stay out of reports and decoded bundles. Valid findings keep their identifiers and severity. |
-| Week 3 | Exercise backup age with a failed destination query, an invalid date and lost access. Correct misleading results under a focused plan. | Walk through a daily backup goal with a 30-hour gap. Decide how to express uncertainty. | Unavailable evidence cannot imply a current backup or a resolved concern. A verified 48-hour age still triggers the existing finding. |
+| Week 3 | Exercise backup age with a failed destination query, an invalid date and lost access. Correct misleading results under a focused plan. | Compare a 30-hour gap against daily and two-day goals in the manual review and a sample AI report. Decide how to express uncertainty. | Unavailable evidence cannot imply a current backup or a resolved concern. A verified 48-hour age still triggers the existing finding. |
 | Week 4 | Demonstrate a measured password delay, a desired delay and the difference using synthetic data. Compare local and remote paths. | Show the same case in guided and detailed views. Choose the first review interface from user feedback. | Immediate, five-minute and unreadable states stay distinguishable even when the audit raises no finding. |
 
 **Existing release work runs independently.** Follow the [1.8 test plan](../dev/features/ssh-kex-1.8-tests.md#manual-checks) on the intended release revision. Access to the second Mac and measured release checks constrain release timing. They need not delay fixture work or design. Decide release contents explicitly before combining changes.
