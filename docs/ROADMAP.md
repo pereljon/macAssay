@@ -12,6 +12,23 @@ The Codex session in the macAssay project folder handles planning and review. Co
 
 **Ready for Claude Code.** On 2026-12-19 the user approved the [SSH report privacy change](../dev/features/ssh-report-privacy.md) and its [test plan](../dev/features/ssh-report-privacy-tests.md). Implementation and verification remain pending. The separate sudo disclosure needs its own plan.
 
+## Independent reviews
+
+**2026-12-19 decision.** The user approved an independent review after each phase of foundational work. Match its depth to the risk. A full repeat at each step would duplicate effort. Use a shorter review for bounded fixes.
+
+| Phase | Work | Independent review before advancing |
+| --- | --- | --- |
+| 0. Criteria | Set requirements, evaluation criteria and constraints. Reserve unseen scenarios. | Check the criteria for bias, gaps, feasibility and clear pass conditions. |
+| 1. Research | Gather independent perspectives on AI consumption, assessment architecture, privacy and safety, and the remediation conversation. | Check for missing perspectives, contradictions and unsupported assumptions. |
+| 2. Synthesis | Compare alternatives. Draft the report, fictional example and advisory file. Identify decisions for the user. | Challenge scope, security, complexity, architecture and product fit before trials. |
+| 3. Evaluation | Compare fresh sessions with and without instructions. Test uncertainty, conflicts and untrusted content. | Check the experimental controls, scoring, limitations and conclusions against the evidence. |
+| 4. Refinement | Counter-review the design and simplify it. Correct verified gaps. | Recheck material corrections and their consequences. Preserve unresolved disagreements. |
+| 5. Handoff | Prepare the feature specifications, dependencies and test plans. | Verify readiness and boundaries before the user approves implementation. |
+
+Use a fresh reviewer who did not produce the work. Obtain their assessment before revealing known concerns or earlier findings. Then ask them to check unresolved issues. Record the evidence, disposition and reason in the feature test plan. Hold only work affected by an unresolved material issue.
+
+Seek a different model for major design and implementation reviews when available. Name the actual reviewers and limitations. For the first application, see the [AI report evaluation](../dev/features/ai-report-tests.md).
+
 ## Two activities every week
 
 - **Engineering** delivers the smallest independently testable improvement. Start a change once its behavior, affected interfaces and tests are agreed.
