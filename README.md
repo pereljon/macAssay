@@ -4,9 +4,17 @@ macAssay checks the health and security of a Mac and writes the results to a rep
 
 ## Why
 
-Checking a Mac by hand takes many commands, settings panes, and log searches, and it is easy to skip one. macAssay runs the same checks every time and judges each result. A judged result is a finding, rated HIGH, MEDIUM, LOW, or INFO. You can read the report yourself or give it to an LLM to review. macAssay is for auditing Macs, your own or ones you look after for others, on the Mac itself or from another Mac over SSH.
+**What needs attention on this Mac, and what can I safely change without disrupting how I use it?** macAssay helps you answer that question for your own Mac or one you manage for someone else.
 
-macAssay combines checks culled from more than 35 open-source macOS audit and hardening projects and guides, among them NIST's macOS Security Compliance Project, Lynis, and the macOS Security and Privacy Guide. New checks are added as new sources and risks are found.
+A security compliance review asks whether a Mac meets a chosen set of requirements. The [macOS Security Compliance Project](https://pages.nist.gov/macos_security/) publishes security guidance and baselines. [MACE](https://getmace.com/docs/audit/overview/) lets you customize a baseline and check a Mac against it.
+
+macAssay brings security, performance and reliability into one review. You can start without choosing a baseline. We draw on standards and [other audit and hardening projects](dev/prior-art.md), including Lynis and the macOS Security and Privacy Guide. We choose checks for their practical value and set our own severity ratings.
+
+- **Protect remote access.** If you rely on Remote Login, turning it off could lock you out. macAssay checks whether Secure Shell (SSH) accepts passwords and whether access is limited to specific users.
+- **Investigate slowdowns.** The report brings together memory pressure, swap use and recent out-of-memory events. These are clues to investigate during a slowdown. One reading alone cannot establish the cause.
+- **Catch problems early.** A Mac can meet its security baseline and still go days without a backup. macAssay reports the age of the latest recorded Time Machine backup when it can read that information.
+
+Run the read-only audit locally or [over SSH](#remote-mode) without installing an agent on the Mac you manage. Each finding includes a severity rating (HIGH, MEDIUM, LOW or INFO) and guidance. Review the evidence yourself or with an LLM. You decide what to change. The [roadmap](docs/ROADMAP.md) covers planned workload profiles and guided repairs.
 
 ## Quick start
 
