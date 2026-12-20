@@ -6,9 +6,9 @@ macAssay checks the health and security of a Mac and writes the results to a rep
 
 **What needs attention on this Mac, and what can I safely change without disrupting how I use it?** macAssay helps you answer that question for your own Mac or one you manage for someone else.
 
-A security compliance review asks whether a Mac meets a chosen set of requirements. The [macOS Security Compliance Project](https://pages.nist.gov/macos_security/) publishes security guidance and baselines. [MACE](https://getmace.com/docs/audit/overview/) lets you customize a baseline and check a Mac against it.
+A security compliance review asks whether a Mac meets a chosen set of requirements. macAssay helps you spot security risks, investigate slowdowns and catch reliability problems early. You can start without choosing a compliance baseline.
 
-macAssay brings security, performance and reliability into one review. You can start without choosing a baseline. We draw on standards and [other audit and hardening projects](dev/prior-art.md), including Lynis and the macOS Security and Privacy Guide. We choose checks for their practical value and set our own severity ratings.
+Security standards and [independent research](dev/prior-art.md) inform our checks. We decide what to test and how to rate each finding based on its practical impact.
 
 - **Protect remote access.** If you rely on Remote Login, turning it off could lock you out. macAssay checks whether Secure Shell (SSH) accepts passwords and whether access is limited to specific users.
 - **Investigate slowdowns.** The report brings together memory pressure, swap use and recent out-of-memory events. These are clues to investigate during a slowdown. One reading alone cannot establish the cause.
